@@ -70,7 +70,8 @@ abstract class Live_Test_Base extends \WP_UnitTestCase {
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 
 		// log everything, the errors are part of the messages of failed tests.
-		update_option( 'eml_log_mode', 2 );
+		update_option( 'efml_debug', 1 );
+		update_option( 'efml_debug_auto_off', 0 );
 
 		// initialize the plugin.
 		\ExternalFilesInMediaLibrary\Plugin\Install::get_instance()->activation();

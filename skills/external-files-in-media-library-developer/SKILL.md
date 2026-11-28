@@ -85,6 +85,7 @@ A service is a tile in Media → "Add external files" and the base of external s
 - Use the extensions as examples: AWS S3, Google Cloud Storage, Google Drive and WebDAV on GitHub (`threadi/external-files-from-*`).
 - Large files: stream uploads and downloads, do not load the whole file into memory.
 - Your service must also work without a logged-in user (cron, WP-CLI) and on a copy of the website (the plugin blocks writing there, your code must not bypass it).
+- Log with `Log::get_instance()->create( $message, $url, $state, $level, $identifier )`. Without the debug mode only entries with the state `error` and the level `0` are saved; use a higher level for errors, which could happen very often or be caused by visitors. The category (e.g. "synchronization") and the service are detected by the objects of the plugin, which call your code, so you do not have to set them. Pass arguments by position, not by name, and check new methods with `method_exists()`, so your plugin also works with older versions of this plugin.
 
 ## REST API, abilities, WP-CLI
 

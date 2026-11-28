@@ -523,6 +523,36 @@ class Update {
 
 		// give the roles the capability for the functions in the media dialog (new in this version).
 		$this->add_media_dialog_capability();
+
+		// add the columns for the category and the service to the log.
+		Log::get_instance()->install();
+
+		// use the former log mode for the new debug mode.
+		$this->migrate_log_mode();
+	}
+
+	/**
+	 * Use the former setting for the log mode for the debug mode, which replaces it.
+	 *
+	 * "log all" enables the debug mode (and starts the time for its automatic disabling), "normal" and "log warnings"
+	 * disable it, as without the debug mode all errors are logged.
+	 *
+	 * @return void
+	 */
+	public function migrate_log_mode(): void {
+		// get the former setting.
+		$log_mode = get_option( 'eml_log_mode', false );
+
+		// bail if it is not set.
+		if ( false === $log_mode ) {
+			return;
+		}
+
+		// save the debug mode.
+		update_option( Log::OPTION_DEBUG, 2 === absint( $log_mode ) ? 1 : 0 );
+
+		// delete the former setting.
+		delete_option( 'eml_log_mode' );
 	}
 
 	/**

@@ -2346,6 +2346,9 @@ class Import_Runs {
 		$this->update( $run_id, array( 'state' => $state ) );
 		$run['state'] = $state;
 
+		// assign the following log entries to the service of the external source of this run.
+		$previous_source = Log::get_instance()->set_source( absint( $run['term_id'] ) );
+
 		// log the result of an export and show it as hint.
 		if ( 'export' === $run['type'] ) {
 			$this->finish_export( $run );
@@ -2360,7 +2363,7 @@ class Import_Runs {
 		} else {
 			// log this event.
 			/* translators: %1$d, %2$d and %3$d will be replaced by numbers. */
-			Log::get_instance()->create( sprintf( __( 'Import of the directory has been finished: %1$d files imported, %2$d errors, %3$d files skipped.', 'external-files-in-media-library' ), absint( $run['processed'] ), absint( $run['errors'] ), absint( $run['skipped'] ) ), (string) $run['url'], 'cancelled' === $state || absint( $run['errors'] ) > 0 ? 'error' : 'success', 1, Import::get_instance()->get_identifier() );
+			Log::get_instance()->create_summary( sprintf( __( 'Import of the directory has been finished: %1$d files imported, %2$d errors, %3$d files skipped.', 'external-files-in-media-library' ), absint( $run['processed'] ), absint( $run['errors'] ), absint( $run['skipped'] ) ), (string) $run['url'], 'cancelled' === $state || absint( $run['errors'] ) > 0 ? 'error' : 'success', Import::get_instance()->get_identifier() );
 		}
 
 		// complete the synchronization, if it is not done by the call of the synchronization itself.
@@ -2375,6 +2378,9 @@ class Import_Runs {
 		 * @param array<string,mixed> $run The run.
 		 */
 		do_action( 'efml_import_run_finished', $run );
+
+		// restore the external source of the log entries.
+		Log::get_instance()->set_source( $previous_source );
 	}
 
 	/**
@@ -2394,7 +2400,7 @@ class Import_Runs {
 		$message = sprintf( __( 'The export of the local files in the media library has been finished: %1$d files exported, %2$d files not exported.', 'external-files-in-media-library' ), $exported, $errors );
 
 		// log this event.
-		Log::get_instance()->create( $message, '', $errors > 0 ? 'error' : 'success' );
+		Log::get_instance()->create_summary( $message, '', $errors > 0 ? 'error' : 'success' );
 
 		// bail if this is WP CLI, which shows the result itself.
 		if ( Helper::is_cli() ) {
@@ -2433,7 +2439,7 @@ class Import_Runs {
 		$message = sprintf( __( 'The restore of the exported files has been finished: %1$d files restored, %2$d files not restored.', 'external-files-in-media-library' ), $restored, $errors );
 
 		// log this event.
-		Log::get_instance()->create( $message, '', $errors > 0 ? 'error' : 'success' );
+		Log::get_instance()->create_summary( $message, '', $errors > 0 ? 'error' : 'success' );
 
 		// bail if this is WP CLI, which shows the result itself.
 		if ( Helper::is_cli() ) {
@@ -2473,7 +2479,7 @@ class Import_Runs {
 		$message = sprintf( __( 'The export of the sizes of exported images has been finished: %1$d images with exported sizes, %2$d images failed.', 'external-files-in-media-library' ), $processed, $errors );
 
 		// log this event.
-		Log::get_instance()->create( $message, '', $errors > 0 ? 'error' : 'success' );
+		Log::get_instance()->create_summary( $message, '', $errors > 0 ? 'error' : 'success' );
 
 		// bail if this is WP CLI, which shows the result itself.
 		if ( Helper::is_cli() ) {
@@ -2515,7 +2521,7 @@ class Import_Runs {
 		$message = sprintf( __( 'The deletion of the local copies of exported files has been finished: %1$d files without local copies now, %2$d files kept their local copies.', 'external-files-in-media-library' ), $processed, $errors );
 
 		// log this event.
-		Log::get_instance()->create( $message, '', $errors > 0 ? 'error' : 'success' );
+		Log::get_instance()->create_summary( $message, '', $errors > 0 ? 'error' : 'success' );
 
 		// bail if this is WP CLI, which shows the result itself.
 		if ( Helper::is_cli() ) {
@@ -2559,7 +2565,7 @@ class Import_Runs {
 		}
 
 		// log this event.
-		Log::get_instance()->create( $message, '', $errors > 0 ? 'error' : 'success' );
+		Log::get_instance()->create_summary( $message, '', $errors > 0 ? 'error' : 'success' );
 
 		// bail if this is WP CLI, which shows the result itself.
 		if ( Helper::is_cli() ) {

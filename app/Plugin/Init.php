@@ -64,6 +64,9 @@ class Init {
 		// update handling.
 		Update::get_instance()->init();
 
+		// initialize the log.
+		Log::get_instance()->init();
+
 		// initialize our intervals.
 		Intervals::get_instance()->init();
 

@@ -68,7 +68,7 @@ The export of an external source is switched on in the list of external sources 
 **Do**
 
 - Ask whether the file was **imported** from an external source or **exported** from the media library; the answers differ.
-- Look into the log first (*Status → Logs*). For more details set *Advanced → "Log-mode"* to a more detailed level, repeat the action and read the log again.
+- Look into the log first (*Status → Logs*). Without the debug mode it contains only errors and the results of imports, synchronizations and exports. For more details enable *Advanced → Debug → "Enable debug mode"*, choose the categories of the problem (e.g. "Synchronization" or a service) or none for everything, repeat the action and read the log again. The debug mode is disabled automatically after the chosen time (not in the development mode of WordPress).
 - Check whether the user looks at the backend or at the public page, and whether a page cache or CDN shows an old version.
 - Explain that the proxy is intended (privacy), before suggesting to disable it.
 

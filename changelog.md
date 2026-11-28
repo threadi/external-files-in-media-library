@@ -41,6 +41,12 @@
 - Added shared components for the logos of the services and cards of external sources, extensions add their logos via the action efml_enqueue_service_logos
 - Added the functions of this plugin to the media dialog: filter for external files, mark with the logo of the service on external files, tab to insert files from URLs and tab with the external sources as cards (permission per role)
 - Added new hooks and PHP Unit tests
+- Added debug mode with categories (processes and services) in the new tab "Advanced" → "Debug", replacing the log mode
+- Added automatic disabling of the debug mode after a chosen time (not in the development mode of WordPress)
+- Added category and service to each log entry, with filters in the log
+- Added counter for new errors in the log to the menu entry of the settings
+- Added entry in the admin bar while the debug mode is active
+- Added download of the shown log entries as CSV file
 
 ### Changed
 
@@ -51,6 +57,10 @@
 - Changed order of the goals in the quickstart: embedding and synchronizing, local files and FTP come first
 - Faster synchronization with the central media library: daily, without HTTP downloads, unchanged files are skipped
 - Renamed the option "Save files privately" to "Prevent direct access at the source", with a clearer description of what it protects
+- Without the debug mode only errors and the results of imports, synchronizations, exports and migrations are logged
+- Links to the log for a file, after an import and in the connection test are only shown, if the log contains entries for them
+- Moved the setting for the view of the settings to "Advanced" → "Plugin" → "Plugin handling"
+- Moved the max. age of log entries to "Advanced" → "Debug"
 
 ### Fixed
 

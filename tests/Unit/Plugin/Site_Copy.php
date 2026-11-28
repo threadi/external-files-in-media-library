@@ -372,7 +372,7 @@ class Site_Copy extends externalFilesTests {
 
 		// test 2: on the main website, the export is not blocked (it checks the external sources).
 		$this->get_object()->set_as_main();
-		update_option( 'eml_log_mode', 2 );
+		update_option( 'efml_debug', 1 );
 		\ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->truncate_log();
 		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->export_file( $attachment_id );
 		$entries = wp_json_encode( \ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->get_logs() );

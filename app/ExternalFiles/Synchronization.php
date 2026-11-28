@@ -763,8 +763,11 @@ class Synchronization extends Tools_Base {
 		// remove the hooks of the synchronization, if it has been continued in the background.
 		$this->remove_sync_hooks();
 
+		// assign the following log entries to the service of this external source.
+		$previous_source = Log::get_instance()->set_source( $term_id );
+
 		// log this event.
-		Log::get_instance()->create( __( 'Synchronization ended.', 'external-files-in-media-library' ), $url, 'info', 1 );
+		Log::get_instance()->create_summary( __( 'Synchronization ended.', 'external-files-in-media-library' ), $url, 'info' );
 
 		// do not delete any files if the external source could not be read completely or did not return any file,
 		// as we could not know then, which files are really not existing anymore.
@@ -798,6 +801,9 @@ class Synchronization extends Tools_Base {
 		 * @param int $term_id The used term ID.
 		 */
 		do_action( 'efml_sync_completed', $url, $term_data, $term_id );
+
+		// restore the external source of the log entries.
+		Log::get_instance()->set_source( $previous_source );
 	}
 
 	/**

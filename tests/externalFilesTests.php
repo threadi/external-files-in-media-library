@@ -69,8 +69,9 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 		// install the plugin one time before the parent saves the options of the site: since WordPress 7.2 the test
 		// library restores the options to this state after each test class, so options added later would be deleted.
 		if ( ! did_action( 'efml_test_installation_loaded' ) ) {
-			// enable the extended log mode.
-			update_option( 'eml_log_mode', 2 );
+			// enable the debug mode without its automatic disabling.
+			update_option( 'efml_debug', 1 );
+			update_option( 'efml_debug_auto_off', 0 );
 
 			// initialize the plugin.
 			\ExternalFilesInMediaLibrary\Plugin\Install::get_instance()->activation();

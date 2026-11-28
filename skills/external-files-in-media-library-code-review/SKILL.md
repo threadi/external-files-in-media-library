@@ -241,6 +241,9 @@ Files: `app/Plugin/Log.php`, `app/Plugin/Statistics.php`, `app/Plugin/Tables/Log
 
 - Does the log name the file and the reason for every failure, without secrets?
 - Is the log size limited?
+- Are failures logged with the state `error` and level `0` (only these are saved without the debug mode), errors which visitors could cause with a higher level, and results of runs with `create_summary()`?
+- Do texts and links promise only log entries, which exist without the debug mode (e.g. errors), or check `Log::get_instance()->is_debug()`?
+- Is a class with an own topic listed in `get_class_categories()` of the log?
 
 ### 22. Translations and texts
 
