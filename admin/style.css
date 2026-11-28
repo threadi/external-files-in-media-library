@@ -569,7 +569,7 @@ body.media_page_efml_local_directories ul#efml-directory-listing-services li.efm
 	}
 }
 
-#attachment_external_file a:not(.nav-tab-help)[target="_blank"]:after, body.settings_page_eml_settings a:not(.review-hint-button):not(.nav-tab-help)[target="_blank"]:after, .efml-user-settings a:not(.nav-tab-help)[target="_blank"]:after, body.taxonomy-edlfw_archive a[target="_blank"]:after {
+#attachment_external_file a:not(.nav-tab-help)[target="_blank"]:after, body.settings_page_eml_settings a:not(.review-hint-button):not(.nav-tab-help)[target="_blank"]:after, .efml-user-settings a:not(.nav-tab-help)[target="_blank"]:after, body.taxonomy-edlfw_archive a:not(.review-hint-button)[target="_blank"]:after {
 	content: "\f504";
 	display: inline-block;
 	font-family: "dashicons", sans-serif;
@@ -867,5 +867,15 @@ ul#efml-directory-listing-services li.efml-setup-tile > a:before {
 	#efml-media-dialog-status {
 		bottom: 0;
 		position: sticky;
+	}
+}
+
+body.settings_page_eml_settings .esfw-settings-header {
+	justify-content: flex-start;
+	.review-hint-button {
+		margin-top: 9px
+	}
+	.esfw-search {
+		margin-left: auto;
 	}
 }
