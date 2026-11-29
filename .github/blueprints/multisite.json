@@ -17,6 +17,9 @@
     "features": {
         "networking": true
     },
+    "extraLibraries": [
+        "wp-cli"
+    ],
     "steps": [
         {
             "step": "enableMultisite"
@@ -25,39 +28,44 @@
             "step": "installPlugin",
             "pluginData": {
                 "resource": "url",
-                "url": "https://github.com/threadi/external-files-in-media-library/releases/download/6.1.0-beta.1/external-files-in-media-library.zip"
+                "url": "https://plugins.thomaszwirner.de/wp-content/uploads/external-files-in-media-library.zip"
             },
             "options": {
                 "activate": false
             }
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; require_once ABSPATH . 'wp-admin/includes/plugin.php'; wp_set_current_user( 1 ); $result = activate_plugin( 'external-files-in-media-library/external-files-in-media-library.php', '', true ); if ( is_wp_error( $result ) ) { throw new Exception( $result->get_error_message() ); }"
+            "step": "wp-cli",
+            "command": "wp plugin activate external-files-in-media-library --network"
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; wp_set_current_user( 1 ); $network = get_network(); foreach ( array( 'de' => 'Deutsch', 'en' => 'English', 'client' => 'Client', 'client-shop' => 'Client shop' ) as $slug => $title ) { if ( domain_exists( $network->domain, $network->path . $slug . '/' ) ) { continue; } $new_site_id = wp_insert_site( array( 'domain' => $network->domain, 'path' => $network->path . $slug . '/', 'title' => $title, 'user_id' => 1 ) ); if ( is_wp_error( $new_site_id ) ) { throw new Exception( $new_site_id->get_error_message() ); } } update_blog_option( 1, 'blogname', 'Portal' );"
+            "step": "wp-cli",
+            "command": "wp option update blogname Portal"
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; wp_set_current_user( 1 ); use ExternalFilesInMediaLibrary\\Plugin\\Network\\Media_Library; use ExternalFilesInMediaLibrary\\Plugin\\Network\\Membership; $network = get_network(); $ids = array( 'portal' => 1 ); foreach ( array( 'de', 'en', 'client', 'client-shop' ) as $slug ) { $ids[ $slug ] = (int) get_blog_id_from_url( $network->domain, $network->path . $slug . '/' ); } $groups = array( 1 => array( 'name' => 'Languages', 'central' => $ids['portal'], 'sites' => array( $ids['de'], $ids['en'] ) ), 2 => array( 'name' => 'Client', 'central' => $ids['client'], 'sites' => array( $ids['client-shop'] ) ) ); Membership::get_instance()->apply_groups( Media_Library::get_instance()->get_groups(), $groups );"
+            "step": "wp-cli",
+            "command": "wp site create --slug=de --title=Deutsch"
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; require_once ABSPATH . 'wp-admin/includes/file.php'; require_once ABSPATH . 'wp-admin/includes/media.php'; require_once ABSPATH . 'wp-admin/includes/image.php'; wp_set_current_user( 1 ); $network = get_network(); $ids = array( 'portal' => 1 ); foreach ( array( 'de', 'en', 'client', 'client-shop' ) as $slug ) { $ids[ $slug ] = (int) get_blog_id_from_url( $network->domain, $network->path . $slug . '/' ); } $add = static function ( int $blog_id, string $name, string $label, array $rgb, string $alt ): int { $small = imagecreatetruecolor( 240, 160 ); imagefill( $small, 0, 0, imagecolorallocate( $small, $rgb[0], $rgb[1], $rgb[2] ) ); imagestring( $small, 5, (int) ( ( 240 - strlen( $label ) * 9 ) / 2 ), 72, $label, imagecolorallocate( $small, 255, 255, 255 ) ); $big = imagecreatetruecolor( 1200, 800 ); imagecopyresampled( $big, $small, 0, 0, 0, 0, 1200, 800, 240, 160 ); $file = wp_tempnam( $name ); imagepng( $big, $file ); switch_to_blog( $blog_id ); $attachment_id = media_handle_sideload( array( 'name' => $name, 'tmp_name' => $file ), 0, $label ); if ( is_wp_error( $attachment_id ) ) { restore_current_blog(); throw new Exception( $attachment_id->get_error_message() ); } update_post_meta( $attachment_id, '_wp_attachment_image_alt', $alt ); restore_current_blog(); return (int) $attachment_id; }; $add( $ids['portal'], 'portal-logo.png', 'Portal logo', array( 34, 113, 177 ), 'Logo of the portal' ); $add( $ids['portal'], 'team.png', 'Our team', array( 0, 163, 42 ), 'The team of the portal' ); $add( $ids['portal'], 'office.png', 'Office', array( 219, 166, 23 ), 'The office of the portal' ); $add( $ids['client'], 'client-logo.png', 'Client logo', array( 214, 54, 56 ), 'Logo of the client' ); $add( $ids['client'], 'product.png', 'Product A', array( 130, 66, 186 ), 'Product A of the client' ); $add( $ids['de'], 'nur-deutsch.png', 'Nur auf Deutsch', array( 80, 87, 94 ), 'Ein Upload der deutschen Website' );"
+            "step": "wp-cli",
+            "command": "wp site create --slug=en --title=English"
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; wp_set_current_user( 1 ); use ExternalFilesInMediaLibrary\\ExternalFiles\\Export; use ExternalFilesInMediaLibrary\\ExternalFiles\\Files; $network = get_network(); $ids = array( 'portal' => 1 ); foreach ( array( 'de', 'en', 'client', 'client-shop' ) as $slug ) { $ids[ $slug ] = (int) get_blog_id_from_url( $network->domain, $network->path . $slug . '/' ); } switch_to_blog( $ids['de'] ); foreach ( get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'numberposts' => -1, 'fields' => 'ids' ) ) as $attachment_id ) { if ( ! Files::get_instance()->get_file( $attachment_id )->is_valid() ) { Export::get_instance()->export_file( $attachment_id ); } } restore_current_blog();"
+            "step": "wp-cli",
+            "command": "wp site create --slug=client --title=Client"
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; wp_set_current_user( 1 ); use ExternalFilesInMediaLibrary\\Plugin\\Network\\Api; $network = get_network(); $ids = array( 'portal' => 1 ); foreach ( array( 'de', 'en', 'client', 'client-shop' ) as $slug ) { $ids[ $slug ] = (int) get_blog_id_from_url( $network->domain, $network->path . $slug . '/' ); } foreach ( array( 'de', 'en', 'client-shop' ) as $slug ) { Api::get_instance()->sync( $ids[ $slug ] ); }"
+            "step": "wp-cli",
+            "command": "wp site create --slug=client-shop --title='Client shop'"
         },
         {
-            "step": "runPHP",
-            "code": "<?php require_once '/wordpress/wp-load.php'; wp_set_current_user( 1 ); foreach ( get_sites( array( 'fields' => 'ids' ) ) as $site_id ) { switch_to_blog( (int) $site_id ); update_option( 'efml_intro', time() ); $completed = get_option( 'esfw_completed', array() ); $completed = is_array( $completed ) ? $completed : array(); $completed[] = 'efml-setup'; update_option( 'esfw_completed', array_values( array_unique( $completed ) ) ); restore_current_blog(); }"
+            "step": "writeFile",
+            "path": "/tmp/efml-demo.php",
+            "data": "<?php\n/**\n * Demo content for the multisite Playground of External files in Media Library.\n *\n * Runs via \"wp eval-file\", so WordPress is loaded for the main site of the network.\n */\n\nuse ExternalFilesInMediaLibrary\\ExternalFiles\\Export;\nuse ExternalFilesInMediaLibrary\\ExternalFiles\\Files;\nuse ExternalFilesInMediaLibrary\\Plugin\\Network\\Api;\nuse ExternalFilesInMediaLibrary\\Plugin\\Network\\Media_Library;\nuse ExternalFilesInMediaLibrary\\Plugin\\Network\\Membership;\n\nrequire_once ABSPATH . 'wp-admin/includes/file.php';\nrequire_once ABSPATH . 'wp-admin/includes/media.php';\nrequire_once ABSPATH . 'wp-admin/includes/image.php';\n\nwp_set_current_user( 1 );\n\n// get the websites.\n$efml_network = get_network();\n$efml_ids     = array( 'portal' => 1 );\nforeach ( array( 'de', 'en', 'client', 'client-shop' ) as $efml_slug ) {\n\t$efml_ids[ $efml_slug ] = (int) get_blog_id_from_url( $efml_network->domain, $efml_network->path . $efml_slug . '/' );\n}\n\n// initialise the plugin in the new websites, like their first request does it (settings, tables).\nforeach ( get_sites( array( 'fields' => 'ids' ) ) as $efml_site_id ) {\n\tswitch_to_blog( (int) $efml_site_id );\n\t\\ExternalFilesInMediaLibrary\\Plugin\\Log::get_instance()->install();\n\t\\ExternalFilesInMediaLibrary\\Plugin\\Settings::get_instance()->activation();\n\t\\ExternalFilesInMediaLibrary\\ExternalFiles\\Import_Runs::get_instance()->install();\n\t\\ExternalFilesInMediaLibrary\\ExternalFiles\\Extensions::get_instance()->install();\n\trestore_current_blog();\n}\n\n// two groups, each with its own central media library.\nMembership::get_instance()->apply_groups(\n\tMedia_Library::get_instance()->get_groups(),\n\tarray(\n\t\t1 => array(\n\t\t\t'name'    => 'Languages',\n\t\t\t'central' => $efml_ids['portal'],\n\t\t\t'sites'   => array( $efml_ids['de'], $efml_ids['en'] ),\n\t\t),\n\t\t2 => array(\n\t\t\t'name'    => 'Client',\n\t\t\t'central' => $efml_ids['client'],\n\t\t\t'sites'   => array( $efml_ids['client-shop'] ),\n\t\t),\n\t)\n);\n\n// add a generated image to a website.\n$efml_add = static function ( int $site_id, string $name, string $label, array $rgb, string $alt ): int {\n\t$small = imagecreatetruecolor( 240, 160 );\n\timagefill( $small, 0, 0, imagecolorallocate( $small, $rgb[0], $rgb[1], $rgb[2] ) );\n\timagestring( $small, 5, (int) ( ( 240 - strlen( $label ) * 9 ) / 2 ), 72, $label, imagecolorallocate( $small, 255, 255, 255 ) );\n\t$big = imagecreatetruecolor( 1200, 800 );\n\timagecopyresampled( $big, $small, 0, 0, 0, 0, 1200, 800, 240, 160 );\n\t$file = wp_tempnam( $name );\n\timagepng( $big, $file );\n\n\tswitch_to_blog( $site_id );\n\t$attachment_id = media_handle_sideload(\n\t\tarray(\n\t\t\t'name'     => $name,\n\t\t\t'tmp_name' => $file,\n\t\t),\n\t\t0,\n\t\t$label\n\t);\n\tif ( is_wp_error( $attachment_id ) ) {\n\t\trestore_current_blog();\n\t\tWP_CLI::warning( $name . ': ' . $attachment_id->get_error_message() );\n\t\treturn 0;\n\t}\n\tupdate_post_meta( $attachment_id, '_wp_attachment_image_alt', $alt );\n\trestore_current_blog();\n\treturn (int) $attachment_id;\n};\n\n// files of the central media libraries.\n$efml_add( $efml_ids['portal'], 'portal-logo.png', 'Portal logo', array( 34, 113, 177 ), 'Logo of the portal' );\n$efml_add( $efml_ids['portal'], 'team.png', 'Our team', array( 0, 163, 42 ), 'The team of the portal' );\n$efml_add( $efml_ids['portal'], 'office.png', 'Office', array( 219, 166, 23 ), 'The office of the portal' );\n$efml_add( $efml_ids['client'], 'client-logo.png', 'Client logo', array( 214, 54, 56 ), 'Logo of the client' );\n$efml_add( $efml_ids['client'], 'product.png', 'Product A', array( 130, 66, 186 ), 'Product A of the client' );\n\n// an upload of a website, which goes to its central media library.\n$efml_own = $efml_add( $efml_ids['de'], 'nur-deutsch.png', 'Nur auf Deutsch', array( 80, 87, 94 ), 'Ein Upload der deutschen Website' );\nif ( $efml_own > 0 ) {\n\tswitch_to_blog( $efml_ids['de'] );\n\tif ( ! Files::get_instance()->get_file( $efml_own )->is_valid() && ! Export::get_instance()->export_file( $efml_own ) ) {\n\t\tWP_CLI::warning( 'The upload of the German website could not be exported to its central media library.' );\n\t}\n\trestore_current_blog();\n}\n\n// the websites get the files of their central media library.\nforeach ( array( 'de', 'en', 'client-shop' ) as $efml_slug ) {\n\t$efml_result = Api::get_instance()->sync( $efml_ids[ $efml_slug ] );\n\tif ( is_wp_error( $efml_result ) ) {\n\t\tWP_CLI::warning( $efml_slug . ': ' . $efml_result->get_error_message() );\n\t}\n}\n\n// hide the intro and the setup of the plugin in all websites.\nforeach ( get_sites( array( 'fields' => 'ids' ) ) as $efml_site_id ) {\n\tswitch_to_blog( (int) $efml_site_id );\n\tupdate_option( 'efml_intro', time() );\n\t$efml_completed   = get_option( 'esfw_completed', array() );\n\t$efml_completed   = is_array( $efml_completed ) ? $efml_completed : array();\n\t$efml_completed[] = 'efml-setup';\n\tupdate_option( 'esfw_completed', array_values( array_unique( $efml_completed ) ) );\n\trestore_current_blog();\n}\n\nWP_CLI::success( 'The demo has been set up.' );\n"
+        },
+        {
+            "step": "wp-cli",
+            "command": "wp eval-file /tmp/efml-demo.php"
         },
         {
             "step": "login",

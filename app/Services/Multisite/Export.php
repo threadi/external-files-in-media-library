@@ -129,8 +129,19 @@ class Export extends Export_Base {
 			return $linked_url;
 		}
 
-		// get the tmp file.
-		$tmp_file = $protocol_handler->get_temp_file( $url, $wp_filesystem );
+		// get the tmp file: a copy of the local file, as it is on this server (no HTTP request to this website), or
+		// via its URL, if the local file does not exist.
+		$tmp_file = false;
+		if ( is_file( $file_path ) ) {
+			$tmp_file = wp_tempnam( wp_basename( $file_path ) );
+			if ( ! copy( $file_path, $tmp_file ) ) {
+				wp_delete_file( $tmp_file );
+				$tmp_file = false;
+			}
+		}
+		if ( ! is_string( $tmp_file ) ) {
+			$tmp_file = $protocol_handler->get_temp_file( $url, $wp_filesystem );
+		}
 
 		// bail if tmp file could not be saved.
 		if ( ! is_string( $tmp_file ) ) {

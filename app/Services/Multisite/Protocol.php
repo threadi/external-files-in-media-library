@@ -296,17 +296,18 @@ class Protocol extends Protocol_Base {
 	 * Return the website and the attachment of the given URL of an external file of a website in this network, which
 	 * the actual user could access. Returns an empty array, if it is none.
 	 *
-	 * @param string $url The URL.
+	 * @param string $url           The URL.
+	 * @param bool   $include_local True to return also local files of the website.
 	 *
 	 * @return array{blog_id: int, attachment_id: int}|array{}
 	 */
-	private function get_external_network_file( string $url ): array {
+	private function get_external_network_file( string $url, bool $include_local = false ): array {
 		// get the website of the external source of the file.
 		$fields  = $this->get_fields();
 		$blog_id = isset( $fields['website']['value'] ) ? absint( $fields['website']['value'] ) : 0;
 
 		// get the file.
-		$file = Multisite::get_instance()->get_external_network_file( $url, $blog_id );
+		$file = Multisite::get_instance()->get_external_network_file( $url, $blog_id, $include_local );
 
 		// bail if it is none or if the actual user is not allowed to access its website.
 		if ( empty( $file ) || ! Multisite::get_instance()->is_blog_allowed( $file['blog_id'] ) ) {
@@ -318,19 +319,19 @@ class Protocol extends Protocol_Base {
 	}
 
 	/**
-	 * Return the infos about the given URL of an external file of a website in this network (an empty array, if the
-	 * URL is not the URL of such a file).
+	 * Return the infos about the given URL of a file of a website in this network (an empty array, if the URL is not
+	 * the URL of such a file).
 	 *
-	 * The infos come from the attachment, as the URL could not be loaded via HTTP (e.g. the file of the central media
-	 * library has been exported and its local file does not exist anymore).
+	 * The infos come from the attachment on this server: no HTTP request to the own server is needed (it could be
+	 * blocked) and the URL of an exported file could not be loaded via HTTP (its local file does not exist anymore).
 	 *
 	 * @param string $url The URL.
 	 *
 	 * @return array<string,mixed>
 	 */
 	private function get_external_url_info( string $url ): array {
-		// get the file.
-		$file = $this->get_external_network_file( $url );
+		// get the file: also a local file, as the infos come from the attachment on this server (no HTTP request).
+		$file = $this->get_external_network_file( $url, true );
 
 		// bail if it is none.
 		if ( empty( $file ) ) {
@@ -379,12 +380,55 @@ class Protocol extends Protocol_Base {
 	}
 
 	/**
+	 * Return the files of the website of this network, whose address is the actual URL, like the HTTP protocol returns
+	 * them for a directory listing.
+	 *
+	 * @return array<int|string,array<string,mixed>>
+	 */
+	private function get_website_files(): array {
+		// use the HTTP protocol handler as object of the hooks, as before.
+		$instance = new Http( $this->get_url() );
+		$instance->set_fields( $this->get_fields() );
+
+		/** This filter is documented in app/ExternalFiles/Protocols/Http.php */
+		$results = apply_filters_deprecated( 'eml_filter_url_response', array( array(), $this->get_url(), $instance ), '5.0.0', 'efml_filter_url_response' );
+
+		/** This filter is documented in app/ExternalFiles/Protocols/Http.php */
+		$results = apply_filters( 'efml_filter_url_response', $results, $this->get_url(), $instance );
+
+		// bail if no files have been found.
+		if ( empty( $results ) || ! is_array( $results ) ) {
+			return array();
+		}
+
+		// bail if URL is already in media library.
+		if ( $this->check_for_duplicate( $this->get_url() ) ) {
+			Log::get_instance()->create( __( 'The specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
+			return array();
+		}
+
+		// return the result as array for import this as single URL.
+		if ( isset( $results['title'] ) ) { // @phpstan-ignore isset.offset
+			return array( $results );
+		}
+
+		// return the result as list of files.
+		return $results; // @phpstan-ignore return.type
+	}
+
+	/**
 	 * Return infos to each given URL.
 	 *
 	 * @return array<int|string,array<string,mixed>> List of files with its infos.
 	 */
 	public function get_url_infos(): array {
-		// use the data of the attachment, if the URL is an external file of a website in this network.
+		// get the files of a website of this network directly, without an HTTP request to the own server (e.g. the files
+		// of the central media library for the synchronization).
+		if ( Multisite::get_instance()->get_blog_id_by_address( $this->get_url() ) > 0 ) {
+			return $this->get_website_files();
+		}
+
+		// use the data of the attachment, if the URL is a file of a website in this network.
 		$file = $this->get_external_url_info( $this->get_url() );
 		if ( ! empty( $file ) ) {
 			// bail if the URL is already in the media library.
