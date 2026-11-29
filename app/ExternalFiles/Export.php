@@ -1282,6 +1282,13 @@ class Export extends Tools_Base {
 			$metadata = array();
 		}
 
+		// bail if the export is not enabled in the actual website. The hooks are registered for the website of the
+		// request, the upload could be added to another website (e.g. an upload of a website to its central media
+		// library), which uses its own settings.
+		if ( ! $this->is_enabled() ) {
+			return $metadata;
+		}
+
 		// bail if WordPress works with the local files of an exported image (e.g. to create its sizes again).
 		if ( Local_Work::get_instance()->is_open( $attachment_id ) ) {
 			return $metadata;
@@ -1333,6 +1340,19 @@ class Export extends Tools_Base {
 		$delay = Delayed_Uploads::get_instance()->get_delay( $attachment_id );
 		if ( $delay > 0 ) {
 			Delayed_Uploads::get_instance()->schedule( $attachment_id, $delay );
+			return $metadata;
+		}
+
+		// export an upload of a website, which arrives in its central media library, in the background of the central
+		// media library: the export runs then with the objects and settings of the central media library, not with
+		// those of the website of the request.
+		if ( $this->is_upload_for_central_media_library() && Queue::get_instance()->add_export( $attachment_id ) ) {
+			// start the cron of this website now, if we are not already in it.
+			if ( ! wp_doing_cron() && function_exists( 'spawn_cron' ) ) {
+				spawn_cron();
+			}
+
+			// return the metadata unchanged, as the file stays local until it has been exported.
 			return $metadata;
 		}
 
@@ -4136,8 +4156,9 @@ class Export extends Tools_Base {
 
 	/**
 	 * Return whether export is enabled:
-	 * - either we are in a multisite, and the actual site is NOT the main media library site
-	 * - or we are NOT in a multisite and export is enabled in it.
+	 * - in a website, which uses the central media library of another website, always (it exports to it),
+	 * - in a central media library and in all other websites, if it is enabled in its settings (e.g. to export the
+	 *   files of the central media library to an external source).
 	 *
 	 * @return bool
 	 */
@@ -4150,13 +4171,13 @@ class Export extends Tools_Base {
 		// get the configured site ID for the main media library.
 		$efml_media_library_site_id = \ExternalFilesInMediaLibrary\Plugin\Network\Settings::get_instance()->get_main_media_library_site_id();
 
-		// use single site setting, if not main media library is set.
-		if ( 0 === $efml_media_library_site_id ) {
+		// use single site setting, if not main media library is set or if this is the central media library.
+		if ( 0 === $efml_media_library_site_id || get_current_blog_id() === $efml_media_library_site_id ) {
 			return $this->is_enabled_on_single_site();
 		}
 
-		// return true if this is NOT the main media library site to enable the export.
-		return get_current_blog_id() !== $efml_media_library_site_id;
+		// return true, as this website exports its uploads to the central media library.
+		return true;
 	}
 
 	/**
@@ -4166,6 +4187,22 @@ class Export extends Tools_Base {
 	 */
 	private function is_enabled_on_single_site(): bool {
 		return 1 === absint( get_option( 'eml_export' ) );
+	}
+
+	/**
+	 * Return whether the actual upload is added to a central media library of the network by another website (e.g. by
+	 * the export of an upload of a website of its group).
+	 *
+	 * @return bool
+	 */
+	private function is_upload_for_central_media_library(): bool {
+		// bail if this is no multisite or if the actual website has not been switched to from another website.
+		if ( ! is_multisite() || empty( $GLOBALS['_wp_switched_stack'] ) || ! is_array( $GLOBALS['_wp_switched_stack'] ) || absint( end( $GLOBALS['_wp_switched_stack'] ) ) === get_current_blog_id() ) {
+			return false;
+		}
+
+		// return whether the actual website is a central media library.
+		return \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::get_instance()->is_central();
 	}
 
 	/**

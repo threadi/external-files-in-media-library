@@ -11,8 +11,10 @@ namespace ExternalFilesInMediaLibrary\Services\Multisite;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Http;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Services\Multisite;
 use WP_Filesystem_Base;
 use WP_Post;
@@ -81,6 +83,12 @@ class Protocol extends Protocol_Base {
 	 * @return array<string,mixed>
 	 */
 	public function get_url_info( string $url ): array {
+		// use the data of the attachment, if the URL is an external file of a website in this network.
+		$file = $this->get_external_url_info( $url );
+		if ( ! empty( $file ) ) {
+			return $file;
+		}
+
 		// get the fields.
 		$fields = $this->get_fields();
 
@@ -182,6 +190,13 @@ class Protocol extends Protocol_Base {
 			return $tmp_file;
 		}
 
+		// load the file from its external source, if it is an external file of a website in this network (e.g. a
+		// file of the central media library, which has been exported).
+		$tmp_file = $this->get_external_temp_file( $url, $filesystem );
+		if ( is_string( $tmp_file ) ) {
+			return $tmp_file;
+		}
+
 		// get the HTTP protocol handler.
 		$http_protocol_handler = new Http( $url );
 		$http_protocol_handler->set_fields( $this->get_fields() );
@@ -206,16 +221,9 @@ class Protocol extends Protocol_Base {
 			return false;
 		}
 
-		// get the website of the URL: the longest matching address (an address could be the beginning of another one).
-		$blog_id = 0;
-		$address = '';
-		foreach ( Helper::get_blogs() as $website ) {
-			$blog_address = (string) get_blogaddress_by_id( absint( $website->blog_id ) ); // @phpstan-ignore property.notFound
-			if ( strlen( $blog_address ) > strlen( $address ) && str_starts_with( $url, $blog_address ) ) {
-				$blog_id = absint( $website->blog_id ); // @phpstan-ignore property.notFound
-				$address = $blog_address;
-			}
-		}
+		// get the website of the URL.
+		$blog_id = Multisite::get_instance()->get_blog_id_by_url( $url );
+		$address = (string) get_blogaddress_by_id( $blog_id );
 
 		// bail if it is no website of this network or if the actual user is not allowed to access it.
 		if ( 0 === $blog_id || ! Multisite::get_instance()->is_blog_allowed( $blog_id ) ) {
@@ -246,11 +254,151 @@ class Protocol extends Protocol_Base {
 	}
 
 	/**
+	 * Return a temporary copy of the given URL of an external file of a website in this network (false if it is none).
+	 *
+	 * The file is loaded in its website with its own protocol and access data, e.g. from the external source of an
+	 * exported file of the central media library. Its URL could not be loaded via HTTP, as its local file does not
+	 * exist anymore.
+	 *
+	 * @param string             $url        The URL.
+	 * @param WP_Filesystem_Base $filesystem The file system handler.
+	 *
+	 * @return false|string
+	 */
+	private function get_external_temp_file( string $url, WP_Filesystem_Base $filesystem ): false|string {
+		// bail if the temporary file should not be saved (the HTTP handler logs this).
+		/** This filter is documented in app/ExternalFiles/Protocols/Http.php */
+		if ( ! apply_filters( 'efml_save_temp_file', true, $url ) ) {
+			return false;
+		}
+
+		// get the file.
+		$file = $this->get_external_network_file( $url );
+
+		// bail if it is none.
+		if ( empty( $file ) ) {
+			return false;
+		}
+
+		// load it in its website.
+		switch_to_blog( $file['blog_id'] );
+		try {
+			$tmp_file = Multisite::get_instance()->get_temp_file_of_attachment( $file['attachment_id'], $filesystem );
+		} finally {
+			restore_current_blog();
+		}
+
+		// return the result.
+		return $tmp_file;
+	}
+
+	/**
+	 * Return the website and the attachment of the given URL of an external file of a website in this network, which
+	 * the actual user could access. Returns an empty array, if it is none.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return array{blog_id: int, attachment_id: int}|array{}
+	 */
+	private function get_external_network_file( string $url ): array {
+		// get the website of the external source of the file.
+		$fields  = $this->get_fields();
+		$blog_id = isset( $fields['website']['value'] ) ? absint( $fields['website']['value'] ) : 0;
+
+		// get the file.
+		$file = Multisite::get_instance()->get_external_network_file( $url, $blog_id );
+
+		// bail if it is none or if the actual user is not allowed to access its website.
+		if ( empty( $file ) || ! Multisite::get_instance()->is_blog_allowed( $file['blog_id'] ) ) {
+			return array();
+		}
+
+		// return the file.
+		return $file;
+	}
+
+	/**
+	 * Return the infos about the given URL of an external file of a website in this network (an empty array, if the
+	 * URL is not the URL of such a file).
+	 *
+	 * The infos come from the attachment, as the URL could not be loaded via HTTP (e.g. the file of the central media
+	 * library has been exported and its local file does not exist anymore).
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_external_url_info( string $url ): array {
+		// get the file.
+		$file = $this->get_external_network_file( $url );
+
+		// bail if it is none.
+		if ( empty( $file ) ) {
+			return array();
+		}
+
+		// get its data in its website.
+		switch_to_blog( $file['blog_id'] );
+		$post     = get_post( $file['attachment_id'] );
+		$metadata = wp_get_attachment_metadata( $file['attachment_id'] );
+		$name     = Multisite::get_instance()->get_file_name( $file['attachment_id'] );
+		restore_current_blog();
+
+		// bail if the attachment could not be loaded.
+		if ( ! $post instanceof WP_Post ) {
+			return array();
+		}
+
+		// collect the infos.
+		$results = array(
+			'title'         => '' !== $name ? $name : basename( $url ),
+			'filesize'      => is_array( $metadata ) ? absint( $metadata['filesize'] ?? 0 ) : 0, // @phpstan-ignore nullCoalesce.offset (not every file has its size in its metadata)
+			'mime-type'     => $post->post_mime_type,
+			'local'         => false,
+			'url'           => $url,
+			'last-modified' => absint( strtotime( $post->post_modified_gmt ) ),
+		);
+
+		// save the file locally, if the settings of this website require it for its type (like for other URLs).
+		$http_protocol_handler = new Http( $url );
+		$http_protocol_handler->set_fields( $this->get_fields() );
+		$results['local'] = $http_protocol_handler->url_should_be_saved_local( $url, $results['mime-type'] );
+
+		// bail if this file must not be loaded during an import (e.g. as it is too large).
+		if ( $results['local'] && Import::get_instance()->is_file_loading_prevented( $results ) ) {
+			return array();
+		}
+
+		// load the file, if it should be saved locally.
+		if ( $results['local'] ) {
+			$results['tmp-file'] = $this->get_temp_file( $url, Helper::get_wp_filesystem() );
+		}
+
+		// return the infos.
+		return $results;
+	}
+
+	/**
 	 * Return infos to each given URL.
 	 *
 	 * @return array<int|string,array<string,mixed>> List of files with its infos.
 	 */
 	public function get_url_infos(): array {
+		// use the data of the attachment, if the URL is an external file of a website in this network.
+		$file = $this->get_external_url_info( $this->get_url() );
+		if ( ! empty( $file ) ) {
+			// bail if the URL is already in the media library.
+			if ( $this->check_for_duplicate( $this->get_url() ) ) {
+				Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
+				return array();
+			}
+
+			$files    = array( $file );
+			$instance = $this;
+			/** This filter is documented in app/ExternalFiles/Protocols/Http.php */
+			return apply_filters( 'efml_external_files_infos', $files, $instance );
+		}
+
 		// get the HTTP protocol handler.
 		$http_protocol_handler = new Http( $this->get_url() );
 		$http_protocol_handler->set_fields( $this->get_fields() );

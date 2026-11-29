@@ -76,7 +76,7 @@ On copies of your website (e.g. a staging website), files are not exported to or
 
 ### … use one media library for all websites of a multisite
 
-Choose a website of the network as central media library, also several ones in groups: uploads of the websites are saved there, the websites use its files. Deletions, new files and changes of caption and alternative text arrive in all websites. You decide which websites could use a file and which websites could delete files.
+Choose a website of the network as central media library, also several ones in groups: uploads of the websites are saved there, the websites use its files. Deletions, new files and changes of caption and alternative text arrive in all websites. You decide which websites could use a file and which websites could delete files. The central media library could export its files to an external source (e.g. Dropbox or Cloudflare R2), which is then the only storage of the files of all websites of its group.
 
 * In the backend: network administration → Settings → "External files"
 * Documentation: [Multisite](multisite.md)

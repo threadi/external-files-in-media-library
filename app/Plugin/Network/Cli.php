@@ -248,7 +248,7 @@ class Cli {
 			$rows[] = array(
 				'ID'    => $attachment_id,
 				'title' => get_the_title( $attachment_id ),
-				'file'  => basename( (string) get_attached_file( $attachment_id ) ),
+				'file'  => \ExternalFilesInMediaLibrary\Services\Multisite::get_instance()->get_file_name( $attachment_id ),
 			);
 		}
 		restore_current_blog();

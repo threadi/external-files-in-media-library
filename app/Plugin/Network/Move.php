@@ -16,6 +16,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Services\Multisite;
 use WP_Error;
 use WP_Post;
 
@@ -308,6 +309,8 @@ class Move {
 		switch_to_blog( $from );
 		$post       = get_post( $from_id );
 		$path       = (string) get_attached_file( $from_id );
+		$exists     = is_file( $path ) || Files::get_instance()->get_file( $from_id )->is_valid();
+		$name       = Multisite::get_instance()->get_file_name( $from_id );
 		$urls       = array( $media_library->get_file_url( $from_id ), (string) wp_get_attachment_url( $from_id ) );
 		$values     = Metadata::get_instance()->get_values( $from_id );
 		$origin     = $media_library->get_origin_blog( $from_id );
@@ -315,8 +318,8 @@ class Move {
 		$visibility = get_post_meta( $from_id, Media_Library::META_VISIBILITY, true );
 		restore_current_blog();
 
-		// bail if the file does not exist.
-		if ( ! $post instanceof WP_Post || ! is_file( $path ) ) {
+		// bail if the file does not exist (as local file or as file on an external source, e.g. after its export).
+		if ( ! $post instanceof WP_Post || ! $exists ) {
 			return 0;
 		}
 
@@ -340,7 +343,7 @@ class Move {
 
 		// otherwise add the file.
 		if ( 0 === $new_id ) {
-			$new_id = $this->add_file( $path, $post );
+			$new_id = $this->add_file( $from, $from_id, $name, $post );
 		}
 
 		// bail on error.
@@ -376,16 +379,25 @@ class Move {
 	/**
 	 * Add the given file to the media library of the actual website and return its attachment ID (0 on error).
 	 *
-	 * @param string  $path The path of the file.
-	 * @param WP_Post $post The attachment in the former central media library.
+	 * @param int     $from    The former central media library.
+	 * @param int     $from_id The attachment ID in the former central media library.
+	 * @param string  $name    The file name.
+	 * @param WP_Post $post    The attachment in the former central media library.
 	 *
 	 * @return int
 	 */
-	private function add_file( string $path, WP_Post $post ): int {
-		// copy the file to a temporary file, as the upload moves it.
-		$tmp_file = wp_tempnam( basename( $path ) );
-		if ( ! copy( $path, $tmp_file ) ) {
-			wp_delete_file( $tmp_file );
+	private function add_file( int $from, int $from_id, string $name, WP_Post $post ): int {
+		// get a temporary copy of the file, as the upload moves it: from the local file or, if the file has been
+		// exported, from its external source.
+		switch_to_blog( $from );
+		try {
+			$tmp_file = Multisite::get_instance()->get_temp_file_of_attachment( $from_id, Helper::get_wp_filesystem() );
+		} finally {
+			restore_current_blog();
+		}
+
+		// bail if the file could not be loaded.
+		if ( ! is_string( $tmp_file ) ) {
 			return 0;
 		}
 
@@ -395,7 +407,7 @@ class Move {
 		try {
 			$attachment_id = media_handle_sideload(
 				array(
-					'name'     => basename( $path ),
+					'name'     => $name,
 					'tmp_name' => $tmp_file,
 				),
 				0,

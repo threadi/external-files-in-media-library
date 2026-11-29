@@ -76,7 +76,7 @@ Auf Kopien deiner Website (z. B. einer Staging-Website) werden keine Dateien zu 
 
 ### … eine Mediathek für alle Websites einer Multisite nutzen
 
-Wähle eine Website des Netzwerks als zentrale Mediathek, auch mehrere in Gruppen: Uploads der Websites werden dort gespeichert, die Websites nutzen ihre Dateien. Löschungen, neue Dateien und Änderungen an Beschriftung und Alternativtext kommen in allen Websites an. Du legst fest, welche Websites eine Datei nutzen und welche Websites Dateien löschen dürfen.
+Wähle eine Website des Netzwerks als zentrale Mediathek, auch mehrere in Gruppen: Uploads der Websites werden dort gespeichert, die Websites nutzen ihre Dateien. Löschungen, neue Dateien und Änderungen an Beschriftung und Alternativtext kommen in allen Websites an. Du legst fest, welche Websites eine Datei nutzen und welche Websites Dateien löschen dürfen. Die zentrale Mediathek kann ihre Dateien zu einer externen Quelle exportieren (z. B. Dropbox oder Cloudflare R2), die dann der einzige Speicher der Dateien aller Websites ihrer Gruppe ist.
 
 * Im Backend: Netzwerkverwaltung → Einstellungen → „External files“
 * Dokumentation: [Multisite](multisite_de.md)

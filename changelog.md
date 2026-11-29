@@ -47,6 +47,8 @@
 - Added counter for new errors in the log to the menu entry of the settings
 - Added entry in the admin bar while the debug mode is active
 - Added download of the shown log entries as CSV file
+- Added export of the central media library to external sources (e.g. Dropbox or Cloudflare R2): uploads of the websites of its group are exported from there in the background, the websites load exported files via the central media library
+- Added loading of external files of other websites of the network (e.g. synchronized files of the central media library) with their own access data instead of via HTTP
 
 ### Changed
 
@@ -61,6 +63,8 @@
 - Links to the log for a file, after an import and in the connection test are only shown, if the log contains entries for them
 - Moved the setting for the view of the settings to "Advanced" → "Plugin" → "Plugin handling"
 - Moved the max. age of log entries to "Advanced" → "Debug"
+- The export setting of a central media library is used now, it is disabled once with this update, as it has not been used before
+- Uploads of websites, which arrive in their central media library, are exported with the settings of the central media library in its background
 
 ### Fixed
 

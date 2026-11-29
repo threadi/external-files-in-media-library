@@ -15,10 +15,14 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Export_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
+use ExternalFilesInMediaLibrary\ExternalFiles\Local_Urls;
+use ExternalFilesInMediaLibrary\ExternalFiles\Migrations;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Services\Multisite\Export;
+use WP_Filesystem_Base;
 use WP_Post;
 use WP_Query;
 
@@ -53,6 +57,13 @@ class Multisite extends Service_Base implements Service {
 	 * Meta key on imported files: the marker of the state of the file, when it has been imported.
 	 */
 	public const META_STAMP = 'efml_multisite_stamp';
+
+	/**
+	 * Depth of the actual loading of files from other websites of the network (prevents endless loops).
+	 *
+	 * @var int
+	 */
+	private int $temp_file_depth = 0;
 
 	/**
 	 * External sources, whose files have been listed completely in this request.
@@ -632,12 +643,57 @@ class Multisite extends Service_Base implements Service {
 				$present[] = $entry;
 				continue;
 			}
+
+			// use the copy of a file of the central media library with another address (e.g. a file, which has been
+			// exported, before its website became the central media library), so its usage in contents is kept.
+			if ( $this->repoint_copy_of_central_file( $entry ) ) {
+				$present[] = $entry;
+				continue;
+			}
 			$new[] = $entry;
 		}
 		$changed = array_merge( $present, \ExternalFilesInMediaLibrary\Plugin\Network\Linking::get_instance()->link_local_files( $new, $blog_id, $term_id ) );
 
 		// return the resulting list.
 		return $changed;
+	}
+
+	/**
+	 * Use the given address of a file of the central media library for its copy in the actual website, if the copy
+	 * uses another address. Returns true, if such a copy exists.
+	 *
+	 * @param array<string,mixed> $entry The entry of the file in the listing.
+	 *
+	 * @return bool
+	 */
+	private function repoint_copy_of_central_file( array $entry ): bool {
+		// bail if this is no file of the central media library.
+		$central_id = absint( $entry['efml-central-id'] ?? 0 );
+		if ( 0 === $central_id ) {
+			return false;
+		}
+
+		// search a copy of it in this website (also an own upload).
+		$media_library = \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::get_instance();
+		foreach ( $media_library->find_copies( $central_id, array(), get_current_blog_id() ) as $copy_id ) {
+			// bail if it is not a file of the central media library.
+			$external_file_obj = Files::get_instance()->get_file( $copy_id );
+			if ( ! $external_file_obj->is_valid() || ( 'multisite' !== $external_file_obj->get_service_name() && ! str_starts_with( $external_file_obj->get_url( true ), (string) get_blogaddress_by_id( $media_library->get_central_site_id() ) ) ) ) {
+				continue;
+			}
+
+			// use the address of the file.
+			$media_library->repoint_copy( $copy_id, $central_id, $central_id, (string) $entry['url'] );
+
+			// log this event.
+			Log::get_instance()->create( __( 'The copy of the file of the central media library uses its actual address now.', 'external-files-in-media-library' ), (string) $entry['url'], 'info', 2 );
+
+			// return true as the copy exists.
+			return true;
+		}
+
+		// return false as no copy exists.
+		return false;
 	}
 
 	/**
@@ -698,7 +754,231 @@ class Multisite extends Service_Base implements Service {
 	 * @return string
 	 */
 	public function get_file_url( int $blog_id, int $attachment_id ): string {
-		return str_replace( ABSPATH, (string) get_blogaddress_by_id( $blog_id ), (string) get_attached_file( $attachment_id ) );
+		// get the path of the file.
+		$path = (string) get_attached_file( $attachment_id );
+
+		// use the former local file of a file, which has been exported or migrated to an external source: its address
+		// stays the same, when the file is exported (the websites load it via its website, see Protocol).
+		$local_path = $this->get_local_path_of_external_file( $attachment_id );
+		if ( '' !== $local_path ) {
+			$path = trailingslashit( (string) wp_get_upload_dir()['basedir'] ) . $local_path;
+		}
+
+		// return the URL.
+		return str_replace( ABSPATH, (string) get_blogaddress_by_id( $blog_id ), $path );
+	}
+
+	/**
+	 * Return the former local path of the given file, which has been exported or migrated to an external source,
+	 * relative to the uploads directory of the actual website. Returns an empty string for any other file.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return string
+	 */
+	public function get_local_path_of_external_file( int $attachment_id ): string {
+		// bail if this is not an external file.
+		if ( ! Files::get_instance()->get_file( $attachment_id )->is_valid() ) {
+			return '';
+		}
+
+		// get the actual local path of an exported file or the local file of a migrated file.
+		$local_paths = Local_Urls::get_instance()->get_local_paths( $attachment_id );
+		if ( empty( $local_paths ) ) {
+			$local_paths = array_map( 'strval', (array) get_post_meta( $attachment_id, Migrations::FILE_META, false ) );
+		}
+
+		// return the first one.
+		return ! empty( $local_paths[0] ) ? $local_paths[0] : '';
+	}
+
+	/**
+	 * Return the file name of the given attachment of the actual website, also for exported or migrated files.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return string
+	 */
+	public function get_file_name( int $attachment_id ): string {
+		// use the name of the former local file of an exported or migrated file.
+		$local_path = $this->get_local_path_of_external_file( $attachment_id );
+		if ( '' !== $local_path ) {
+			return wp_basename( $local_path );
+		}
+
+		// use the name of the attached file.
+		return wp_basename( (string) get_attached_file( $attachment_id ) );
+	}
+
+	/**
+	 * Return a temporary copy of the file of the given attachment of the actual website (false on error).
+	 *
+	 * Uses the local file, if it exists. Otherwise, the file is loaded from its external source with the protocol and
+	 * the access data of the file itself, e.g. for a file of a central media library, which has been exported.
+	 *
+	 * @param int                $attachment_id The attachment ID.
+	 * @param WP_Filesystem_Base $filesystem    The file system handler.
+	 *
+	 * @return false|string
+	 */
+	public function get_temp_file_of_attachment( int $attachment_id, WP_Filesystem_Base $filesystem ): false|string {
+		// get the local file: the attached file or the local file of an exported file, which has been kept.
+		$path       = (string) get_attached_file( $attachment_id );
+		$local_path = $this->get_local_path_of_external_file( $attachment_id );
+		if ( '' !== $local_path ) {
+			$path = trailingslashit( (string) wp_get_upload_dir()['basedir'] ) . $local_path;
+		}
+
+		// use a copy of the local file, if it exists.
+		if ( '' !== $path && ! preg_match( '#^[a-z][a-z0-9+.-]*://#i', $path ) && is_file( $path ) ) {
+			$tmp_file = wp_tempnam( wp_basename( $path ) );
+			if ( copy( $path, $tmp_file ) ) {
+				return $tmp_file;
+			}
+			wp_delete_file( $tmp_file );
+			return false;
+		}
+
+		// get the external file.
+		$external_file_obj = Files::get_instance()->get_file( $attachment_id );
+
+		// bail if it is no external file or if files are loaded from other websites too often in this request (a file,
+		// which comes from another website, which uses this file).
+		if ( ! $external_file_obj->is_valid() || $this->temp_file_depth > 2 ) {
+			return false;
+		}
+
+		// get its protocol.
+		$protocol_handler_obj = $external_file_obj->get_protocol_handler_obj();
+
+		// bail if no protocol could be found.
+		if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
+			Log::get_instance()->create( __( 'Protocol handler for URL could not be found.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'error' );
+			return false;
+		}
+
+		// load the file with the access data of this file.
+		$protocol_handler_obj->set_fields( $external_file_obj->get_fields() );
+		++$this->temp_file_depth;
+		try {
+			$tmp_file = $protocol_handler_obj->get_temp_file( $external_file_obj->get_url( true ), $filesystem );
+		} finally {
+			--$this->temp_file_depth;
+		}
+
+		// return the result.
+		return is_string( $tmp_file ) ? $tmp_file : false;
+	}
+
+	/**
+	 * Return the ID of the website of this network, to which the given URL belongs (0 if none).
+	 *
+	 * Uses the longest matching address, as an address could be the beginning of another one.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return int
+	 */
+	public function get_blog_id_by_url( string $url ): int {
+		$blog_id = 0;
+		$address = '';
+		foreach ( Helper::get_blogs() as $website ) {
+			$blog_address = (string) get_blogaddress_by_id( absint( $website->blog_id ) ); // @phpstan-ignore property.notFound
+			if ( strlen( $blog_address ) > strlen( $address ) && str_starts_with( $url, $blog_address ) ) {
+				$blog_id = absint( $website->blog_id ); // @phpstan-ignore property.notFound
+				$address = $blog_address;
+			}
+		}
+		return $blog_id;
+	}
+
+	/**
+	 * Return the attachment of the actual website with the given path relative to its uploads directory (0 if none).
+	 *
+	 * Searches the local files and the former local files of exported and migrated files.
+	 *
+	 * @param string $path The path relative to the uploads directory.
+	 *
+	 * @return int
+	 */
+	public function get_attachment_by_path( string $path ): int {
+		global $wpdb;
+
+		// bail if no path is given.
+		if ( '' === $path ) {
+			return 0;
+		}
+
+		// search the local file.
+		$attachment_id = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT `post_id` FROM %i WHERE `meta_key` = %s AND `meta_value` = %s LIMIT 1', array( $wpdb->postmeta, '_wp_attached_file', $path ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $attachment_id > 0 ) {
+			return $attachment_id;
+		}
+
+		// search the former local file of an exported or migrated file.
+		return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT m.`post_id` FROM %i AS m INNER JOIN %i AS p ON p.`ID` = m.`post_id` AND p.`post_type` = %s WHERE m.`meta_key` IN (%s, %s) AND m.`meta_value` = %s ORDER BY m.`post_id` ASC LIMIT 1', array( $wpdb->postmeta, $wpdb->posts, 'attachment', Local_Urls::META, Migrations::FILE_META, $path ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Return the website and the attachment of the given URL of an external file of a website in this network, e.g.
+	 * of a file of a central media library, which has been exported to an external source.
+	 *
+	 * Returns an empty array, if the URL is not the URL of such a file (e.g. of a local file).
+	 *
+	 * @param string $url     The URL.
+	 * @param int    $blog_id The website of the file (0 to use the website of the URL).
+	 *
+	 * @return array{blog_id: int, attachment_id: int}|array{}
+	 */
+	public function get_external_network_file( string $url, int $blog_id = 0 ): array {
+		// get the website of this URL.
+		if ( 0 === $blog_id ) {
+			$blog_id = $this->get_blog_id_by_url( $url );
+		}
+
+		// bail if it is no website of this network.
+		if ( 0 === $blog_id || ! get_site( $blog_id ) ) {
+			return array();
+		}
+
+		// search the file in this website.
+		switch_to_blog( $blog_id );
+
+		// get the path relative to the uploads directory, if the URL is an address of the website.
+		$path    = '';
+		$address = (string) get_blogaddress_by_id( $blog_id );
+		if ( '' !== $address && str_starts_with( $url, $address ) ) {
+			$upload_dir = trailingslashit( (string) wp_get_upload_dir()['basedir'] );
+			$path       = ABSPATH . ltrim( rawurldecode( (string) wp_parse_url( substr( $url, strlen( $address ) ), PHP_URL_PATH ) ), '/' );
+			$path       = str_starts_with( $path, $upload_dir ) ? substr( $path, strlen( $upload_dir ) ) : '';
+		}
+
+		// search the exported or migrated file with this former local path.
+		$attachment_id = $this->get_attachment_by_path( $path );
+		if ( $attachment_id > 0 && '' === $this->get_local_path_of_external_file( $attachment_id ) ) {
+			// it is a local file.
+			$attachment_id = 0;
+		}
+
+		// otherwise search an external file with this URL (e.g. one, which has been imported).
+		if ( 0 === $attachment_id && '' === $path ) {
+			$external_file_obj = Files::get_instance()->get_file_by_url( $url );
+			$attachment_id     = $external_file_obj ? $external_file_obj->get_id() : 0;
+		}
+
+		// switch back.
+		restore_current_blog();
+
+		// bail if none has been found.
+		if ( 0 === $attachment_id ) {
+			return array();
+		}
+
+		// return the result.
+		return array(
+			'blog_id'       => $blog_id,
+			'attachment_id' => $attachment_id,
+		);
 	}
 
 	/**

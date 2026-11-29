@@ -529,6 +529,31 @@ class Update {
 
 		// use the former log mode for the new debug mode.
 		$this->migrate_log_mode();
+
+		// keep the export of a central media library disabled, as it has not been used before this version.
+		$this->keep_export_of_central_media_library();
+	}
+
+	/**
+	 * Disable the export of a central media library of the network, which has been enabled in its settings.
+	 *
+	 * Before version 6.1.0, the files of a central media library have not been exported, also if this was enabled in
+	 * its settings. Since 6.1.0 this setting is used: it is disabled once, so nothing is exported unexpectedly after
+	 * the update. It could be enabled again in the settings of the central media library.
+	 *
+	 * @return void
+	 */
+	public function keep_export_of_central_media_library(): void {
+		// bail if this is not a central media library or if its export is not enabled.
+		if ( ! is_multisite() || ! \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::get_instance()->is_central() || 1 !== absint( get_option( 'eml_export' ) ) ) {
+			return;
+		}
+
+		// disable it.
+		update_option( 'eml_export', 0 );
+
+		// log this event, also without the debug mode.
+		Log::get_instance()->create_summary( __( 'The export of this central media library has been disabled, as its files have not been exported before. Enable it in the settings of the export, if the files should be exported to your external sources.', 'external-files-in-media-library' ), '', 'info' );
 	}
 
 	/**
