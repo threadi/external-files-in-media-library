@@ -171,6 +171,7 @@ class Uninstall {
 			delete_user_meta( $user->ID, 'efml_no_privacy_hint' );
 			delete_user_meta( $user->ID, 'efml_last_job_id' );
 			delete_option( 'eml_import_running_' . $user->ID );
+			delete_option( 'eml_import_token_' . $user->ID );
 			delete_option( 'eml_import_title_' . $user->ID );
 			delete_option( 'eml_import_url_count_' . $user->ID );
 			delete_option( 'eml_import_url_max_' . $user->ID );

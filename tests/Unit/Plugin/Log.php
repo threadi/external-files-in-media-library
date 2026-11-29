@@ -467,6 +467,55 @@ class Log extends externalFilesTests {
 	}
 
 	/**
+	 * Test that the tabs "Status" and "Logs" of the settings are marked, if there are errors, which the user has not
+	 * seen, so the way to the log could be found from the amount in the menu.
+	 *
+	 * @return void
+	 */
+	public function test_tabs_to_log_are_marked_for_unseen_errors(): void {
+		// use an administrator, who has seen all errors.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		\ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->mark_errors_as_seen();
+
+		// get the tabs.
+		$settings   = \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance();
+		$status_tab = $settings->get_group_tab( 'eml_status' );
+		$this->assertInstanceOf( \easySettingsForWordPress\Tab::class, $status_tab );
+		$logs_tab = $status_tab->get_tab( 'eml_logs' );
+		$this->assertInstanceOf( \easySettingsForWordPress\Tab::class, $logs_tab );
+		$other_tab = $settings->get_group_tab( 'eml_advanced' );
+		$this->assertInstanceOf( \easySettingsForWordPress\Tab::class, $other_tab );
+
+		// no tab is marked without new errors.
+		$this->assertStringNotContainsString( 'efml-new-errors', $status_tab->get_tab_class() );
+		$this->assertStringNotContainsString( 'efml-new-errors', $logs_tab->get_tab_class() );
+
+		// a new error marks the tabs to the log, not the other tabs.
+		\ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->create( 'Unseen error for the tabs', 'https://example.com/log-test-tabs.jpg', 'error' );
+		wp_cache_flush();
+		$this->assertStringContainsString( 'efml-new-errors', $status_tab->get_tab_class() );
+		$this->assertStringContainsString( 'efml-new-errors', $logs_tab->get_tab_class() );
+		$this->assertStringNotContainsString( 'efml-new-errors', $other_tab->get_tab_class() );
+
+		// the marker shows the amount on the settings page.
+		set_current_screen( 'settings_page_eml_settings' );
+		ob_start();
+		\ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->add_error_count_style();
+		$style = (string) ob_get_clean();
+		set_current_screen( 'front' );
+		$this->assertStringContainsString( '.efml-new-errors-count', $style );
+		$this->assertStringContainsString( 'const count = 1;', $style );
+
+		// after viewing the log no tab is marked.
+		\ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->mark_errors_as_seen();
+		wp_cache_flush();
+		$this->assertStringNotContainsString( 'efml-new-errors', $status_tab->get_tab_class() );
+		$this->assertStringNotContainsString( 'efml-new-errors', $logs_tab->get_tab_class() );
+
+		wp_set_current_user( 0 );
+	}
+
+	/**
 	 * Test if the search for a URL with special chars does find the entry, also if the
 	 * requested value has been entity-encoded by the sanitizing of the request.
 	 *

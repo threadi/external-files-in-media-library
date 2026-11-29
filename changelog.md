@@ -44,7 +44,7 @@
 - Added debug mode with categories (processes and services) in the new tab "Advanced" → "Debug", replacing the log mode
 - Added automatic disabling of the debug mode after a chosen time (not in the development mode of WordPress)
 - Added category and service to each log entry, with filters in the log
-- Added counter for new errors in the log to the menu entry of the settings
+- Added counter for new errors in the log to the menu entry of the settings and to the tabs "Status" and "Logs"
 - Added entry in the admin bar while the debug mode is active
 - Added download of the shown log entries as CSV file
 - Added export of the central media library to external sources (e.g. Dropbox or Cloudflare R2): uploads of the websites of its group are exported from there in the background, the websites load exported files via the central media library
@@ -69,6 +69,9 @@
 
 ### Fixed
 
+- Fixed results of former imports and synchronizations in the result of an import via the dialog
+- Fixed result of the former import, which the dialog showed, if its import had not been started on the server yet
+- Fixed results of imports in several requests (e.g. large directories): the dialog shows the results of the whole import
 - Fixed the uninstallation, which kept the capabilities of the tools (export, synchronization) on the roles
 - Fixed missing capabilities of tools, whose permission setting has been saved with its default value without update routine (e.g. in development mode)
 - Fixed saving of the chosen folder of the plugin Folders in the configuration of the synchronization
