@@ -217,7 +217,35 @@ class Roles {
 	 */
 	public function install(): void {
 		// the global setting.
-		$this->set( get_option( 'eml_allowed_roles', array( 'administrator', 'editor' ) ), EFML_CAP_NAME );
+		$this->set( $this->get_allowed_roles(), EFML_CAP_NAME );
+	}
+
+	/**
+	 * Return the roles of the actual website, which could add external files: the setting or its default, if it has
+	 * not been saved yet (e.g. in a new website of a network).
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_allowed_roles(): array {
+		// get the setting.
+		$roles = get_option( 'eml_allowed_roles', array( 'administrator', 'editor' ) );
+
+		// use the default, if it is not a list.
+		if ( ! is_array( $roles ) ) {
+			return array( 'administrator', 'editor' );
+		}
+
+		// return the roles.
+		return array_values( array_map( 'strval', $roles ) );
+	}
+
+	/**
+	 * Set the capability to add external files in the actual website for the roles of its setting again.
+	 *
+	 * @return void
+	 */
+	public function reset_capabilities(): void {
+		$this->set_capabilities( $this->get_allowed_roles() );
 	}
 
 	/**

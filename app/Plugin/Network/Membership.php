@@ -236,7 +236,7 @@ class Membership {
 			}
 		} else {
 			// reset the capability for 'eml_manage_files' in this blog.
-			Roles::get_instance()->set_capabilities( get_option( 'eml_allowed_roles' ) );
+			Roles::get_instance()->reset_capabilities();
 		}
 	}
 
@@ -273,7 +273,7 @@ class Membership {
 		update_option( 'eml_export', 0 );
 
 		// reset the capability for 'eml_manage_files' in this blog.
-		Roles::get_instance()->set_capabilities( get_option( 'eml_allowed_roles' ) );
+		Roles::get_instance()->reset_capabilities();
 
 		// mark the separation and handle the files in the background.
 		update_option( self::OPTION_LEAVING, $central, false );
