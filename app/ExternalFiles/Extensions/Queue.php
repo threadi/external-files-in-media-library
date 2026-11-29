@@ -500,9 +500,11 @@ class Queue extends Extension_Base {
 		 */
 		do_action( 'efml_queue_after_process', $urls_to_import );
 
-		// log event.
-		/* translators: %1$d will be replaced by a number. */
-		Log::get_instance()->create( sprintf( _n( 'The processing of the import of %1$d URL from the queue is complete.', 'The processing of the import of %1$d URLs from the queue is complete.', count( $urls_to_import ), 'external-files-in-media-library' ), count( $urls_to_import ) ), '', 'info', 2 );
+		// log event (as summary, if URLs have been processed).
+		if ( ! empty( $urls_to_import ) ) {
+			/* translators: %1$d will be replaced by a number. */
+			Log::get_instance()->create_summary( sprintf( _n( 'The processing of the import of %1$d URL from the queue is complete.', 'The processing of the import of %1$d URLs from the queue is complete.', count( $urls_to_import ), 'external-files-in-media-library' ), count( $urls_to_import ) ), '', 'info' );
+		}
 
 		// process the import runs too, e.g. if WP Cron did not run their own event.
 		Import_Runs::get_instance()->process();

@@ -54,6 +54,28 @@ class Export extends Tools_Base {
 	private bool $sync_running = false;
 
 	/**
+	 * The ID of the external source, which is actually synchronized.
+	 *
+	 * @var int
+	 */
+	private int $sync_term_id = 0;
+
+	/**
+	 * The URL of the external source, which is actually synchronized.
+	 *
+	 * @var string
+	 */
+	private string $sync_url = '';
+
+	/**
+	 * The URLs and the relative paths of the files, which have been exported to the actually synchronized external
+	 * source (loaded once per synchronization and request).
+	 *
+	 * @var array{urls: array<string,bool>, paths: array<string,bool>}|null
+	 */
+	private ?array $exported_files_of_sync = null;
+
+	/**
 	 * List of attachment IDs, which have been uploaded in this request or whose export as upload is running.
 	 *
 	 * @var array<int,bool>
@@ -1260,6 +1282,13 @@ class Export extends Tools_Base {
 			$metadata = array();
 		}
 
+		// bail if the export is not enabled in the actual website. The hooks are registered for the website of the
+		// request, the upload could be added to another website (e.g. an upload of a website to its central media
+		// library), which uses its own settings.
+		if ( ! $this->is_enabled() ) {
+			return $metadata;
+		}
+
 		// bail if WordPress works with the local files of an exported image (e.g. to create its sizes again).
 		if ( Local_Work::get_instance()->is_open( $attachment_id ) ) {
 			return $metadata;
@@ -1311,6 +1340,19 @@ class Export extends Tools_Base {
 		$delay = Delayed_Uploads::get_instance()->get_delay( $attachment_id );
 		if ( $delay > 0 ) {
 			Delayed_Uploads::get_instance()->schedule( $attachment_id, $delay );
+			return $metadata;
+		}
+
+		// export an upload of a website, which arrives in its central media library, in the background of the central
+		// media library: the export runs then with the objects and settings of the central media library, not with
+		// those of the website of the request.
+		if ( $this->is_upload_for_central_media_library() && Queue::get_instance()->add_export( $attachment_id ) ) {
+			// start the cron of this website now, if we are not already in it.
+			if ( ! wp_doing_cron() && function_exists( 'spawn_cron' ) ) {
+				spawn_cron();
+			}
+
+			// return the metadata unchanged, as the file stays local until it has been exported.
 			return $metadata;
 		}
 
@@ -2146,13 +2188,19 @@ class Export extends Tools_Base {
 		// set marker for running sync to prevent export of synced files.
 		$this->sync_running = true;
 
-		// get URL for export files for the used term.
-		$export_url = (string) get_term_meta( $term_id, 'efml_export_url', true );
-
-		// bail if no URL is set.
-		if ( empty( $export_url ) ) {
+		// bail if this external source has never been used for exports (no URL for exported files is set).
+		if ( empty( get_term_meta( $term_id, 'efml_export_url', true ) ) ) {
+			$this->sync_term_id           = 0;
+			$this->exported_files_of_sync = null;
 			return;
 		}
+
+		// remember the external source, as its exported files are not synchronized (in any directory of it).
+		if ( $this->sync_term_id !== $term_id || $this->sync_url !== $url ) {
+			$this->exported_files_of_sync = null;
+		}
+		$this->sync_term_id = $term_id;
+		$this->sync_url     = $url;
 
 		// use hooks.
 		add_filter( 'efml_external_file_infos', array( $this, 'prevent_sync_of_exported_file' ), 20, 2 );
@@ -2191,7 +2239,10 @@ class Export extends Tools_Base {
 	 * @return void
 	 */
 	public function remove_sync_filter(): void {
-		$this->sync_running = false;
+		$this->sync_running           = false;
+		$this->sync_term_id           = 0;
+		$this->sync_url               = '';
+		$this->exported_files_of_sync = null;
 		remove_filter( 'efml_external_file_infos', array( $this, 'prevent_sync_of_exported_file' ), 20 );
 	}
 
@@ -2214,21 +2265,131 @@ class Export extends Tools_Base {
 	 * @return array<string,mixed>
 	 */
 	public function prevent_sync_of_exported_file( array $results, string $url ): array {
-		// get the external files object for this URL.
-		$external_file_obj = Files::get_instance()->get_file_by_title( basename( $url ) );
-
-		// bail if external file is not valid.
-		if ( ! $external_file_obj instanceof File || ! $external_file_obj->is_valid() ) {
-			return $results;
-		}
-
 		// bail if this is not an exported file.
-		if ( 0 === absint( get_post_meta( $external_file_obj->get_id(), 'eml_exported_file', true ) ) ) {
+		if ( ! $this->is_exported_file_of_sync( $url ) ) {
 			return $results;
 		}
+
+		// log this event.
+		Log::get_instance()->create( __( 'The file has been exported to this external source and is not synchronized.', 'external-files-in-media-library' ), $url, 'info', 2 );
 
 		// return empty array as this is an exported file.
 		return array();
+	}
+
+	/**
+	 * Return whether the given URL is a file, which has been exported to the actually synchronized external source.
+	 *
+	 * This includes the sizes and the original image of exported images. The files are compared with their URL and
+	 * with their path in the external source (e.g. "2026/11/image.jpg"), as the URL of an exported file could be
+	 * another than the URL used by the synchronization (e.g. its public URL).
+	 *
+	 * @param string $url The URL of the file to synchronize.
+	 *
+	 * @return bool
+	 */
+	public function is_exported_file_of_sync( string $url ): bool {
+		// bail if no synchronization is running.
+		if ( 0 === $this->sync_term_id ) {
+			return false;
+		}
+
+		// get the exported files of this external source.
+		$exported_files = $this->get_exported_files_of_sync();
+
+		// return true, if the URL is the URL of an exported file.
+		if ( isset( $exported_files['urls'][ $url ] ) ) {
+			return true;
+		}
+
+		// return whether the path of the file in the external source is the path of an exported file.
+		$path = $this->get_path_in_sync_source( $url );
+		return '' !== $path && isset( $exported_files['paths'][ $path ] );
+	}
+
+	/**
+	 * Return the path of the given URL relative to the actually synchronized external source.
+	 *
+	 * @param string $url The URL of the file.
+	 *
+	 * @return string
+	 */
+	private function get_path_in_sync_source( string $url ): string {
+		// get the protocol object of the external source.
+		$protocol_obj = Protocols::get_instance()->get_protocol_object_for_url( $this->sync_url );
+
+		// bail if no protocol could be found.
+		if ( ! $protocol_obj ) {
+			return '';
+		}
+
+		// get the directory of the file in the external source.
+		$directory = $protocol_obj->get_relative_directory( $url );
+
+		// return the path with the file name.
+		return ( '' !== $directory ? trailingslashit( $directory ) : '' ) . wp_basename( $url );
+	}
+
+	/**
+	 * Return the URLs and the paths of the files, which have been exported to the actually synchronized external source.
+	 *
+	 * @return array{urls: array<string,bool>, paths: array<string,bool>}
+	 */
+	private function get_exported_files_of_sync(): array {
+		// return the list, if it has already been loaded.
+		if ( is_array( $this->exported_files_of_sync ) ) {
+			return $this->exported_files_of_sync;
+		}
+
+		// collect the URLs and the paths.
+		$urls  = array();
+		$paths = array();
+		foreach ( $this->get_exported_files_by_term( $this->sync_term_id ) as $attachment_id ) {
+			// get the URL of the exported file.
+			$file_url = (string) get_post_meta( $attachment_id, EFML_POST_META_URL, true );
+			if ( '' !== $file_url ) {
+				$urls[ $file_url ] = true;
+			}
+
+			// get the folder of the file on this external source.
+			$folders = get_post_meta( $attachment_id, 'efml_export_folders', true );
+			$folder  = is_array( $folders ) && ! empty( $folders[ $this->sync_term_id ] ) ? trailingslashit( (string) $folders[ $this->sync_term_id ] ) : '';
+
+			// get the file name of the exported file.
+			$file_name = (string) get_post_meta( $attachment_id, 'efml_export_filename', true );
+			if ( '' === $file_name && '' !== $file_url ) {
+				$file_name = wp_basename( $file_url );
+			}
+			if ( '' !== $file_name ) {
+				$paths[ ltrim( $folder . $file_name, '/' ) ] = true;
+			}
+
+			// add the sizes and the original image of exported images (also former ones, which are kept).
+			$sizes_data = Sizes::get_instance()->get_data( $attachment_id );
+			$entries    = array_merge( (array) ( $sizes_data['terms'][ $this->sync_term_id ] ?? array() ), (array) ( $sizes_data['former'][ $this->sync_term_id ] ?? array() ) );
+			foreach ( $entries as $entry ) {
+				// add its URLs.
+				foreach ( array( 'url', 'target' ) as $key ) {
+					if ( ! empty( $entry[ $key ] ) ) {
+						$urls[ (string) $entry[ $key ] ] = true;
+					}
+				}
+
+				// add its path.
+				if ( ! empty( $entry['file'] ) ) {
+					$paths[ ltrim( $folder . wp_basename( (string) $entry['file'] ), '/' ) ] = true;
+				}
+			}
+		}
+
+		// save the list for this synchronization.
+		$this->exported_files_of_sync = array(
+			'urls'  => $urls,
+			'paths' => $paths,
+		);
+
+		// return the list.
+		return $this->exported_files_of_sync;
 	}
 
 	/**
@@ -3995,8 +4156,9 @@ class Export extends Tools_Base {
 
 	/**
 	 * Return whether export is enabled:
-	 * - either we are in a multisite, and the actual site is NOT the main media library site
-	 * - or we are NOT in a multisite and export is enabled in it.
+	 * - in a website, which uses the central media library of another website, always (it exports to it),
+	 * - in a central media library and in all other websites, if it is enabled in its settings (e.g. to export the
+	 *   files of the central media library to an external source).
 	 *
 	 * @return bool
 	 */
@@ -4009,13 +4171,13 @@ class Export extends Tools_Base {
 		// get the configured site ID for the main media library.
 		$efml_media_library_site_id = \ExternalFilesInMediaLibrary\Plugin\Network\Settings::get_instance()->get_main_media_library_site_id();
 
-		// use single site setting, if not main media library is set.
-		if ( 0 === $efml_media_library_site_id ) {
+		// use single site setting, if not main media library is set or if this is the central media library.
+		if ( 0 === $efml_media_library_site_id || get_current_blog_id() === $efml_media_library_site_id ) {
 			return $this->is_enabled_on_single_site();
 		}
 
-		// return true if this is NOT the main media library site to enable the export.
-		return get_current_blog_id() !== $efml_media_library_site_id;
+		// return true, as this website exports its uploads to the central media library.
+		return true;
 	}
 
 	/**
@@ -4025,6 +4187,22 @@ class Export extends Tools_Base {
 	 */
 	private function is_enabled_on_single_site(): bool {
 		return 1 === absint( get_option( 'eml_export' ) );
+	}
+
+	/**
+	 * Return whether the actual upload is added to a central media library of the network by another website (e.g. by
+	 * the export of an upload of a website of its group).
+	 *
+	 * @return bool
+	 */
+	private function is_upload_for_central_media_library(): bool {
+		// bail if this is no multisite or if the actual website has not been switched to from another website.
+		if ( ! is_multisite() || empty( $GLOBALS['_wp_switched_stack'] ) || ! is_array( $GLOBALS['_wp_switched_stack'] ) || absint( end( $GLOBALS['_wp_switched_stack'] ) ) === get_current_blog_id() ) {
+			return false;
+		}
+
+		// return whether the actual website is a central media library.
+		return \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::get_instance()->is_central();
 	}
 
 	/**

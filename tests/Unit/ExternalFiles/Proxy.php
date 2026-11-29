@@ -21,7 +21,7 @@ class Proxy extends externalFilesTests {
 	 */
 	public function tear_down(): void {
 		set_query_var( \ExternalFilesInMediaLibrary\ExternalFiles\Proxy::get_instance()->get_slug(), '' );
-		update_option( 'eml_log_mode', 2 );
+		update_option( 'efml_debug', 1 );
 		parent::tear_down();
 	}
 
@@ -66,7 +66,7 @@ class Proxy extends externalFilesTests {
 	 */
 	public function test_run_with_unknown_file_creates_no_log_entry(): void {
 		// disable the debug mode.
-		update_option( 'eml_log_mode', 0 );
+		update_option( 'efml_debug', 0 );
 		$log_count = $this->get_log_count();
 
 		// request unknown files.
@@ -86,7 +86,7 @@ class Proxy extends externalFilesTests {
 	 */
 	public function test_run_with_unknown_file_escapes_the_name_in_debug_mode(): void {
 		// enable the debug mode.
-		update_option( 'eml_log_mode', 2 );
+		update_option( 'efml_debug', 1 );
 		$log_count = $this->get_log_count();
 
 		// request an unknown file with HTML in its name.
@@ -155,7 +155,7 @@ class Proxy extends externalFilesTests {
 		$this->assertFalse( $transient->is_set() );
 
 		// another option does not plan it.
-		update_option( 'eml_log_mode', 1 );
+		update_option( 'efml_max_age_log_entries', 51 );
 		$this->assertFalse( $transient->is_set() );
 
 		// the proxy setting of a file type plans it.

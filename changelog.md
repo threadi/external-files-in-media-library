@@ -32,15 +32,47 @@
 - Added check and fix of addresses after a change of the domain
 - Added optional weekly summary of problems via e-mail
 - Added documentation for the central media library
+- Added option to synchronize the files of subdirectories, globally and for each external source
+- Added default for subdirectories per service: DropBox and ZIP files keep their subdirectories
+- Added protection of files in subdirectories, which could not be read during a synchronization
+- Added option to take over the folder structure of subdirectories in FileBird, CatFolders, Folders, Folderly, Media Library Organizer, Media Library Assistant, Enhanced Media Library and Real Media Library (with subfolders)
+- Added goal "Central media library for your network" to the quickstart in multisites
+- Added hint for the support forum in each step of the quickstart
+- Added shared components for the logos of the services and cards of external sources, extensions add their logos via the action efml_enqueue_service_logos
+- Added the functions of this plugin to the media dialog: filter for external files, mark with the logo of the service on external files, tab to insert files from URLs and tab with the external sources as cards (permission per role)
 - Added new hooks and PHP Unit tests
+- Added debug mode with categories (processes and services) in the new tab "Advanced" → "Debug", replacing the log mode
+- Added automatic disabling of the debug mode after a chosen time (not in the development mode of WordPress)
+- Added category and service to each log entry, with filters in the log
+- Added counter for new errors in the log to the menu entry of the settings
+- Added entry in the admin bar while the debug mode is active
+- Added download of the shown log entries as CSV file
+- Added export of the central media library to external sources (e.g. Dropbox or Cloudflare R2): uploads of the websites of its group are exported from there in the background, the websites load exported files via the central media library
+- Added loading of external files of other websites of the network (e.g. synchronized files of the central media library) with their own access data instead of via HTTP
 
 ### Changed
 
+- External sources of DropBox and ZIP files get the setting to synchronize subdirectories with this update
+- Exported files are recognized by their URL and their path during the synchronization, also their sizes in folders
+- The directories ".git" and ".svn" are hidden in the listing of local directories
 - Renamed "Export again" to "Export now"
+- Changed order of the goals in the quickstart: embedding and synchronizing, local files and FTP come first
 - Faster synchronization with the central media library: daily, without HTTP downloads, unchanged files are skipped
+- Renamed the option "Save files privately" to "Prevent direct access at the source", with a clearer description of what it protects
+- Without the debug mode only errors and the results of imports, synchronizations, exports and migrations are logged
+- Links to the log for a file, after an import and in the connection test are only shown, if the log contains entries for them
+- Moved the setting for the view of the settings to "Advanced" → "Plugin" → "Plugin handling"
+- Moved the max. age of log entries to "Advanced" → "Debug"
+- The export setting of a central media library is used now, it is disabled once with this update, as it has not been used before
+- Uploads of websites, which arrive in their central media library, are exported with the settings of the central media library in its background
 
 ### Fixed
 
+- Fixed the uninstallation, which kept the capabilities of the tools (export, synchronization) on the roles
+- Fixed missing capabilities of tools, whose permission setting has been saved with its default value without update routine (e.g. in development mode)
+- Fixed saving of the chosen folder of the plugin Folders in the configuration of the synchronization
+- Fixed assignment of synchronized files to the chosen categories of Folderly, iFolders, Media Library Organizer, Media Library Assistant and Enhanced Media Library (only one or a wrong category had been used)
+- Fixed saving of the categories of Enhanced Media Library in the configuration of the synchronization
 - Fixed synchronization deleting unchanged files (Dropbox, ZIP) or not deleting removed files
 - Fixed exports being skipped after a synchronization in the same request
 - Fixed deletion of files of the central media library in the other websites

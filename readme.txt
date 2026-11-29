@@ -38,7 +38,7 @@ And even more:
 ✅ Extract ZIP files from any external source into your media library.
 ✅ Import lists of URLs from CSV and XML files (e.g., sitemaps, feeds or exports), uploaded or from a URL.
 ✅ Import and synchronize large directories with thousands of files in the background.
-✅ Save exported files in private storages and deliver them via the proxy or via temporary links, also for WooCommerce downloads.
+✅ Prevent direct access at the source: export files to storages, which are not public, and deliver them via the proxy or via temporary links, also for WooCommerce downloads.
 ✅ Sort exported files into folders by year and month.
 ✅ Keep access data out of your database: define them as constants in your wp-config.php, also for several connections per service.
 ✅ Work safely with copies of your website: on staging websites, nothing is exported to or deleted on your external sources.

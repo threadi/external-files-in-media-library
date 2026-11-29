@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\Tests\Unit\Services;
 
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Network\Addresses;
@@ -29,6 +30,9 @@ use ExternalFilesInMediaLibrary\Plugin\Network\Metadata;
 use ExternalFilesInMediaLibrary\Plugin\Network\Propagation;
 use ExternalFilesInMediaLibrary\Plugin\Network\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Network\Usage;
+use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Update;
+use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Services\Multisite;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
@@ -69,6 +73,20 @@ class MultisiteNetwork extends externalFilesTests {
 	private static array $sites = array();
 
 	/**
+	 * Whether this process has created the websites of this class (not in a separate process of a test).
+	 *
+	 * @var bool
+	 */
+	private static bool $created = false;
+
+	/**
+	 * The directory, to which the central media library exports its files (empty if it does not export).
+	 *
+	 * @var string
+	 */
+	private string $export_directory = '';
+
+	/**
 	 * Create the websites one time for all tests of this class.
 	 *
 	 * The test framework changes "CREATE TABLE" to "CREATE TEMPORARY TABLE" during a test. MySQL could not use a
@@ -86,9 +104,18 @@ class MultisiteNetwork extends externalFilesTests {
 			return;
 		}
 
+		// a test in a separate process uses the websites, which the main process has created for this class.
+		$existing = array_values( array_map( 'absint', get_sites( array( 'fields' => 'ids', 'site__not_in' => array( get_current_blog_id() ), 'orderby' => 'id', 'number' => 2 ) ) ) );
+
 		foreach ( array( 0, 1 ) as $index ) {
-			$blog_id               = absint( $factory->blog->create() );
+			$blog_id = $factory->blog->create();
+			if ( is_wp_error( $blog_id ) && isset( $existing[ $index ] ) ) {
+				self::$sites[ $index ] = $existing[ $index ];
+				continue;
+			}
+			$blog_id               = absint( $blog_id );
 			self::$sites[ $index ] = $blog_id;
+			self::$created         = true;
 
 			// install the tables of the plugin in the website, like the activation does it.
 			switch_to_blog( $blog_id );
@@ -112,6 +139,12 @@ class MultisiteNetwork extends externalFilesTests {
 			}
 			return $tables;
 		};
+		// keep the websites of the main process in a separate process.
+		if ( ! self::$created ) {
+			self::$sites = array();
+			return;
+		}
+
 		add_filter( 'wpmu_drop_tables', $add_plugin_tables );
 		foreach ( self::$sites as $blog_id ) {
 			if ( get_site( $blog_id ) ) {
@@ -119,7 +152,8 @@ class MultisiteNetwork extends externalFilesTests {
 			}
 		}
 		remove_filter( 'wpmu_drop_tables', $add_plugin_tables );
-		self::$sites = array();
+		self::$sites   = array();
+		self::$created = false;
 	}
 
 	/**
@@ -182,6 +216,13 @@ class MultisiteNetwork extends externalFilesTests {
 	public function tear_down(): void {
 		// pass the remaining changes, so they are not used in the next test.
 		Propagation::get_instance()->process();
+
+		// remove the export directory of the central media library.
+		if ( '' !== $this->export_directory ) {
+			remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
+			Helper::delete_directory_recursively( $this->export_directory );
+			$this->export_directory = '';
+		}
 
 		remove_filter( 'pre_http_request', array( $this, 'answer_requests_to_blogs' ), 5 );
 		remove_filter( 'wp_doing_cron', '__return_true' );
@@ -1575,6 +1616,378 @@ class MultisiteNetwork extends externalFilesTests {
 		Propagation::get_instance()->process();
 		switch_to_blog( $this->site_a );
 		$this->assertSame( 'attachment', get_post_type( $new_first ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * Return the directory, to which the central media library exports its files.
+	 *
+	 * @return string
+	 */
+	public function get_export_directory(): string {
+		return $this->export_directory;
+	}
+
+	/**
+	 * Enable the export of the central media library to a local directory with a public URL and return the ID of its
+	 * external source.
+	 *
+	 * @return int
+	 */
+	private function enable_export_in_central(): int {
+		// create the directory and allow it as base directory for local files.
+		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-network-export-' . uniqid() . '/';
+		wp_mkdir_p( $this->export_directory );
+		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
+
+		// use the local service as export object.
+		if ( false === has_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) ) ) {
+			add_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) );
+		}
+
+		// create the external source in the central media library and enable the export like in its settings.
+		switch_to_blog( $this->central );
+		$term_id = Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
+		update_option( 'eml_export_main_source', 0 );
+		Export::get_instance()->set_state_for_term( $term_id, 1 );
+		update_term_meta( $term_id, 'efml_export_url', 'https://example.com/export/' );
+		update_option( 'eml_export', 1 );
+		update_option( 'eml_export_do_not_delete_local_files', 0 );
+		update_option( 'eml_export_folders', 0 );
+		update_option( 'eml_export_in_background', 0 );
+		restore_current_blog();
+		$this->assertGreaterThan( 0, $term_id );
+
+		// register the hooks of the export of uploads, like a request with enabled export does it.
+		if ( false === has_filter( 'wp_generate_attachment_metadata', array( Export::get_instance(), 'export_file_by_upload' ) ) ) {
+			add_filter( 'wp_generate_attachment_metadata', array( Export::get_instance(), 'export_file_by_upload' ), 20, 2 );
+		}
+		if ( false === has_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ) ) ) {
+			add_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ), 10, 2 );
+		}
+
+		// return the external source.
+		return $term_id;
+	}
+
+	/**
+	 * Add an image to the central media library and export it to its external source (see enable_export_in_central()),
+	 * if this did not happen during the upload, and return its attachment ID.
+	 *
+	 * The export of uploads is skipped, if another test has defined EFML_URL_IMPORT_RUNNING in this process.
+	 *
+	 * @param string $file The test file in tests/Data/ftp.
+	 *
+	 * @return int
+	 */
+	private function add_exported_image( string $file ): int {
+		$attachment_id = $this->add_image( $this->central, $file );
+		switch_to_blog( $this->central );
+		if ( ! Files::get_instance()->get_file( $attachment_id )->is_valid() ) {
+			$this->assertTrue( @Export::get_instance()->export_file( $attachment_id ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		$this->assertTrue( Files::get_instance()->get_file( $attachment_id )->is_exported() );
+		restore_current_blog();
+		return $attachment_id;
+	}
+
+	/**
+	 * Return the content of the given file of a website, as its website loads it (e.g. for its proxy).
+	 *
+	 * @param int $blog_id       The website.
+	 * @param int $attachment_id The attachment in this website.
+	 *
+	 * @return string
+	 */
+	private function load_file( int $blog_id, int $attachment_id ): string {
+		switch_to_blog( $blog_id );
+		$external_file_obj = Files::get_instance()->get_file( $attachment_id );
+		$this->assertTrue( $external_file_obj->is_valid() );
+		$protocol_handler_obj = $external_file_obj->get_protocol_handler_obj();
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\Services\Multisite\Protocol::class, $protocol_handler_obj );
+		$tmp_file = $protocol_handler_obj->get_temp_file( $external_file_obj->get_url( true ), Helper::get_wp_filesystem() );
+		restore_current_blog();
+		$this->assertIsString( $tmp_file );
+		$content = (string) file_get_contents( $tmp_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		wp_delete_file( $tmp_file );
+		return $content;
+	}
+
+	/**
+	 * Return the content of the given test file.
+	 *
+	 * @param string $file The test file in tests/Data/ftp.
+	 *
+	 * @return string
+	 */
+	private function get_test_file_content( string $file ): string {
+		return (string) file_get_contents( trailingslashit( TESTS_PLUGIN_DIR ) . 'tests/Data/ftp/' . $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
+	/**
+	 * Test that the export of the central media library follows its settings, while the websites always export to it.
+	 *
+	 * @return void
+	 */
+	public function test_export_of_central_follows_its_setting(): void {
+		switch_to_blog( $this->central );
+		update_option( 'eml_export', 0 );
+		$this->assertFalse( Export::get_instance()->is_enabled() );
+		update_option( 'eml_export', 1 );
+		$this->assertTrue( Export::get_instance()->is_enabled() );
+		restore_current_blog();
+
+		switch_to_blog( $this->site_a );
+		update_option( 'eml_export', 0 );
+		$this->assertTrue( Export::get_instance()->is_enabled() );
+		restore_current_blog();
+	}
+
+	/**
+	 * Test that the files of a central media library are exported and that the websites load them from the external
+	 * source via the central media library, not via HTTP, with the address in the central media library.
+	 *
+	 * @return void
+	 */
+	public function test_websites_use_exported_files_of_central(): void {
+		$this->enable_export_in_central();
+		$central_id = $this->add_exported_image( 'example-red.jpg' );
+
+		// the file has been exported, its local file does not exist anymore.
+		switch_to_blog( $this->central );
+		$url = Media_Library::get_instance()->get_file_url( $central_id );
+		restore_current_blog();
+		$this->assertStringStartsWith( (string) get_blogaddress_by_id( $this->central ), $url );
+		$this->assertStringEndsWith( '.jpg', $url );
+		$this->assertFileDoesNotExist( str_replace( (string) get_blogaddress_by_id( $this->central ), ABSPATH, $url ) );
+
+		// the website gets the file with this address.
+		$this->sync( $this->site_a );
+		$copies = $this->get_copies( $this->site_a, $central_id );
+		$this->assertCount( 1, $copies );
+		switch_to_blog( $this->site_a );
+		$this->assertSame( $url, Files::get_instance()->get_file( $copies[0] )->get_url( true ) );
+		$this->assertSame( $central_id, Media_Library::get_instance()->get_central_id_by_url( $url ) );
+		restore_current_blog();
+
+		// the website loads the file from the external source without HTTP.
+		$downloads = 0;
+		$counter   = static function ( $response, array $parsed_args ) use ( &$downloads ) {
+			++$downloads;
+			return $response;
+		};
+		add_filter( 'pre_http_request', $counter, 1, 2 );
+		$content = $this->load_file( $this->site_a, $copies[0] );
+		remove_filter( 'pre_http_request', $counter, 1 );
+		$this->assertSame( 0, $downloads );
+		$this->assertSame( $this->get_test_file_content( 'example-red.jpg' ), $content );
+
+		// a second synchronization keeps the copy.
+		$this->sync( $this->site_a );
+		$this->assertSame( $copies, $this->get_copies( $this->site_a, $central_id ) );
+	}
+
+	/**
+	 * Test that an upload of a website, which arrives in the central media library, is exported there in its
+	 * background and that the website still loads its upload afterward.
+	 *
+	 * Runs in a separate process, as the export of uploads is skipped, if another test has defined
+	 * EFML_URL_IMPORT_RUNNING in this process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_upload_of_website_is_exported_by_central(): void {
+		global $wpdb;
+
+		$this->enable_export_in_central();
+		$upload_id = $this->add_image( $this->site_a, 'example-blue.png' );
+
+		// export the upload of the website to the central media library, if this did not happen during the upload.
+		switch_to_blog( $this->site_a );
+		$exported = Files::get_instance()->get_file( $upload_id )->is_valid();
+		restore_current_blog();
+		$central_id = $exported ? 0 : $this->export( $this->site_a, $upload_id );
+		if ( $exported ) {
+			switch_to_blog( $this->site_a );
+			$central_id = absint( get_post_meta( $upload_id, 'efml_multisite_attachment_id', true ) );
+			restore_current_blog();
+		}
+		$this->assertGreaterThan( 0, $central_id );
+
+		// the file waits in the queue of the central media library for its export.
+		switch_to_blog( $this->central );
+		$this->assertFalse( Files::get_instance()->get_file( $central_id )->is_valid() );
+		$this->assertGreaterThan( 0, absint( get_post_meta( $central_id, 'efml_export_queued', true ) ) );
+		$url = Media_Library::get_instance()->get_file_url( $central_id );
+
+		// the queue of the central media library exports it.
+		wp_clear_scheduled_hook( Queue::EXPORT_HOOK );
+		do_action( Queue::EXPORT_HOOK );
+		$this->assertTrue( Files::get_instance()->get_file( $central_id )->is_exported() );
+		$this->assertSame( $url, Media_Library::get_instance()->get_file_url( $central_id ) );
+		$this->assertSame( 0, absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE `type` = %s AND `state` = %s', $wpdb->prefix . 'eml_queue', 'export', 'new' ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		restore_current_blog();
+
+		// the website keeps the address of its upload and loads it from the external source.
+		switch_to_blog( $this->site_a );
+		$this->assertSame( $url, Files::get_instance()->get_file( $upload_id )->get_url( true ) );
+		restore_current_blog();
+		$this->assertSame( $this->get_test_file_content( 'example-blue.png' ), $this->load_file( $this->site_a, $upload_id ) );
+	}
+
+	/**
+	 * Test that an upload of a website does not log an error in the central media library, if it does not export.
+	 *
+	 * @return void
+	 */
+	public function test_upload_of_website_without_export_of_central(): void {
+		global $wpdb;
+
+		$upload_id  = $this->add_image( $this->site_a, 'example-blue.png' );
+		$central_id = $this->export( $this->site_a, $upload_id );
+
+		// the file stays local in the central media library without an entry in its queue or an error.
+		switch_to_blog( $this->central );
+		$this->assertFalse( Files::get_instance()->get_file( $central_id )->is_valid() );
+		$this->assertEmpty( get_post_meta( $central_id, 'efml_export_queued', true ) );
+		$errors = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE `state` = %s AND `log` LIKE %s', $wpdb->prefix . 'eml_logs', 'error', '%' . $wpdb->esc_like( 'stays local' ) . '%' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		restore_current_blog();
+		$this->assertSame( 0, $errors );
+	}
+
+	/**
+	 * Test that the synchronization uses the actual address of a file of the central media library for a copy, which
+	 * uses another address (e.g. of its external source, if it has been exported before its website became the
+	 * central media library), without adding the file again.
+	 *
+	 * @return void
+	 */
+	public function test_copy_with_other_address_is_kept(): void {
+		$this->enable_export_in_central();
+		$central_id = $this->add_exported_image( 'example-red.jpg' );
+		$this->sync( $this->site_a );
+		$copies = $this->get_copies( $this->site_a, $central_id );
+		$this->assertCount( 1, $copies );
+
+		// use another address for the copy, like a copy of an older version.
+		switch_to_blog( $this->site_a );
+		$url = Files::get_instance()->get_file( $copies[0] )->get_url( true );
+		Files::get_instance()->get_file( $copies[0] )->set_url( 'https://example.com/export/example-red.jpg' );
+		delete_post_meta( $copies[0], Multisite::META_STAMP );
+		$count = absint( wp_count_posts( 'attachment' )->inherit );
+		restore_current_blog();
+
+		// the synchronization keeps the copy with the actual address.
+		$this->sync( $this->site_a );
+		switch_to_blog( $this->site_a );
+		$this->assertSame( 'attachment', get_post_type( $copies[0] ) );
+		$this->assertSame( $url, Files::get_instance()->get_file( $copies[0] )->get_url( true ) );
+		$this->assertSame( $count, absint( wp_count_posts( 'attachment' )->inherit ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * Test that the export of a file of the central media library does not reload the cached files in the websites,
+	 * as its content does not change.
+	 *
+	 * @return void
+	 */
+	public function test_export_of_central_file_keeps_cache_of_websites(): void {
+		$central_id = $this->add_image( $this->central, 'example-red.jpg' );
+		$this->sync( $this->site_a );
+		$copies = $this->get_copies( $this->site_a, $central_id );
+		$this->assertCount( 1, $copies );
+		Propagation::get_instance()->process();
+
+		// mark the copy as cached.
+		switch_to_blog( $this->site_a );
+		update_post_meta( $copies[0], 'eml_proxied', time() );
+		restore_current_blog();
+
+		// export the file of the central media library.
+		$this->enable_export_in_central();
+		switch_to_blog( $this->central );
+		$this->assertTrue( Export::get_instance()->export_file( $central_id ) );
+		restore_current_blog();
+		Propagation::get_instance()->process();
+
+		// the copy keeps its address and its cache.
+		switch_to_blog( $this->site_a );
+		$this->assertNotEmpty( get_post_meta( $copies[0], 'eml_proxied', true ) );
+		restore_current_blog();
+		$this->assertSame( $this->get_test_file_content( 'example-red.jpg' ), $this->load_file( $this->site_a, $copies[0] ) );
+	}
+
+	/**
+	 * Test that a move of the central media library takes over its exported files.
+	 *
+	 * @return void
+	 */
+	public function test_move_takes_over_exported_files(): void {
+		$this->enable_export_in_central();
+		$central_id = $this->add_exported_image( 'example-red.jpg' );
+
+		$new_id = Move::get_instance()->transfer( $this->central, $this->site_b, $central_id );
+		$this->assertGreaterThan( 0, $new_id );
+
+		switch_to_blog( $this->site_b );
+		$this->assertFalse( Files::get_instance()->get_file( $new_id )->is_valid() );
+		$path = (string) get_attached_file( $new_id );
+		restore_current_blog();
+		$this->assertStringStartsWith( 'example-red', basename( $path ) );
+		$this->assertSame( $this->get_test_file_content( 'example-red.jpg' ), (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
+	/**
+	 * Test that a website, which leaves its group, keeps the used files of the central media library as local files,
+	 * also if they have been exported.
+	 *
+	 * @return void
+	 */
+	public function test_leaving_keeps_exported_files(): void {
+		$this->enable_export_in_central();
+		$used_id = $this->add_exported_image( 'example-red.jpg' );
+		$this->sync( $this->site_a );
+		$used_copy = $this->get_copies( $this->site_a, $used_id )[0];
+		switch_to_blog( $this->site_a );
+		set_post_thumbnail( self::factory()->post->create(), $used_copy );
+		restore_current_blog();
+
+		$this->assertTrue( Api::get_instance()->set_group( $this->site_a, 0 ) );
+		$this->assertTrue( Membership::get_instance()->run_leave( $this->site_a, 60 ) );
+
+		switch_to_blog( $this->site_a );
+		$this->assertFalse( Files::get_instance()->get_file( $used_copy )->is_valid() );
+		$path = (string) get_attached_file( $used_copy );
+		restore_current_blog();
+		$this->assertFileExists( $path );
+		$this->assertSame( $this->get_test_file_content( 'example-red.jpg' ), (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+		// the file in the central media library stays exported.
+		switch_to_blog( $this->central );
+		$this->assertTrue( Files::get_instance()->get_file( $used_id )->is_exported() );
+		restore_current_blog();
+	}
+
+	/**
+	 * Test that the update disables the export of a central media library once, as it has not been used before.
+	 *
+	 * @return void
+	 */
+	public function test_update_keeps_export_of_central_disabled(): void {
+		switch_to_blog( $this->central );
+		update_option( 'eml_export', 1 );
+		Update::get_instance()->keep_export_of_central_media_library();
+		$this->assertSame( 0, absint( get_option( 'eml_export' ) ) );
+		restore_current_blog();
+
+		switch_to_blog( $this->site_a );
+		update_option( 'eml_export', 1 );
+		Update::get_instance()->keep_export_of_central_media_library();
+		$this->assertSame( 1, absint( get_option( 'eml_export' ) ) );
 		restore_current_blog();
 	}
 }

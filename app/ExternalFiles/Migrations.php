@@ -670,7 +670,7 @@ class Migrations {
 		}
 
 		// log it.
-		Log::get_instance()->create( $message, '', $problems ? 'error' : 'success' );
+		Log::get_instance()->create_summary( $message, '', $problems ? 'error' : 'success' );
 
 		// show it as hint, if it has been finished in the background.
 		if ( ! $this->starting ) {

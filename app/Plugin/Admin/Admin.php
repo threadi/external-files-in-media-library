@@ -106,6 +106,7 @@ class Admin {
 		add_filter( 'admin_body_class', array( $this, 'add_hide_review_hint' ) );
 		add_action( 'admin_action_eml_empty_log', array( $this, 'empty_log' ) );
 		add_action( 'admin_action_eml_log_delete_entry', array( $this, 'delete_log_entry' ) );
+		add_action( 'admin_action_efml_log_export_csv', array( $this, 'export_log_csv' ) );
 		add_action( 'admin_action_efml_hide_welcome', array( $this, 'hide_welcome_by_request' ) );
 		add_action( 'init', array( $this, 'configure_transients' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_styles_and_js_admin' ), 10, 0 );
@@ -310,6 +311,53 @@ class Admin {
 		// redirect user.
 		wp_safe_redirect( wp_get_referer() );
 		exit;
+	}
+
+	/**
+	 * Download the entries of the log, which match the filters of the request, as CSV-file.
+	 *
+	 * Requires the same capability as the log in the settings (where the button is shown) and a valid nonce of the
+	 * actual user, so the download could not be triggered by a link from elsewhere.
+	 *
+	 * @return void
+	 * @noinspection PhpNoReturnAttributeCanBeAddedInspection
+	 */
+	public function export_log_csv(): void {
+		// check the nonce.
+		check_admin_referer( 'efml-log-export-csv', 'nonce' );
+
+		// bail if user has not the capability to see the log.
+		if ( ! $this->can_see_log() ) {
+			wp_die( esc_html__( 'You are not allowed to download the log.', 'external-files-in-media-library' ), '', array( 'response' => 403 ) );
+		}
+
+		// open the output.
+		$handle = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		if ( false === $handle ) {
+			wp_die( esc_html__( 'The log could not be downloaded.', 'external-files-in-media-library' ) );
+		}
+
+		// send the header for the download.
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="external-files-log-' . gmdate( 'Y-m-d-His' ) . '.csv"' );
+
+		// write the entries of the filters of the request.
+		Log::get_instance()->write_csv( $handle, Log::get_instance()->get_filter_args_from_request() );
+
+		// close the output and stop.
+		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		exit;
+	}
+
+	/**
+	 * Return whether the actual user could see the log: it is part of the settings, so the capability of the
+	 * settings is required (it is not given to anybody, if the settings are disabled).
+	 *
+	 * @return bool
+	 */
+	public function can_see_log(): bool {
+		return current_user_can( Settings::get_instance()->get_settings_obj()->get_capability() );
 	}
 
 	/**
@@ -678,7 +726,7 @@ class Admin {
 
 		// log these errors.
 		foreach ( $errors->errors as $key => $errors ) {
-			_doing_it_wrong( '\easySettingsForWordPress\Settings::add_settings()', '<em>' . esc_html( $key ) . '</em>: ' . esc_html( implode( ' ', $errors ) ), '1.0.0' );
+			_doing_it_wrong( '\easySettingsForWordPress\Settings::add_settings()', '<em>' . esc_html( (string) $key ) . '</em>: ' . esc_html( implode( ' ', $errors ) ), '1.0.0' );
 		}
 	}
 

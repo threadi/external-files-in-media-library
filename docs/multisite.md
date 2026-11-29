@@ -6,6 +6,8 @@ In a multisite you can use the media library of one website as central media lib
 
 Network administration → Settings → "External files". Create a backup of everything beforehand.
 
+For a first central media library for all websites you could also use the [quickstart](setup.md) (goal "Central media library for your network"). It asks only for the website with the central media library and creates one group with all other websites.
+
 * **Groups:** each group has a name and a website with its central media library. Add a group in the last row of the table.
 * **Websites:** choose the group of each website. Each website belongs to one group at most. A central media library belongs to its own group only.
 * **New websites join:** the first group (default), no group or a chosen group.
@@ -23,6 +25,21 @@ The central media library of versions before 6.1.0 is used as first group with a
 ## Local files of the websites
 
 Files, which a website had before it joined its group, stay local files of the website. The overview shows their number ("Local files"). With "Transfer" (or "Transfer the local files of all websites") they are exported to the central media library in the background. Files with the same content as an existing file are linked to it (see below).
+
+## Export of the central media library to an external source
+
+The central media library could export its files to an external source (e.g. Dropbox, an S3-compatible storage like Cloudflare R2, FTP or WebDAV), like a single website. The external source is then the only storage of the files of the whole group:
+
+1. Settings of this plugin in the website with the central media library → "Export": enable the export and choose the external source as target, as described for the export in the [features](features.md).
+2. New uploads in the central media library are exported according to its settings.
+3. Uploads of the websites of the group arrive in the central media library and are exported from there in its background (WP Cron of the central media library).
+4. Existing files are exported with "Export existing files" in the central media library.
+
+The websites keep the addresses of the files in the central media library, also after their export. They load an exported file on the server via the central media library with its access data (also for private files), not via HTTP and without access data of their own. Their proxy delivers the files as before. If the proxy is disabled for a file type in a website, browsers load the file via its address in the central media library, which forwards to the actual URL of the file (see the check of the forwarding in the Site Health of the central media library).
+
+The export of a file does not change its content: the websites keep their cached files. Moving the central media library to another website also takes over exported files, they become local files in the new central media library.
+
+The export of a central media library, which was enabled in its settings before version 6.1.0, has not been used. It is disabled once during the update to 6.1.0 and could be enabled again.
 
 ## What arrives in the websites
 

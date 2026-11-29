@@ -512,6 +512,17 @@ class File {
 	}
 
 	/**
+	 * Return whether this file has been exported from the media library to an external source.
+	 *
+	 * @since 6.1.0 Available since 6.1.0.
+	 *
+	 * @return bool
+	 */
+	public function is_exported(): bool {
+		return absint( get_post_meta( $this->get_id(), 'eml_exported_file', true ) ) > 0;
+	}
+
+	/**
 	 * Set whether this file is saved privately on its external source.
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
@@ -965,15 +976,6 @@ class File {
 		// get the upload directory settings.
 		$upload_dir = wp_get_upload_dir();
 
-		// bail if baseurl is not a string.
-		if ( ! is_string( $upload_dir['baseurl'] ) ) {
-			// log this event.
-			Log::get_instance()->create( __( 'Upload directory could not be detected.', 'external-files-in-media-library' ), $this->get_url( true ), 'error' );
-
-			// do nothing more.
-			return false;
-		}
-
 		$instance = $this;
 		/**
 		 * Run tasks before we switch a file to local.
@@ -1123,15 +1125,6 @@ class File {
 		$meta_data = wp_get_attachment_metadata( $this->get_id() );
 		if ( ! empty( $meta_data['sizes'] ) ) {
 			foreach ( $meta_data['sizes'] as $meta_file ) {
-				// bail if "meta_file" is not an array.
-				if ( ! is_array( $meta_file ) ) {
-					continue;
-				}
-
-				// bail if file is not a string.
-				if ( ! is_string( $meta_file['file'] ) ) {
-					continue;
-				}
 
 				// add the file to the list.
 				$files[] = trailingslashit( $upload_dir['basedir'] ) . trailingslashit( dirname( $local_path ) ) . $meta_file['file'];
@@ -1513,6 +1506,20 @@ class File {
 
 		// return the resulting service name.
 		return $service_name;
+	}
+
+	/**
+	 * Return the saved name of the used service, without detecting it via the protocol handler.
+	 *
+	 * Reads only the post meta, e.g. for lists of many files.
+	 *
+	 * @since 6.1.0 Available since 6.1.0.
+	 *
+	 * @return string
+	 */
+	public function get_saved_service_name(): string {
+		$service_name = get_post_meta( $this->get_id(), 'eml_service', true );
+		return is_string( $service_name ) ? $service_name : '';
 	}
 
 	/**

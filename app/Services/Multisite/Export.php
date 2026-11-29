@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\Services\Multisite;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\Export_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -153,14 +154,6 @@ class Export extends Export_Base {
 		// get the upload directory settings.
 		$upload_dir = wp_get_upload_dir();
 
-		// bail if baseurl is not a string.
-		if ( ! is_string( $upload_dir['baseurl'] ) ) {
-			restore_current_blog();
-
-			// do nothing more.
-			return false;
-		}
-
 		// prepare import of the file via WP-own functions.
 		$file_array = array(
 			'name'     => basename( $url ),
@@ -186,8 +179,11 @@ class Export extends Export_Base {
 			Media_Library::get_instance()->reset_pending_origin();
 		}
 
-		// get the file URL if no error occurred.
-		if ( is_int( $new_attachment_id ) ) {
+		// get the file URL if no error occurred: the address of the file, as the websites use it, if it has been
+		// exported to an external source already.
+		if ( is_int( $new_attachment_id ) && Files::get_instance()->get_file( $new_attachment_id )->is_valid() ) {
+			$target = Multisite::get_instance()->get_file_url( $blog_id, $new_attachment_id );
+		} elseif ( is_int( $new_attachment_id ) ) {
 			$target = (string) wp_get_attachment_url( $new_attachment_id );
 
 			// get meta-data from uploaded file.
@@ -251,7 +247,11 @@ class Export extends Export_Base {
 		// search the file in the central media library.
 		switch_to_blog( $blog_id );
 		$central_id = Media_Library::get_instance()->find_duplicate( $file_path, $origin_blog_id );
-		$target     = $central_id > 0 ? (string) wp_get_attachment_url( $central_id ) : '';
+		$target     = '';
+		if ( $central_id > 0 ) {
+			// use the address of the file, as the websites use it, if it has been exported to an external source.
+			$target = Files::get_instance()->get_file( $central_id )->is_valid() ? Media_Library::get_instance()->get_file_url( $central_id ) : (string) wp_get_attachment_url( $central_id );
+		}
 		restore_current_blog();
 
 		// bail if none has been found.

@@ -6,6 +6,8 @@ In einer Multisite kannst du die Mediathek einer Website als zentrale Mediathek 
 
 Netzwerkverwaltung → Einstellungen → „External files“. Erstelle vorher eine Sicherung von allem.
 
+Für eine erste zentrale Mediathek für alle Websites kannst du auch den [Schnellstart](setup_de.md) nutzen (Ziel „Zentrale Mediathek für dein Netzwerk“). Er fragt nur nach der Website mit der zentralen Mediathek und legt eine Gruppe mit allen anderen Websites an.
+
 * **Groups:** Jede Gruppe hat einen Namen und eine Website mit ihrer zentralen Mediathek. Eine Gruppe fügst du in der letzten Zeile der Tabelle hinzu.
 * **Websites:** Wähle die Gruppe jeder Website. Jede Website gehört höchstens zu einer Gruppe. Eine zentrale Mediathek gehört nur zu ihrer eigenen Gruppe.
 * **New websites join:** der ersten Gruppe (Standard), keiner Gruppe oder einer gewählten Gruppe.
@@ -23,6 +25,21 @@ Die zentrale Mediathek von Versionen vor 6.1.0 wird als erste Gruppe mit allen W
 ## Lokale Dateien der Websites
 
 Dateien, die eine Website schon vor dem Beitritt zu ihrer Gruppe hatte, bleiben lokale Dateien der Website. Die Übersicht zeigt ihre Anzahl („Local files“). Mit „Transfer“ (oder „Transfer the local files of all websites“) werden sie im Hintergrund in die zentrale Mediathek exportiert. Dateien mit gleichem Inhalt wie eine vorhandene Datei werden mit ihr verknüpft (siehe unten).
+
+## Export der zentralen Mediathek zu einer externen Quelle
+
+Die zentrale Mediathek kann ihre Dateien zu einer externen Quelle exportieren (z. B. Dropbox, ein S3-kompatibler Speicher wie Cloudflare R2, FTP oder WebDAV), wie eine einzelne Website. Die externe Quelle ist dann der einzige Speicher der Dateien der ganzen Gruppe:
+
+1. Einstellungen dieses Plugins in der Website mit der zentralen Mediathek → „Export“: aktiviere den Export und wähle die externe Quelle als Ziel, wie für den Export in den [Funktionen](features_de.md) beschrieben.
+2. Neue Uploads in der zentralen Mediathek werden nach ihren Einstellungen exportiert.
+3. Uploads der Websites der Gruppe kommen in der zentralen Mediathek an und werden von dort in ihrem Hintergrund exportiert (WP Cron der zentralen Mediathek).
+4. Vorhandene Dateien werden mit „Vorhandene Dateien exportieren“ in der zentralen Mediathek exportiert.
+
+Die Websites behalten die Adressen der Dateien in der zentralen Mediathek, auch nach deren Export. Eine exportierte Datei laden sie auf dem Server über die zentrale Mediathek mit deren Zugangsdaten (auch für private Dateien), nicht über HTTP und ohne eigene Zugangsdaten. Ihr Proxy liefert die Dateien wie bisher aus. Ist der Proxy in einer Website für einen Dateityp deaktiviert, laden Browser die Datei über ihre Adresse in der zentralen Mediathek, die zur tatsächlichen URL der Datei weiterleitet (siehe die Prüfung der Weiterleitung im Website-Zustand der zentralen Mediathek).
+
+Der Export einer Datei ändert ihren Inhalt nicht: Die Websites behalten ihre zwischengespeicherten Dateien. Ein Umzug der zentralen Mediathek in eine andere Website übernimmt auch exportierte Dateien, sie werden in der neuen zentralen Mediathek zu lokalen Dateien.
+
+Der Export einer zentralen Mediathek, der vor Version 6.1.0 in ihren Einstellungen aktiviert war, wurde nicht genutzt. Er wird beim Update auf 6.1.0 einmal deaktiviert und kann wieder aktiviert werden.
 
 ## Was in den Websites ankommt
 

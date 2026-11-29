@@ -131,6 +131,9 @@ class Files {
 		// initialize the export support.
 		Export::get_instance()->init();
 
+		// initialize the functions in the media dialog.
+		Media_Dialog::get_instance()->init();
+
 		// initialize REST API support.
 		Rest::get_instance()->init();
 
@@ -210,11 +213,6 @@ class Files {
 
 			// bail if any error occurred.
 			if ( false !== $upload_dir['error'] ) {
-				return $url;
-			}
-
-			// bail if baseurl is not a string.
-			if ( ! is_string( $upload_dir['baseurl'] ) ) {
 				return $url;
 			}
 
@@ -530,12 +528,14 @@ class Files {
 		$result = new WP_Query( $query );
 
 		// bail if not a single result is in the array.
-		if ( 1 !== $result->post_count ) {
+		$posts = (array) $result->posts;
+		if ( 1 !== count( $posts ) ) {
 			return false;
 		}
 
 		// get the first entry.
-		$attachment_id = absint( $result->posts[0] );
+		$first         = reset( $posts );
+		$attachment_id = $first instanceof WP_Post ? $first->ID : absint( $first );
 
 		// get the external file object for this attachment.
 		$external_file_obj = $this->get_file( $attachment_id );
@@ -768,9 +768,7 @@ class Files {
 			<?php
 		}
 		if ( current_user_can( 'manage_options' ) ) {
-			?>
-			<li><span class="dashicons dashicons-list-view"></span> <a href="<?php echo esc_url( Helper::get_log_url( $url ) ); ?>"><?php echo esc_html__( 'Show log entries', 'external-files-in-media-library' ); ?></a></li>
-			<?php
+			$this->show_log_link( $url );
 		}
 		if ( current_user_can( EFML_CAP_NAME ) && $external_file_obj->get_file_type_obj()->has_thumbs() ) {
 			?>
@@ -1098,6 +1096,15 @@ class Files {
 				'height' => 0,
 			);
 		}
+
+		// make sure that width and height are set.
+		$image_data = array_merge(
+			array(
+				'width'  => 0,
+				'height' => 0,
+			),
+			$image_data
+		);
 
 		// bail if both sizes are 0.
 		if ( 0 === $size[0] && 0 === $size[1] ) {
@@ -1972,5 +1979,63 @@ class Files {
 
 		// return whether the URL has been deleted.
 		return true === Abilities::get_instance()->delete_url( $input );
+	}
+
+	/**
+	 * Show the link to the log entries of a file, if the log contains entries of it.
+	 *
+	 * Without the debug mode only errors are logged, so the link is shown only if there are errors for this file.
+	 *
+	 * @param string $url The URL of the file.
+	 *
+	 * @return void
+	 */
+	private function show_log_link( string $url ): void {
+		// get the log object.
+		$log_obj = Log::get_instance();
+
+		// count the errors of this file.
+		$args   = array(
+			'url'      => $url,
+			'url_like' => true,
+			'state'    => 'error',
+		);
+		$errors = $log_obj->get_entry_count( $args );
+
+		// show the errors, if there are some.
+		if ( $errors > 0 ) {
+			?>
+			<li><span class="dashicons dashicons-warning"></span> <a href="<?php echo esc_url( add_query_arg( array( 'errors' => 1 ), Helper::get_log_url( $url ) ) ); ?>">
+			<?php
+			/* translators: %1$d will be replaced by a number. */
+			echo esc_html( sprintf( _n( '%1$d error in the log', '%1$d errors in the log', $errors, 'external-files-in-media-library' ), $errors ) );
+			?>
+			</a></li>
+			<?php
+		}
+
+		// bail if the debug mode is disabled.
+		if ( ! $log_obj->is_debug() ) {
+			return;
+		}
+
+		// count all entries of this file.
+		unset( $args['state'] );
+		$count = $log_obj->get_entry_count( $args );
+
+		// bail if there are no other entries.
+		if ( $count <= $errors ) {
+			return;
+		}
+
+		// show the link to all entries.
+		?>
+		<li><span class="dashicons dashicons-list-view"></span> <a href="<?php echo esc_url( Helper::get_log_url( $url ) ); ?>">
+		<?php
+		/* translators: %1$d will be replaced by a number. */
+		echo esc_html( sprintf( _n( 'Show %1$d log entry', 'Show %1$d log entries', $count, 'external-files-in-media-library' ), $count ) );
+		?>
+		</a></li>
+		<?php
 	}
 }

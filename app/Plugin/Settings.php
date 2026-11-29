@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 use easySettingsForWordPress\Fields\Button;
 use easySettingsForWordPress\Fields\Checkbox;
 use easySettingsForWordPress\Fields\MultiSelect;
+use easySettingsForWordPress\Fields\Number;
 use easySettingsForWordPress\Fields\Select;
 use easySettingsForWordPress\Fields\Text;
 use easySettingsForWordPress\Fields\TextInfo;
@@ -191,6 +192,7 @@ class Settings {
 			if ( $missing === $value ) {
 				if ( $setting->is_default_set() ) {
 					add_option( $setting->get_name(), $setting->get_default(), '', true );
+					$this->set_tool_capabilities( $setting->get_name(), $setting->get_default() );
 				}
 				continue;
 			}
@@ -203,6 +205,28 @@ class Settings {
 
 		// save the list of checked settings.
 		update_option( self::DEFAULTS_OPTION, $checked, true );
+	}
+
+	/**
+	 * Give the roles the capability of a tool, whose setting with its roles has been saved with its default value.
+	 *
+	 * The save callback of these settings sets the capabilities, but add_option() does not use it. Without this, the
+	 * settings would show the roles as chosen, but they would not have the capability (e.g. for a new tool, if no
+	 * update routine runs as in development mode).
+	 *
+	 * @param string $option The name of the setting.
+	 * @param mixed  $roles  The roles.
+	 *
+	 * @return void
+	 */
+	private function set_tool_capabilities( string $option, mixed $roles ): void {
+		// bail if this is not the setting with the roles of a tool.
+		if ( ! is_array( $roles ) || 1 !== preg_match( '/^eml_tools_settings_.+_allowed_roles$/', $option ) ) {
+			return;
+		}
+
+		// set the capability for the roles.
+		Roles::get_instance()->save_capabilities_for_tools( array_values( array_map( 'strval', $roles ) ), array(), $option );
 	}
 
 	/**
@@ -621,6 +645,10 @@ class Settings {
 		$permissions_tab = $advanced_tab->add_tab( 'eml_permissions', 50 );
 		$permissions_tab->set_title( __( 'Permissions', 'external-files-in-media-library' ) );
 
+		// the sub-tab for the debug mode in advanced tab.
+		$advanced_debug_tab = $advanced_tab->add_tab( 'eml_advanced_debug', 60 );
+		$advanced_debug_tab->set_title( __( 'Debug', 'external-files-in-media-library' ) );
+
 		// the logs tab as sub-tab of the status tab.
 		$logs_tab = $this->add_sub_tab( 'eml_status', 'eml_logs', 10 );
 		if ( ! $logs_tab instanceof Tab ) {
@@ -696,6 +724,12 @@ class Settings {
 		$advanced_abilities_status->set_title( __( 'Status', 'external-files-in-media-library' ) );
 		$advanced_abilities_status->set_callback( array( Abilities::get_instance(), 'show_status' ) );
 		$advanced_abilities_status->set_setting( $this->get_settings_obj() );
+
+		// the section for the debug mode in the debug sub-tab.
+		$advanced_debug = $advanced_debug_tab->add_section( 'settings_section_advanced_debug', 10 );
+		$advanced_debug->set_title( __( 'Debug mode', 'external-files-in-media-library' ) );
+		$advanced_debug->set_callback( array( $this, 'show_debug_status' ) );
+		$advanced_debug->set_setting( $this->get_settings_obj() );
 
 		// the section for any other advanced settings in the misc sub-tab.
 		// hint: the name "settings_section_advanced" is kept for compatibility with extensions using it.
@@ -880,18 +914,6 @@ class Settings {
 		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
 
 		// add setting.
-		$setting = $this->get_settings_obj()->add_setting( 'efml_max_age_log_entries' );
-		$setting->set_section( $advanced_tab_advanced );
-		$setting->set_type( 'integer' );
-		$setting->set_default( 50 );
-		$setting->set_field(
-			array(
-				'type'  => 'Number',
-				'title' => __( 'Max. Age for log entries in days', 'external-files-in-media-library' ),
-			)
-		);
-
-		// add setting.
 		$setting = $this->get_settings_obj()->add_setting( 'eml_timeout' );
 		$setting->set_section( $advanced_files );
 		$setting->set_type( 'integer' );
@@ -925,20 +947,62 @@ class Settings {
 		$setting->set_field( $field );
 		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
 
-		// add setting.
-		$setting = $this->get_settings_obj()->add_setting( 'eml_log_mode' );
-		$setting->set_section( $advanced_tab_advanced );
+		// add setting for the debug mode.
+		$debug_setting = $this->get_settings_obj()->add_setting( Log::OPTION_DEBUG );
+		$debug_setting->set_section( $advanced_debug );
+		$debug_setting->set_type( 'integer' );
+		$debug_setting->set_default( Helper::is_development_mode() ? 1 : 0 );
+		$field = new Checkbox( $this->get_settings_obj() );
+		$field->set_title( __( 'Enable debug mode', 'external-files-in-media-library' ) );
+		/* translators: %1$s will be replaced by a URL. */
+		$field->set_description( sprintf( __( 'If enabled, the plugin logs all processes. You can see them <a href="%1$s">in the log</a>. Without the debug mode only errors and the results of imports, synchronizations and exports are logged. <strong>We do not recommend using this mode permanently in a productive system.</strong>', 'external-files-in-media-library' ), esc_url( Helper::get_log_url() ) ) );
+		$debug_setting->set_field( $field );
+		$debug_setting->set_help( '<p>' . $field->get_description() . '</p>' );
+		if ( method_exists( $debug_setting, 'set_reload_on_save' ) ) { // @phpstan-ignore function.alreadyNarrowedType
+			$debug_setting->set_reload_on_save( true );
+		}
+
+		// add setting for the categories to debug.
+		$setting = $this->get_settings_obj()->add_setting( Log::OPTION_CATEGORIES );
+		$setting->set_section( $advanced_debug );
+		$setting->set_type( 'array' );
+		$setting->set_default( array() );
+		$setting->set_show_in_rest( array( 'schema' => array( 'items' => array( 'type' => 'string' ) ) ) );
+		$field = new MultiSelect( $this->get_settings_obj() );
+		$field->set_title( __( 'Categories to debug', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'Choose the processes or services you want to investigate. If nothing is chosen, everything is logged. Errors are logged in any case.', 'external-files-in-media-library' ) );
+		$field->set_options( Log::get_instance()->get_categories() );
+		$field->add_depend( $debug_setting, 1 );
+		$setting->set_field( $field );
+		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
+
+		// add setting for the automatic disabling of the debug mode.
+		$setting = $this->get_settings_obj()->add_setting( Log::OPTION_AUTO_OFF );
+		$setting->set_section( $advanced_debug );
 		$setting->set_type( 'integer' );
-		$setting->set_default( Helper::is_development_mode() ? 2 : 0 );
+		$setting->set_default( 24 );
 		$field = new Select( $this->get_settings_obj() );
-		$field->set_title( __( 'Log-mode', 'external-files-in-media-library' ) );
-		$field->set_options(
-			array(
-				__( 'normal', 'external-files-in-media-library' ),
-				__( 'log warnings', 'external-files-in-media-library' ),
-				__( 'log all', 'external-files-in-media-library' ),
-			)
-		);
+		$field->set_title( __( 'Disable debug mode automatically', 'external-files-in-media-library' ) );
+		$field->set_options( Log::get_instance()->get_auto_off_options() );
+		if ( Helper::is_development_mode() ) {
+			$field->set_description( __( 'This is not used, as WordPress uses the development mode. The debug mode stays enabled there. If the website does not use the development mode anymore (e.g. a copy as productive website), the time starts then.', 'external-files-in-media-library' ) );
+			$field->set_readonly( true );
+		} else {
+			$field->set_description( __( 'The debug mode is disabled automatically after this time, so it does not log everything permanently.', 'external-files-in-media-library' ) );
+		}
+		$field->add_depend( $debug_setting, 1 );
+		$setting->set_field( $field );
+		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
+
+		// add setting for the max age of log entries.
+		$setting = $this->get_settings_obj()->add_setting( 'efml_max_age_log_entries' );
+		$setting->set_section( $advanced_debug );
+		$setting->set_type( 'integer' );
+		$setting->set_default( 50 );
+		$field = new Number( $this->get_settings_obj() );
+		$field->set_title( __( 'Max. Age for log entries in days', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'Older entries are deleted automatically, also the errors, which are logged without the debug mode.', 'external-files-in-media-library' ) );
+		$field->add_depend( $debug_setting, 1 );
 		$setting->set_field( $field );
 
 		// add setting.
@@ -992,7 +1056,7 @@ class Settings {
 
 		// add setting.
 		$setting = $this->get_settings_obj()->add_setting( 'eml_setting_view' );
-		$setting->set_section( $advanced_tab_advanced );
+		$setting->set_section( $advanced_plugin );
 		$setting->set_type( 'string' );
 		$setting->set_default( 'classic' );
 		$field = new Select( $this->get_settings_obj() );
@@ -1285,9 +1349,13 @@ class Settings {
 		}
 		$log = new Logs();
 		$log->prepare_items();
+
+		// get the link to the settings of the debug mode.
+		$debug_link = Log::get_instance()->is_debug() ? __( 'Change debug mode', 'external-files-in-media-library' ) : __( 'Enable debug mode', 'external-files-in-media-library' );
 		?>
 		<h2><?php echo esc_html__( 'Logs', 'external-files-in-media-library' ); ?></h2>
 		<div class="wrap eml-log-table">
+			<div class="notice notice-<?php echo Log::get_instance()->is_debug() ? 'warning' : 'info'; ?> inline efml-log-debug-state"><p><?php echo esc_html( Log::get_instance()->get_status_text() ); ?> <a href="<?php echo esc_url( Log::get_instance()->get_debug_settings_url() ); ?>"><?php echo esc_html( $debug_link ); ?></a></p></div>
 			<form method="get">
 				<input type="hidden" name="page" value="eml_settings">
 				<input type="hidden" name="tab" value="eml_status">
@@ -1300,6 +1368,24 @@ class Settings {
 			</form>
 		</div>
 		<?php
+
+		// mark the errors as seen by the actual user.
+		Log::get_instance()->mark_errors_as_seen();
+	}
+
+	/**
+	 * Show the status of the debug mode in its section, if it is enabled.
+	 *
+	 * @return void
+	 */
+	public function show_debug_status(): void {
+		// bail if the debug mode is disabled, so only its checkbox is visible.
+		if ( ! Log::get_instance()->is_debug() ) {
+			return;
+		}
+
+		// show the status.
+		echo '<p>' . esc_html( Log::get_instance()->get_status_text() ) . ' <a href="' . esc_url( Helper::get_log_url() ) . '">' . esc_html__( 'Show log', 'external-files-in-media-library' ) . '</a></p>';
 	}
 
 	/**

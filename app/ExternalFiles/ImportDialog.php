@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\ExternalFiles;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Log;
 use WP_User;
 
 /**
@@ -609,11 +610,31 @@ class ImportDialog {
 			return $dialog;
 		}
 
+		// check if the import returned an error.
+		$has_errors = false;
+		foreach ( Results::get_instance()->get_results() as $result ) {
+			if ( $result->is_error() ) {
+				$has_errors = true;
+				break;
+			}
+		}
+
+		// bail if the log does not contain more than the dialog: without the debug mode only errors are logged.
+		if ( ! $has_errors && ! Log::get_instance()->is_debug() ) {
+			return $dialog;
+		}
+
+		// get the URL of the log: only with the errors, if the debug mode is disabled.
+		$log_url = Helper::get_log_url();
+		if ( ! Log::get_instance()->is_debug() ) {
+			$log_url = add_query_arg( array( 'errors' => 1 ), $log_url );
+		}
+
 		// add the log button on the dialog.
 		$dialog['detail']['buttons'][] = array(
-			'action'  => 'location.href="' . Helper::get_log_url() . '";',
+			'action'  => 'location.href="' . esc_url_raw( $log_url ) . '";',
 			'variant' => 'secondary',
-			'text'    => __( 'Go to logs', 'external-files-in-media-library' ),
+			'text'    => Log::get_instance()->is_debug() ? __( 'Go to logs', 'external-files-in-media-library' ) : __( 'Show errors in log', 'external-files-in-media-library' ),
 		);
 
 		// return the dialog.

@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use WP_List_Table;
@@ -21,17 +22,25 @@ use WP_List_Table;
  */
 class Logs extends WP_List_Table {
 	/**
+	 * The categories of the log with their labels.
+	 *
+	 * @var array<string,string>|null
+	 */
+	private ?array $categories = null;
+
+	/**
 	 * Override the parent columns method. Defines the columns to use in your listing table.
 	 *
 	 * @return array<string,string>
 	 */
 	public function get_columns(): array {
 		return array(
-			'options' => __( 'Options', 'external-files-in-media-library' ),
-			'state'   => __( 'State', 'external-files-in-media-library' ),
-			'date'    => __( 'Date', 'external-files-in-media-library' ),
-			'url'     => __( 'URL', 'external-files-in-media-library' ),
-			'log'     => __( 'Log', 'external-files-in-media-library' ),
+			'options'  => __( 'Options', 'external-files-in-media-library' ),
+			'state'    => __( 'State', 'external-files-in-media-library' ),
+			'date'     => __( 'Date', 'external-files-in-media-library' ),
+			'url'      => __( 'URL', 'external-files-in-media-library' ),
+			'log'      => __( 'Log', 'external-files-in-media-library' ),
+			'category' => __( 'Category', 'external-files-in-media-library' ),
 		);
 	}
 
@@ -49,13 +58,7 @@ class Logs extends WP_List_Table {
 		$current_page = $this->get_pagenum();
 
 		// build the filter arguments from the request.
-		$args = array(
-			'state'    => 1 === absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '',
-			'url'      => (string) filter_input( INPUT_GET, 's', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
-			'url_like' => true,
-			'orderby'  => (string) filter_input( INPUT_GET, 'orderby', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
-			'order'    => (string) filter_input( INPUT_GET, 'order', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
-		);
+		$args = Log::get_instance()->get_filter_args_from_request();
 
 		// get the total amount for the pagination.
 		$total_items = Log::get_instance()->get_entry_count( $args );
@@ -108,6 +111,7 @@ class Logs extends WP_List_Table {
 			'state' => $this->get_state( $item[ $column_name ] ),
 			'url' => $this->get_url( $item[ $column_name ] ),
 			'log' => Helper::kses_log( (string) $item[ $column_name ] ),
+			'category' => $this->get_category( $item ),
 			default => '',
 		};
 	}
@@ -160,7 +164,44 @@ class Logs extends WP_List_Table {
 			?>
 			<a href="<?php echo esc_url( $empty_url ); ?>" class="button button-secondary easy-dialog-for-wordpress<?php echo ( 0 === count( $this->items ) ? ' disabled' : '' ); ?>" data-dialog="<?php echo esc_attr( $dialog ); ?>"><?php echo esc_html__( 'Empty the log', 'external-files-in-media-library' ); ?></a>
 			<?php
+			// show the download only for users, who are allowed to use it.
+			if ( Admin::get_instance()->can_see_log() ) {
+				?>
+				<a href="<?php echo esc_url( $this->get_export_url() ); ?>" class="button button-secondary<?php echo ( 0 === count( $this->items ) ? ' disabled' : '' ); ?>"><?php echo esc_html__( 'Download as CSV', 'external-files-in-media-library' ); ?></a>
+				<?php
+			}
 		}
+	}
+
+	/**
+	 * Return the URL to download the actual shown entries as CSV-file.
+	 *
+	 * The filters of the actual request are used for the download.
+	 *
+	 * @return string
+	 */
+	private function get_export_url(): string {
+		// collect the filters of the actual request.
+		$filters = array();
+		foreach ( array( 'errors', 's', 'identifier', 'category', 'service', 'orderby', 'order' ) as $name ) {
+			$value = filter_input( INPUT_GET, $name, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			if ( is_string( $value ) && '' !== $value ) {
+				// decode the entities of the sanitizing, as add_query_arg() encodes the value again.
+				$filters[ $name ] = rawurlencode( html_entity_decode( $value, ENT_QUOTES | ENT_HTML5 ) );
+			}
+		}
+
+		// return the URL with the action and the filters.
+		return add_query_arg(
+			array_merge(
+				array(
+					'action' => 'efml_log_export_csv',
+					'nonce'  => wp_create_nonce( 'efml-log-export-csv' ),
+				),
+				$filters
+			),
+			get_admin_url() . 'admin.php'
+		);
 	}
 
 	/**
@@ -192,7 +233,7 @@ class Logs extends WP_List_Table {
 	 */
 	protected function get_views(): array {
 		// get main URL without the filter.
-		$url = remove_query_arg( array( 'errors', 'url' ) );
+		$url = remove_query_arg( array( 'errors', 'url', 'identifier', 'category', 'service', 'paged' ) );
 
 		// get called error-parameter.
 		$errors = absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) );
@@ -200,9 +241,12 @@ class Logs extends WP_List_Table {
 		// get requested URL to show filter for.
 		$requested_url = filter_input( INPUT_GET, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
+		// get the requested category (a service requested by a link in the list is used with the prefix of services).
+		$actual_category = $this->get_requested_category();
+
 		// define initial list.
 		$list = array(
-			'all' => '<a href="' . esc_url( $url ) . '"' . ( 0 === $errors && is_null( $requested_url ) ? ' class="current"' : '' ) . '>' . esc_html__( 'All', 'external-files-in-media-library' ) . '</a>',
+			'all' => '<a href="' . esc_url( $url ) . '"' . ( 0 === $errors && is_null( $requested_url ) && empty( $actual_category ) ? ' class="current"' : '' ) . '>' . esc_html__( 'All', 'external-files-in-media-library' ) . '</a>',
 		);
 
 		// add the filter for errors.
@@ -212,6 +256,22 @@ class Logs extends WP_List_Table {
 		// show filter for requested URL.
 		if ( ! is_null( $requested_url ) ) {
 			$list['url'] = '<span class="current">' . esc_html( Helper::shorten_url( $requested_url ) ) . '</span>';
+		}
+
+		// show the filter for a requested import.
+		if ( ! empty( filter_input( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+			$list['identifier'] = '<span class="current">' . esc_html__( 'This import', 'external-files-in-media-library' ) . '</span>';
+		}
+
+		// add a filter for each category and service, which is used in the log. The filter for errors is kept.
+		foreach ( $this->get_category_options() as $key => $label ) {
+			$category_url               = add_query_arg( array( 'category' => $key ), remove_query_arg( array( 'category', 'service', 'paged' ) ) );
+			$list[ 'category_' . $key ] = '<a href="' . esc_url( $category_url ) . '"' . ( $actual_category === $key ? ' class="current"' : '' ) . '>' . esc_html( $label ) . '</a>';
+		}
+
+		// show a requested category, which is not used anymore.
+		if ( ! empty( $actual_category ) && ! isset( $list[ 'category_' . $actual_category ] ) ) {
+			$list[ 'category_' . $actual_category ] = '<span class="current">' . esc_html( $this->get_category_label( $actual_category ) ) . '</span>';
 		}
 
 		// show deprecated warning for the old hook name.
@@ -224,6 +284,114 @@ class Logs extends WP_List_Table {
 		 * @param array $list List of filter.
 		 */
 		return apply_filters( 'efml_log_table_filter', $list );
+	}
+
+	/**
+	 * Return the requested category: a service is returned with the prefix of services.
+	 *
+	 * @return string
+	 */
+	private function get_requested_category(): string {
+		// get the category.
+		$category = sanitize_key( (string) filter_input( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		if ( ! empty( $category ) ) {
+			return $category;
+		}
+
+		// get the service.
+		$service = sanitize_key( (string) filter_input( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		if ( ! empty( $service ) ) {
+			return Log::SERVICE_PREFIX . $service;
+		}
+
+		// return nothing.
+		return '';
+	}
+
+	/**
+	 * Return the categories and services, which are used in the log, with their labels.
+	 *
+	 * The processes come first, then the services, in the order of the list of categories. Entries of older versions
+	 * have no category, so they are only listed in "All".
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_category_options(): array {
+		// get the categories used in the log.
+		$used_categories = Log::get_instance()->get_used_categories();
+
+		// collect the used categories in the order of the list of categories.
+		$options = array();
+		foreach ( $this->get_categories() as $key => $label ) {
+			if ( in_array( $key, $used_categories, true ) ) {
+				$options[ $key ] = $label;
+			}
+		}
+
+		// add used categories, which are not in the list (e.g. protocols or a removed extension).
+		foreach ( $used_categories as $key ) {
+			if ( ! isset( $options[ $key ] ) ) {
+				$options[ $key ] = $this->get_category_label( $key );
+			}
+		}
+
+		// return the list.
+		return $options;
+	}
+
+	/**
+	 * Return the categories of the log with their labels.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_categories(): array {
+		// load them one time.
+		if ( is_null( $this->categories ) ) {
+			$this->categories = Log::get_instance()->get_categories();
+		}
+
+		// return the list.
+		return $this->categories;
+	}
+
+	/**
+	 * Return the label of a category or service (with the prefix of services).
+	 *
+	 * Protocols (e.g. "file" for local files) and services of removed extensions are not in the list of categories,
+	 * so their name is used.
+	 *
+	 * @param string $key The key of the category.
+	 *
+	 * @return string
+	 */
+	private function get_category_label( string $key ): string {
+		return Log::get_instance()->get_category_label( $key, $this->get_categories() );
+	}
+
+	/**
+	 * Return the categories and the service of an entry, each linked to filter the log by it.
+	 *
+	 * @param array<string> $item The item.
+	 *
+	 * @return string
+	 */
+	private function get_category( array $item ): string {
+		// collect the links.
+		$links = array();
+
+		// add the categories.
+		foreach ( array_filter( explode( ',', (string) ( $item['category'] ?? '' ) ) ) as $category ) {
+			$links[] = '<a href="' . esc_url( add_query_arg( array( 'category' => $category ), remove_query_arg( array( 'category', 'service', 'paged' ) ) ) ) . '">' . esc_html( $this->get_category_label( $category ) ) . '</a>';
+		}
+
+		// add the service.
+		$service = (string) ( $item['service'] ?? '' );
+		if ( ! empty( $service ) ) {
+			$links[] = '<a href="' . esc_url( add_query_arg( array( 'category' => Log::SERVICE_PREFIX . $service ), remove_query_arg( array( 'category', 'service', 'paged' ) ) ) ) . '">' . esc_html( $this->get_category_label( Log::SERVICE_PREFIX . $service ) ) . '</a>';
+		}
+
+		// return the list.
+		return implode( ', ', $links );
 	}
 
 	/**

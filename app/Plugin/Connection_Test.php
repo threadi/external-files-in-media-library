@@ -224,8 +224,7 @@ class Connection_Test {
 		// set the title and the texts.
 		$dialog['detail']['title']   = $result['success'] ? __( 'Connection test successful', 'external-files-in-media-library' ) : __( 'Connection test failed', 'external-files-in-media-library' );
 		$dialog['detail']['texts'][] = $result['html'];
-		/* translators: %1$s will be replaced by a URL. */
-		$dialog['detail']['texts'][] = '<p>' . sprintf( __( 'All steps are logged with their details in the <a href="%1$s">log</a>. Use them if you contact the support or the provider of your storage.', 'external-files-in-media-library' ), esc_url( Settings::get_instance()->get_url( 'eml_logs' ) ) ) . '</p>';
+		$dialog['detail']['texts'][] = '<p>' . $this->get_log_hint( $result['success'] ) . '</p>';
 
 		// return the dialog.
 		wp_send_json( $dialog );
@@ -271,5 +270,35 @@ class Connection_Test {
 			'html'    => '<ul class="efml-connection-test-steps">' . $list . '</ul>',
 			'success' => $all_successful,
 		);
+	}
+
+	/**
+	 * Return the hint for the log in the result of a connection test.
+	 *
+	 * Without the debug mode only the errors are logged.
+	 *
+	 * @param bool $success Whether the connection test has been successful.
+	 *
+	 * @return string
+	 */
+	private function get_log_hint( bool $success ): string {
+		// get the URLs.
+		$log_url   = Settings::get_instance()->get_url( 'eml_logs' );
+		$debug_url = Log::get_instance()->get_debug_settings_url();
+
+		// all steps are logged in debug mode.
+		if ( Log::get_instance()->is_debug() ) {
+			/* translators: %1$s will be replaced by a URL. */
+			return sprintf( __( 'All steps are logged with their details in the <a href="%1$s">log</a>. Use them if you contact the support or the provider of your storage.', 'external-files-in-media-library' ), esc_url( $log_url ) );
+		}
+
+		// without the debug mode only errors are logged.
+		if ( ! $success ) {
+			/* translators: %1$s and %2$s will be replaced by URLs. */
+			return sprintf( __( 'The errors are listed in the <a href="%1$s">log</a>. To log all steps with their details, e.g. for the support or the provider of your storage, enable the <a href="%2$s">debug mode</a> and run the test again.', 'external-files-in-media-library' ), esc_url( add_query_arg( array( 'errors' => 1 ), $log_url ) ), esc_url( $debug_url ) );
+		}
+
+		/* translators: %1$s will be replaced by a URL. */
+		return sprintf( __( 'To log all steps with their details, e.g. for the support or the provider of your storage, enable the <a href="%1$s">debug mode</a> and run the test again.', 'external-files-in-media-library' ), esc_url( $debug_url ) );
 	}
 }

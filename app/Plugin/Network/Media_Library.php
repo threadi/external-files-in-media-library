@@ -908,8 +908,6 @@ class Media_Library {
 	 * @return int
 	 */
 	public function get_central_id_by_url( string $url ): int {
-		global $wpdb;
-
 		// get the address of the central media library.
 		$central_url = (string) get_blogaddress_by_id( $this->get_central_site_id() );
 
@@ -925,8 +923,8 @@ class Media_Library {
 		$upload_dir = wp_get_upload_dir();
 		$path       = str_replace( trailingslashit( (string) $upload_dir['basedir'] ), '', str_replace( $central_url, ABSPATH, $url ) );
 
-		// search for it.
-		$central_id = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT `post_id` FROM %i WHERE `meta_key` = %s AND `meta_value` = %s LIMIT 1', array( $wpdb->postmeta, '_wp_attached_file', $path ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// search for it: as local file or as former local file of a file, which has been exported to an external source.
+		$central_id = Multisite::get_instance()->get_attachment_by_path( $path );
 
 		// switch back.
 		restore_current_blog();

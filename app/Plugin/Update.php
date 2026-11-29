@@ -14,10 +14,12 @@ use easyDirectoryListingForWordPress\Crypt;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\ExportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Subdirectories;
 use ExternalFilesInMediaLibrary\ExternalFiles\File_Types;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
+use ExternalFilesInMediaLibrary\ExternalFiles\Media_Dialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Ftp;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
@@ -514,6 +516,135 @@ class Update {
 		// It runs once for the whole network and is continued via cron, if necessary.
 		if ( is_multisite() && ( 0 === absint( get_site_option( 'efml_network_origins_migrated', 0 ) ) || 0 === absint( get_site_option( 'efml_network_file_info_migrated', 0 ) ) ) ) {
 			\ExternalFilesInMediaLibrary\Plugin\Network\Propagation::get_instance()->run_migration( 5 );
+		}
+
+		// save the use of subdirectories on the external sources, whose service has used them since ever.
+		$this->migrate_subdirectories_setting();
+
+		// give the roles the capability for the functions in the media dialog (new in this version).
+		$this->add_media_dialog_capability();
+
+		// add the columns for the category and the service to the log.
+		Log::get_instance()->install();
+
+		// use the former log mode for the new debug mode.
+		$this->migrate_log_mode();
+
+		// keep the export of a central media library disabled, as it has not been used before this version.
+		$this->keep_export_of_central_media_library();
+	}
+
+	/**
+	 * Disable the export of a central media library of the network, which has been enabled in its settings.
+	 *
+	 * Before version 6.1.0, the files of a central media library have not been exported, also if this was enabled in
+	 * its settings. Since 6.1.0 this setting is used: it is disabled once, so nothing is exported unexpectedly after
+	 * the update. It could be enabled again in the settings of the central media library.
+	 *
+	 * @return void
+	 */
+	public function keep_export_of_central_media_library(): void {
+		// bail if this is not a central media library or if its export is not enabled.
+		if ( ! is_multisite() || ! \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::get_instance()->is_central() || 1 !== absint( get_option( 'eml_export' ) ) ) {
+			return;
+		}
+
+		// disable it.
+		update_option( 'eml_export', 0 );
+
+		// log this event, also without the debug mode.
+		Log::get_instance()->create_summary( __( 'The export of this central media library has been disabled, as its files have not been exported before. Enable it in the settings of the export, if the files should be exported to your external sources.', 'external-files-in-media-library' ), '', 'info' );
+	}
+
+	/**
+	 * Use the former setting for the log mode for the debug mode, which replaces it.
+	 *
+	 * "log all" enables the debug mode (and starts the time for its automatic disabling), "normal" and "log warnings"
+	 * disable it, as without the debug mode all errors are logged.
+	 *
+	 * @return void
+	 */
+	public function migrate_log_mode(): void {
+		// get the former setting.
+		$log_mode = get_option( 'eml_log_mode', false );
+
+		// bail if it is not set.
+		if ( false === $log_mode ) {
+			return;
+		}
+
+		// save the debug mode.
+		update_option( Log::OPTION_DEBUG, 2 === absint( $log_mode ) ? 1 : 0 );
+
+		// delete the former setting.
+		delete_option( 'eml_log_mode' );
+	}
+
+	/**
+	 * Give the roles the capability for the functions in the media dialog.
+	 *
+	 * Uses the saved roles, otherwise the default roles. The option is saved, if it is missing.
+	 *
+	 * @return void
+	 */
+	public function add_media_dialog_capability(): void {
+		// get the option and the default roles.
+		$option  = 'eml_tools_settings_tools_' . Media_Dialog::get_instance()->get_name() . '_allowed_roles';
+		$default = Media_Dialog::get_instance()->get_capability_default();
+
+		// save the default roles, if the option is missing.
+		if ( false === get_option( $option, false ) ) {
+			add_option( $option, $default, '', true );
+		}
+
+		// get the roles.
+		$roles = get_option( $option, $default );
+		if ( ! is_array( $roles ) ) {
+			$roles = $default;
+		}
+
+		// set the capability.
+		Roles::get_instance()->set( array_map( 'strval', $roles ), Media_Dialog::CAPABILITY );
+	}
+
+	/**
+	 * Save the setting to synchronize subdirectories on each external source, whose service uses them by default.
+	 *
+	 * Services like DropBox or archives have always synchronized the files of subdirectories. Their external sources
+	 * keep this as their own setting, so they are not changed by the global setting for subdirectories.
+	 *
+	 * @return void
+	 */
+	public function migrate_subdirectories_setting(): void {
+		// get all external sources.
+		$query = array(
+			'taxonomy'   => Taxonomy::get_instance()->get_name(),
+			'hide_empty' => false,
+			'fields'     => 'ids',
+		);
+		$terms = new WP_Term_Query( $query );
+
+		// bail if no external sources exist.
+		if ( empty( $terms->terms ) ) {
+			return;
+		}
+
+		// check each external source.
+		foreach ( $terms->terms as $term_id ) {
+			$term_id = absint( $term_id );
+
+			// bail if a setting is already saved.
+			if ( '' !== (string) get_term_meta( $term_id, Sync_Subdirectories::SETTING, true ) ) {
+				continue;
+			}
+
+			// bail if the service of this external source does not use subdirectories by default.
+			if ( ! Synchronization::get_instance()->get_subdirectories_default( $term_id ) ) {
+				continue;
+			}
+
+			// save the setting.
+			update_term_meta( $term_id, Sync_Subdirectories::SETTING, Sync_Subdirectories::YES );
 		}
 	}
 }

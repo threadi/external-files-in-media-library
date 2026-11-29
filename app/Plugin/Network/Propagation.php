@@ -53,6 +53,14 @@ class Propagation {
 	private array $deletions = array();
 
 	/**
+	 * List of files of the central media libraries, which are exported to an external source in this request
+	 * (website:ID). Their content does not change, so the websites keep their cached files.
+	 *
+	 * @var array<int,string>
+	 */
+	private array $exporting = array();
+
+	/**
 	 * List of changed files of the central media libraries in this request: website of the central media library =>
 	 * ID => whether the file itself changed.
 	 *
@@ -122,6 +130,7 @@ class Propagation {
 		// collect changes in the central media library.
 		add_action( 'delete_attachment', array( $this, 'add_deletion' ), 20 );
 		add_filter( 'wp_update_attachment_metadata', array( $this, 'add_file_change' ), 999, 2 );
+		add_action( 'efml_export_before', array( $this, 'mark_as_exporting' ) );
 		add_action( 'attachment_updated', array( $this, 'add_post_change' ), 20 );
 		add_action( 'added_post_meta', array( $this, 'add_meta_change' ), 10, 3 );
 		add_action( 'updated_post_meta', array( $this, 'add_meta_change' ), 10, 3 );
@@ -214,13 +223,24 @@ class Propagation {
 	 * @return array<string,mixed>|mixed
 	 */
 	public function add_file_change( mixed $data, int $attachment_id ): mixed {
-		// collect it, if this is the central media library.
+		// collect it, if this is the central media library: the file itself is not changed by its export.
 		if ( Media_Library::get_instance()->is_central() ) {
-			$this->add_update( $attachment_id, true );
+			$this->add_update( $attachment_id, ! in_array( get_current_blog_id() . ':' . $attachment_id, $this->exporting, true ) );
 		}
 
 		// return the metadata unchanged.
 		return $data;
+	}
+
+	/**
+	 * Mark a file, which is exported to an external source now: its export does not change the file itself.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function mark_as_exporting( int $attachment_id ): void {
+		$this->exporting[] = get_current_blog_id() . ':' . $attachment_id;
 	}
 
 	/**
