@@ -871,6 +871,19 @@ class Multisite extends Service_Base implements Service {
 	}
 
 	/**
+	 * Return the ID of the website of this network, whose address is the given URL (0 if none), e.g. the external
+	 * source of the central media library in its websites.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return int
+	 */
+	public function get_blog_id_by_address( string $url ): int {
+		$blog_id = $this->get_blog_id_by_url( $url );
+		return $blog_id > 0 && untrailingslashit( $url ) === untrailingslashit( (string) get_blogaddress_by_id( $blog_id ) ) ? $blog_id : 0;
+	}
+
+	/**
 	 * Return the ID of the website of this network, to which the given URL belongs (0 if none).
 	 *
 	 * Uses the longest matching address, as an address could be the beginning of another one.
@@ -925,12 +938,13 @@ class Multisite extends Service_Base implements Service {
 	 *
 	 * Returns an empty array, if the URL is not the URL of such a file (e.g. of a local file).
 	 *
-	 * @param string $url     The URL.
-	 * @param int    $blog_id The website of the file (0 to use the website of the URL).
+	 * @param string $url           The URL.
+	 * @param int    $blog_id       The website of the file (0 to use the website of the URL).
+	 * @param bool   $include_local True to return also local files of the website.
 	 *
 	 * @return array{blog_id: int, attachment_id: int}|array{}
 	 */
-	public function get_external_network_file( string $url, int $blog_id = 0 ): array {
+	public function get_external_network_file( string $url, int $blog_id = 0, bool $include_local = false ): array {
 		// get the website of this URL.
 		if ( 0 === $blog_id ) {
 			$blog_id = $this->get_blog_id_by_url( $url );
@@ -955,7 +969,7 @@ class Multisite extends Service_Base implements Service {
 
 		// search the exported or migrated file with this former local path.
 		$attachment_id = $this->get_attachment_by_path( $path );
-		if ( $attachment_id > 0 && '' === $this->get_local_path_of_external_file( $attachment_id ) ) {
+		if ( ! $include_local && $attachment_id > 0 && '' === $this->get_local_path_of_external_file( $attachment_id ) ) {
 			// it is a local file.
 			$attachment_id = 0;
 		}

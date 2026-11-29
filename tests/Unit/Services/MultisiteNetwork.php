@@ -2006,6 +2006,46 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that the export of an upload to the central media library and the synchronization of the websites work
+	 * without HTTP requests to the own server (e.g. if the server blocks them, like WordPress Playground).
+	 *
+	 * @return void
+	 */
+	public function test_without_requests_to_own_server(): void {
+		// refuse every request to a website of the network.
+		remove_filter( 'pre_http_request', array( $this, 'answer_requests_to_blogs' ), 5 );
+		$requests = 0;
+		$refuse   = static function ( $response, array $parsed_args, string $url ) use ( &$requests ) {
+			foreach ( get_sites( array( 'number' => 0 ) ) as $site ) {
+				if ( str_starts_with( $url, (string) get_blogaddress_by_id( absint( $site->blog_id ) ) ) ) {
+					++$requests;
+					return new \WP_Error( 'http_request_failed', 'Requests to the own server are blocked.' );
+				}
+			}
+			return $response;
+		};
+		add_filter( 'pre_http_request', $refuse, 1, 3 );
+
+		// the upload of a website arrives in the central media library.
+		$central_file = $this->add_image( $this->central, 'example-red.jpg' );
+		$upload_id    = $this->add_image( $this->site_a, 'example-blue.png' );
+		$central_id   = $this->export( $this->site_a, $upload_id );
+
+		// the other website gets both files.
+		$this->sync( $this->site_b );
+		$copies_of_file   = $this->get_copies( $this->site_b, $central_file );
+		$copies_of_upload = $this->get_copies( $this->site_b, $central_id );
+
+		remove_filter( 'pre_http_request', $refuse, 1 );
+		add_filter( 'pre_http_request', array( $this, 'answer_requests_to_blogs' ), 5, 3 );
+
+		$this->assertGreaterThan( 0, $central_id );
+		$this->assertCount( 1, $copies_of_file );
+		$this->assertCount( 1, $copies_of_upload );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
 	 * Test that the update disables the export of a central media library once, as it has not been used before.
 	 *
 	 * @return void
