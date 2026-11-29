@@ -1973,6 +1973,39 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that a website, whose settings of this plugin have not been saved yet (e.g. a new website), could join a
+	 * group and that its roles keep the capability to add external files.
+	 *
+	 * @return void
+	 */
+	public function test_website_without_saved_roles_joins_group(): void {
+		// remove the website from its group and its setting of the roles.
+		$this->assertTrue( Api::get_instance()->set_group( $this->site_b, 0 ) );
+		switch_to_blog( $this->site_b );
+		delete_option( 'eml_allowed_roles' );
+		restore_current_blog();
+
+		// without the default of the settings, like in requests, which do not load them (e.g. WP-CLI or cron).
+		$defaults = $GLOBALS['wp_filter']['default_option_eml_allowed_roles'] ?? null;
+		remove_all_filters( 'default_option_eml_allowed_roles' );
+
+		// it joins the group again.
+		$result = Api::get_instance()->set_group( $this->site_b, 1 );
+		if ( null !== $defaults ) {
+			$GLOBALS['wp_filter']['default_option_eml_allowed_roles'] = $defaults; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+		$this->assertTrue( $result );
+		$this->assertTrue( Media_Library::get_instance()->is_using_central( $this->site_b ) );
+
+		// the administrator could add external files.
+		switch_to_blog( $this->site_b );
+		$role = get_role( 'administrator' );
+		restore_current_blog();
+		$this->assertInstanceOf( \WP_Role::class, $role );
+		$this->assertTrue( $role->has_cap( EFML_CAP_NAME ) );
+	}
+
+	/**
 	 * Test that the update disables the export of a central media library once, as it has not been used before.
 	 *
 	 * @return void

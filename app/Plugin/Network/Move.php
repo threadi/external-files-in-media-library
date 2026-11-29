@@ -461,7 +461,7 @@ class Move {
 
 		// the users of the new central media library get the options of this plugin again.
 		switch_to_blog( $state['to'] );
-		\ExternalFilesInMediaLibrary\Plugin\Roles::get_instance()->set_capabilities( get_option( 'eml_allowed_roles' ) );
+		\ExternalFilesInMediaLibrary\Plugin\Roles::get_instance()->reset_capabilities();
 		restore_current_blog();
 
 		// connect the websites with the new central media library: new uploads are exported to it at once, the
