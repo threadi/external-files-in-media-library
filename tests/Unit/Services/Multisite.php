@@ -139,4 +139,68 @@ class Multisite extends externalFilesTests {
 		update_option( 'eml_directory_listing_hide_not_supported_file_types', 1 );
 		$multisite_obj->set_fields( array() );
 	}
+
+	/**
+	 * Test the preview of images in the listing: the smallest generated size is used, without sizes only small
+	 * originals, and nothing for other files or if the previews are disabled.
+	 *
+	 * @return void
+	 */
+	public function test_listing_shows_preview_of_images(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Runs only in a multisite (WP_MULTISITE=1).' );
+		}
+		$multisite_obj = \ExternalFilesInMediaLibrary\Services\Multisite::get_instance();
+		$blog_id       = get_current_blog_id();
+
+		// an image with generated sizes.
+		$with_sizes = self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg', 'file' => 'preview-large.jpg' ) );
+		wp_update_attachment_metadata(
+			$with_sizes,
+			array(
+				'width'  => 1200,
+				'height' => 800,
+				'file'   => 'preview-large.jpg',
+				'sizes'  => array(
+					'medium'    => array( 'file' => 'preview-large-300x200.jpg', 'width' => 300, 'height' => 200, 'mime-type' => 'image/jpeg' ),
+					'thumbnail' => array( 'file' => 'preview-large-150x150.jpg', 'width' => 150, 'height' => 150, 'mime-type' => 'image/jpeg' ),
+				),
+			)
+		);
+
+		// a small image without generated sizes and a large one without sizes.
+		$small = self::factory()->attachment->create( array( 'post_mime_type' => 'image/png', 'file' => 'preview-small.png' ) );
+		wp_update_attachment_metadata( $small, array( 'width' => 64, 'height' => 16, 'file' => 'preview-small.png' ) );
+		$large = self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg', 'file' => 'preview-nosizes.jpg' ) );
+		wp_update_attachment_metadata( $large, array( 'width' => 2000, 'height' => 1000, 'file' => 'preview-nosizes.jpg' ) );
+
+		// request the listing as user with access.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$multisite_obj->set_fields( array( 'website' => array( 'value' => $blog_id ) ) );
+		$previews = array();
+		foreach ( $multisite_obj->get_directory_listing( '' )['files'] as $file ) {
+			$previews[ basename( $file['file'] ) ] = $file['preview'];
+		}
+
+		// test 1: the smallest generated size is used, fitted into 32x32 pixels.
+		$this->assertStringContainsString( 'preview-large-150x150.jpg', $previews['preview-large.jpg'] );
+		$this->assertStringContainsString( 'width="32" height="32"', $previews['preview-large.jpg'] );
+
+		// test 2: small images without sizes use the original.
+		$this->assertStringContainsString( 'preview-small.png', $previews['preview-small.png'] );
+		$this->assertStringContainsString( 'width="32" height="8"', $previews['preview-small.png'] );
+
+		// test 3: large images without sizes have no preview.
+		$this->assertEquals( '', $previews['preview-nosizes.jpg'] );
+
+		// test 4: no preview if the previews are disabled.
+		\easyDirectoryListingForWordPress\Init::get_instance()->set_preview_state( false );
+		foreach ( $multisite_obj->get_directory_listing( '' )['files'] as $file ) {
+			$this->assertEquals( '', $file['preview'] );
+		}
+
+		// reset.
+		\easyDirectoryListingForWordPress\Init::get_instance()->set_preview_state( true );
+		$multisite_obj->set_fields( array() );
+	}
 }

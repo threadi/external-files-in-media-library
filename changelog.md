@@ -1,9 +1,10 @@
 # Changelog
 
-## [6.1.0] - tbd
+## [6.1.0] - 05.12.2026
 
 ### Added
 
+- Added preview of images in the listing of files of other websites in the network
 - Added own page for the settings of the network
 - Added rights of the websites to delete files of the central media library
 - Added availability of files of the central media library per website, also via bulk action
@@ -66,6 +67,7 @@
 - The export setting of a central media library is used now, it is disabled once with this update, as it has not been used before
 - Uploads of websites, which arrive in their central media library, are exported with the settings of the central media library in its background
 - Files of websites of the network are read on the server for the export of uploads to the central media library and for the synchronization of the websites, without HTTP requests to the own server (e.g. if the server blocks them)
+- Updated dependencies
 
 ### Fixed
 

@@ -54,7 +54,6 @@ class Import_Results extends externalFilesTests {
 	 */
 	private function set_collecting( bool $collecting ): void {
 		$property = new ReflectionProperty( Results::class, 'collecting' );
-		$property->setAccessible( true ); // phpcs:ignore Generic.PHP.DeprecatedFunctions.Deprecated
 		$property->setValue( Results::get_instance(), $collecting );
 	}
 

@@ -1,6 +1,6 @@
 {
     "name": "threadi/efml",
-    "version": "6.0.0",
+    "version": "6.1.0",
     "license": "GPL-2.0-or-later",
     "scripts": {
         "post-install-cmd": [
@@ -101,7 +101,7 @@
         "ext-curl": "*",
         "ext-zlib": "*",
         "threadi/easy-directory-listing-for-wordpress": "^4.5.0",
-        "threadi/easy-settings-for-wordpress": "^3.10.0",
+        "threadi/easy-settings-for-wordpress": "^3.11.0",
         "threadi/easy-setup-for-wordpress": "^1.6.0",
         "threadi/easy-transients-for-wordpress": "^1.4.9",
         "spatie/dropbox-api": "^1.25"
