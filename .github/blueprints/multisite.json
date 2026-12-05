@@ -36,7 +36,7 @@
         },
         {
             "step": "wp-cli",
-            "command": "wp plugin activate external-files-in-media-library --network"
+            "command": "wp plugin activate external-files-in-media-library --network --context=cli"
         },
         {
             "step": "wp-cli",

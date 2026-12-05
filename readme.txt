@@ -21,6 +21,15 @@ Add one or more files with their URLs under Media > "Add New Media File". You ca
 
 [youtube https://www.youtube.com/watch?v=abBPWvp1Luk]
 
+== Try it ==
+
+Try the plugin directly in your browser, no installation needed:
+
+▶️ [Demo on a single website](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/threadi/external-files-in-media-library/master/assets/blueprints/blueprint.json)
+▶️ [Demo in a multisite with central media libraries](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/threadi/external-files-in-media-library/master/.github/blueprints/multisite.json)
+
+Both demos run with WordPress Playground in your browser. Nothing is stored on a server, and all changes are gone when you close the tab.
+
 == Features ==
 
 Embed your files from _AWS S3_, _DropBox_, _Google Drive_, _Google Cloud Storage_, _FTP_, _your local hosting_, another website in your _multisite_, other _WordPress REST APIs_, _YouTube_ or many other possible sources. Use them in your preferred editor such as Block Editor, Elementor, Divi, Classic Editor, WpBakery and many more as if the files were stored normally in your media library.
