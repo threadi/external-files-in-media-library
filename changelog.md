@@ -67,6 +67,7 @@
 - The export setting of a central media library is used now, it is disabled once with this update, as it has not been used before
 - Uploads of websites, which arrive in their central media library, are exported with the settings of the central media library in its background
 - Files of websites of the network are read on the server for the export of uploads to the central media library and for the synchronization of the websites, without HTTP requests to the own server (e.g. if the server blocks them)
+- Compatible with PHP 8.6
 - Updated dependencies
 
 ### Fixed
