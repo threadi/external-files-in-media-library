@@ -452,7 +452,7 @@ body.media_page_efml_local_directories #easy-directory-listing-for-wordpress .is
 }
 
 body.media_page_efml_local_directories #easy-directory-listing-for-wordpress .is-loading p:first-child:after {
-	background-image: url(/wp-content/plugins/external-files-in-media-library/gfx/loading.svg);
+	background-image: url(../gfx/loading.svg);
 	content: "";
 	display: block;
 	height: 80px;

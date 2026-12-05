@@ -195,13 +195,13 @@ class Admin {
 	}
 
 	/**
-	 * Check if website is using PHP 8.1 or older and warn about it.
+	 * Check if website is using PHP 8.2 or older and warn about it.
 	 *
 	 * @return void
 	 */
 	public function check_php(): void {
-		// bail if PHP >= 8.2 is used.
-		if ( PHP_VERSION_ID > 80200 ) {
+		// bail if PHP >= 8.3 is used.
+		if ( PHP_VERSION_ID >= 80300 ) {
 			Helper::delete_hint( 'eml_php_hint' );
 			return;
 		}
@@ -213,7 +213,7 @@ class Admin {
 		}
 
 		// create the message.
-		$message = '<strong>' . __( 'Your website is using an old PHP-version!', 'external-files-in-media-library' ) . '</strong><br>' . __( 'Future versions of <i>External Files in Media Library</i> will no longer be compatible with PHP 8.1 or older. These versions <a href="https://www.php.net/supported-versions.php" target="_blank">have been outdated</a> since December 2025. To continue using the new features of the plugins, update your PHP version please.', 'external-files-in-media-library' ) . '<br>' . __( 'Talk to your hosting support team about this.', 'external-files-in-media-library' );
+		$message = '<strong>' . __( 'Your website is using an old PHP-version!', 'external-files-in-media-library' ) . '</strong><br>' . __( 'Future versions of <i>External Files in Media Library</i> will no longer be compatible with PHP 8.2 or older. These versions <a href="https://www.php.net/supported-versions.php" target="_blank">have been outdated</a> since December 2026. To continue using the new features of the plugins, update your PHP version please.', 'external-files-in-media-library' ) . '<br>' . __( 'Talk to your hosting support team about this.', 'external-files-in-media-library' );
 
 		// bail if the hint is saved with this message.
 		if ( Helper::is_hint_unchanged( 'eml_php_hint', $message ) ) {
