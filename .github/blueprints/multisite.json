@@ -27,8 +27,8 @@
         {
             "step": "installPlugin",
             "pluginData": {
-                "resource": "url",
-                "url": "https://plugins.thomaszwirner.de/wp-content/uploads/external-files-in-media-library.zip"
+                "resource": "wordpress.org/plugins",
+                "slug": "external-files-in-media-library"
             },
             "options": {
                 "activate": false
