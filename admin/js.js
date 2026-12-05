@@ -1,5 +1,6 @@
 // marker for progress timeout.
 let efml_progress_timeout = false;
+let efml_import_token = '';
 
 jQuery(document).ready(function($) {
     /**
@@ -295,7 +296,8 @@ function efml_upload_files_get_info() {
     url: efmlJsVars.ajax_url,
     data: {
       'action': 'eml_get_external_urls_import_info',
-      'nonce': efmlJsVars.get_import_info_nonce
+      'nonce': efmlJsVars.get_import_info_nonce,
+      'import_token': efml_import_token
     },
     error: function( jqXHR, textStatus, errorThrown ) {
       efml_ajax_error_dialog( errorThrown )
@@ -526,6 +528,11 @@ function efml_process_import_dialog() {
   // add data to process this request.
   formData.push({ 'name': 'action', 'value': 'eml_add_external_urls'});
   formData.push({ 'name': 'nonce', 'value': efmlJsVars.urls_nonce});
+
+  // mark this import, so the info about its progress does not show the result of a former import, if it is requested
+  // before this import has been started on the server.
+  efml_import_token = Date.now().toString( 36 ) + Math.random().toString( 36 ).substring( 2, 10 );
+  formData.push({ 'name': 'import_token', 'value': efml_import_token});
 
   // initiale the initial AJAX-request.
   efml_process_import_dialog_ajax( formData );

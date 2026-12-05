@@ -127,6 +127,9 @@ class Show_What_Will_Be_Done extends Extension_Base {
 		// add the credentials.
 		$import_obj->set_fields( $fields );
 
+		// start with an empty list of results, so only the results of this simulation are shown.
+		Results::get_instance()->prepare();
+
 		// simulate an import.
 		$test_import_result = $import_obj->add_url( $settings['urls'] );
 

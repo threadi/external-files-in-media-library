@@ -191,15 +191,20 @@ WordPress website.
 
 = @@VersionNumber@@ =
 
-- Updated dependencies
-- Added quickstart for the most common tasks
-- Added migration from other offload plugins
-- Added private files and support for WooCommerce downloads
-- Added credentials via constants and protection of staging websites
-- Extended export: background export, image sizes, WebP/AVIF, folder structure, restore as local files
-- Added support for image optimizers and further plugins
-- Added search in the settings and in the command palette
-- Restructured settings and improved performance
-- Many bug fixes, especially for Dropbox, the proxy and large files
+- Added central media library for multisites with groups, availability and rights per website, usage overview and immediate passing of changes to the websites
+- Added passing of caption, description and alternative text with own changes per website
+- Added deduplication of uploads with the same content and merging of duplicates
+- Added overview of the network, Site Health check and optional weekly e-mail summary
+- Added export of the central media library to external sources (e.g. Dropbox or Cloudflare R2)
+- Added WP-CLI commands, REST API endpoints and abilities for the network
+- Added synchronization of subdirectories, with optional folder structure in supported folder plugins
+- Added the functions of this plugin to the media dialog
+- Added debug mode with categories, filters and CSV download of the log, replacing the log mode
+- Changed synchronization with the central media library to be faster and without HTTP requests
+- Renamed "Save files privately" to "Prevent direct access at the source"
+- Fixed results of imports shown in the dialog
+- Fixed synchronization deleting unchanged files or not deleting removed files
+- Fixed assignment of synchronized files to categories of several folder plugins
+- Fixed several bugs in multisites
 
 [older changes](https://github.com/threadi/external-files-in-media-library/blob/master/changelog.md)

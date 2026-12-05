@@ -23,6 +23,13 @@ class Results {
 	private array $result_object_map = array();
 
 	/**
+	 * Whether an import of the actual user collects its results in this request (see prepare()).
+	 *
+	 * @var bool
+	 */
+	private bool $collecting = false;
+
+	/**
 	 * Instance of actual object.
 	 *
 	 * @var Results|null
@@ -65,8 +72,20 @@ class Results {
 		// get the actual import results from the database.
 		$results = get_option( 'efml_import_results_' . $this->get_user_id(), array() );
 
+		// use a list, if the saved value is none.
+		if ( ! is_array( $results ) ) {
+			$results = array();
+		}
+
+		// bail if the same result is already in the list (e.g. an error of a URL, which the continuation of an import
+		// reads again from the log).
+		$state = $result_obj->get_state();
+		if ( in_array( $state, $results, true ) ) {
+			return;
+		}
+
 		// add this result to the list.
-		$results[] = $result_obj->get_state();
+		$results[] = $state;
 
 		// save the list.
 		update_option( 'efml_import_results_' . $this->get_user_id(), $results );
@@ -130,6 +149,37 @@ class Results {
 
 		// create a new one.
 		add_option( 'efml_import_results_' . $this->get_user_id(), array(), '', false );
+
+		// collect the results of the imported files from now on in this request.
+		$this->collecting = true;
+	}
+
+	/**
+	 * Continue to collect the results of an import, which has been started in a former request (e.g. if the import
+	 * dialog loads more files in a new request): the results of the former requests are kept.
+	 *
+	 * @return void
+	 */
+	public function resume(): void {
+		// create the list, if it does not exist.
+		if ( false === get_option( 'efml_import_results_' . $this->get_user_id() ) ) {
+			add_option( 'efml_import_results_' . $this->get_user_id(), array(), '', false );
+		}
+
+		// collect the results of the imported files from now on in this request.
+		$this->collecting = true;
+	}
+
+	/**
+	 * Return whether an import of the actual user collects its results in this request (it has called prepare()).
+	 *
+	 * Imported files are only added to the results, while this is the case, so imports in other requests (e.g.
+	 * synchronizations) do not appear in the results of the next import from the dialog.
+	 *
+	 * @return bool
+	 */
+	public function is_collecting(): bool {
+		return $this->collecting;
 	}
 
 	/**

@@ -1,9 +1,10 @@
 # Changelog
 
-## [6.1.0] - tbd
+## [6.1.0] - 05.12.2026
 
 ### Added
 
+- Added preview of images in the listing of files of other websites in the network
 - Added own page for the settings of the network
 - Added rights of the websites to delete files of the central media library
 - Added availability of files of the central media library per website, also via bulk action
@@ -44,7 +45,7 @@
 - Added debug mode with categories (processes and services) in the new tab "Advanced" → "Debug", replacing the log mode
 - Added automatic disabling of the debug mode after a chosen time (not in the development mode of WordPress)
 - Added category and service to each log entry, with filters in the log
-- Added counter for new errors in the log to the menu entry of the settings
+- Added counter for new errors in the log to the menu entry of the settings and to the tabs "Status" and "Logs"
 - Added entry in the admin bar while the debug mode is active
 - Added download of the shown log entries as CSV file
 - Added export of the central media library to external sources (e.g. Dropbox or Cloudflare R2): uploads of the websites of its group are exported from there in the background, the websites load exported files via the central media library
@@ -66,9 +67,13 @@
 - The export setting of a central media library is used now, it is disabled once with this update, as it has not been used before
 - Uploads of websites, which arrive in their central media library, are exported with the settings of the central media library in its background
 - Files of websites of the network are read on the server for the export of uploads to the central media library and for the synchronization of the websites, without HTTP requests to the own server (e.g. if the server blocks them)
+- Updated dependencies
 
 ### Fixed
 
+- Fixed results of former imports and synchronizations in the result of an import via the dialog
+- Fixed result of the former import, which the dialog showed, if its import had not been started on the server yet
+- Fixed results of imports in several requests (e.g. large directories): the dialog shows the results of the whole import
 - Fixed the uninstallation, which kept the capabilities of the tools (export, synchronization) on the roles
 - Fixed missing capabilities of tools, whose permission setting has been saved with its default value without update routine (e.g. in development mode)
 - Fixed saving of the chosen folder of the plugin Folders in the configuration of the synchronization

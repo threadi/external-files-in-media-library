@@ -319,8 +319,16 @@ class Forms {
 		// log this event.
 		$log->create( __( 'AJAX request to add external URLs was called.', 'external-files-in-media-library' ), '', 'info', 2 );
 
+		// get the marker of this import and check, whether this request continues it (the former request of this
+		// import has requested to load more).
+		$token           = $this->get_import_token();
+		$is_continuation = '' !== $token && get_option( 'eml_import_token_' . $user_id, '' ) === $token && 1 === absint( get_option( 'eml_import_url_loading_more_' . $user_id, 0 ) );
+
 		// mark import as running.
 		update_option( 'eml_import_running_' . $user_id, time() );
+
+		// save the marker of this import, so the info about its progress knows, that it has been started.
+		update_option( 'eml_import_token_' . $user_id, $token, false );
 
 		// reset counter.
 		update_option( 'eml_import_url_count_' . $user_id, 0 );
@@ -328,8 +336,13 @@ class Forms {
 		// reset loading more.
 		update_option( 'eml_import_url_loading_more_' . $user_id, 0 );
 
-		// prepare the results.
-		Results::get_instance()->prepare();
+		// prepare the results: a continuation of an import adds its results to the ones of its former requests, so the
+		// dialog shows the results of the whole import at its end.
+		if ( $is_continuation ) {
+			Results::get_instance()->resume();
+		} else {
+			Results::get_instance()->prepare();
+		}
 
 		// set initial title.
 		update_option( 'eml_import_title_' . $user_id, __( 'Importing URLs will now begin ..', 'external-files-in-media-library' ) );
@@ -561,11 +574,6 @@ class Forms {
 		// forget the used external source.
 		$import_obj->set_term_id( 0 );
 
-		// if marker to load more is set, return this info via AJAX.
-		if ( 1 === absint( get_option( 'eml_import_url_loading_more_' . $user_id ) ) ) {
-			wp_send_json( array( 'load_more' => 1 ) );
-		}
-
 		// show deprecated warning for the old hook name.
 		$errors = apply_filters_deprecated( 'eml_import_urls_errors', array( $errors ), '5.0.0', 'efml_import_urls_errors' );
 
@@ -600,6 +608,12 @@ class Forms {
 			}
 		}
 
+		// if marker to load more is set, return this info via AJAX (the errors of this request are already in the
+		// results of the import).
+		if ( 1 === absint( get_option( 'eml_import_url_loading_more_' . $user_id ) ) ) {
+			wp_send_json( array( 'load_more' => 1 ) );
+		}
+
 		// show deprecated warning for the old hook name.
 		do_action_deprecated( 'eml_import_ajax_end', array( $url_array ), '5.0.0', 'efml_import_ajax_end' );
 
@@ -622,6 +636,17 @@ class Forms {
 	}
 
 	/**
+	 * Return the marker of the actual import from the dialog, which the request contains (empty, if it has none).
+	 *
+	 * @return string
+	 */
+	private function get_import_token(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the callers check the nonce.
+		$token = isset( $_POST['import_token'] ) ? sanitize_key( wp_unslash( $_POST['import_token'] ) ) : '';
+		return substr( $token, 0, 40 );
+	}
+
+	/**
 	 * Return info about running import of URLs via AJAX-request.
 	 *
 	 * @return void
@@ -640,6 +665,13 @@ class Forms {
 
 		// get the running marker.
 		$running = absint( get_option( 'eml_import_running_' . $user_id, 0 ) );
+
+		// report the import as running, if it has not been started on the server yet: the info is requested at the same
+		// time as the import, so it must not show the result of the former import as result of this one.
+		$token = $this->get_import_token();
+		if ( '' !== $token && get_option( 'eml_import_token_' . $user_id, '' ) !== $token ) {
+			$running = 1;
+		}
 
 		// if import is not running anymore, build the dialog for the response.
 		$dialog = array();
@@ -1027,6 +1059,13 @@ class Forms {
 	 * @noinspection PhpUnusedParameterInspection
 	 */
 	public function add_imported_url_to_list( File $external_file_obj, array $file_data, string $url ): void {
+		// bail if no import of the actual user collects its results in this request (e.g. during a synchronization,
+		// via cron or by passing files to the websites of a network): its results must not appear after the next
+		// import of this user.
+		if ( ! Results::get_instance()->is_collecting() ) {
+			return;
+		}
+
 		// create the entry.
 		$result_obj = new Url_Result();
 		$result_obj->set_error( false );

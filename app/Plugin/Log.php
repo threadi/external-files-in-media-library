@@ -17,7 +17,9 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Service_Plugin_Base;
 use ExternalFilesInMediaLibrary\Services\Services;
+use easySettingsForWordPress\Tab;
 use WP_Admin_Bar;
+use WP_Screen;
 
 /**
  * Object for logging events.
@@ -103,6 +105,18 @@ class Log {
 	private bool $auto_off_running = false;
 
 	/**
+	 * The amounts of errors in the log, which the users have not seen yet, counted in this request (user ID => amount).
+	 *
+	 * @var array<int,int>
+	 */
+	private array $unseen_error_counts = array();
+
+	/**
+	 * The CSS class of the tabs of the settings, which lead to the log, if there are new errors.
+	 */
+	private const NEW_ERRORS_CLASS = 'efml-new-errors';
+
+	/**
 	 * Constructor, not used as this a Singleton object.
 	 */
 	private function __construct() {}
@@ -147,6 +161,10 @@ class Log {
 		// show the active debug mode and new errors.
 		add_action( 'admin_bar_menu', array( $this, 'add_debug_to_admin_bar' ), 410 );
 		add_action( 'admin_menu', array( $this, 'add_error_count_to_menu' ), PHP_INT_MAX );
+
+		// show the amount of new errors also at the tabs, which lead to the log.
+		add_filter( 'efml_settings_tab_class', array( $this, 'add_error_class_to_tabs' ), 10, 2 );
+		add_action( 'admin_head', array( $this, 'add_error_count_style' ) );
 	}
 
 	/**
@@ -369,8 +387,11 @@ class Log {
 		// add log entry.
 		$wpdb->insert( $wpdb->prefix . 'eml_logs', $data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 
-		// forget the cached list of used categories.
+		// forget the cached list of used categories and the counted amounts of new errors.
 		wp_cache_delete( 'efml_log_used_categories', 'efml' );
+		if ( 'error' === $state ) {
+			$this->unseen_error_counts = array();
+		}
 
 		// clean the log.
 		$this->clean_log();
@@ -1449,6 +1470,25 @@ class Log {
 	 * @return int
 	 */
 	public function get_unseen_error_count(): int {
+		// return the amount, if it has already been counted in this request (e.g. for the menu and the tabs).
+		$user_id = get_current_user_id();
+		if ( isset( $this->unseen_error_counts[ $user_id ] ) ) {
+			return $this->unseen_error_counts[ $user_id ];
+		}
+
+		// count it.
+		$this->unseen_error_counts[ $user_id ] = $this->count_unseen_errors();
+
+		// return the amount.
+		return $this->unseen_error_counts[ $user_id ];
+	}
+
+	/**
+	 * Count the errors in the log, which the actual user has not seen yet.
+	 *
+	 * @return int
+	 */
+	private function count_unseen_errors(): int {
 		// bail if no user is logged in.
 		$user_id = get_current_user_id();
 		if ( 0 === $user_id ) {
@@ -1499,6 +1539,9 @@ class Log {
 
 		// save it for this user on this website.
 		update_user_option( $user_id, self::USER_OPTION_LAST_SEEN, $max_id );
+
+		// forget the counted amounts.
+		$this->unseen_error_counts = array();
 	}
 
 	/**
@@ -1556,6 +1599,109 @@ class Log {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * Mark the tabs of the settings, which lead to the log ("Status" and "Logs"), if there are new errors, so their
+	 * amount is shown there too (see add_error_count_style()).
+	 *
+	 * @param string $tab_class The CSS class of the tab.
+	 * @param Tab    $tab       The tab.
+	 *
+	 * @return string
+	 */
+	public function add_error_class_to_tabs( string $tab_class, Tab $tab ): string {
+		// bail if this is not a tab to the log.
+		if ( ! in_array( $tab->get_name(), array( 'eml_status', 'eml_logs' ), true ) ) {
+			return $tab_class;
+		}
+
+		// bail if the user could not see the log or if there are no new errors.
+		if ( ! current_user_can( 'manage_options' ) || 0 === $this->get_unseen_error_count() ) {
+			return $tab_class;
+		}
+
+		// add our class.
+		return trim( $tab_class . ' ' . self::NEW_ERRORS_CLASS );
+	}
+
+	/**
+	 * Show the amount of new errors at the marked tabs of the settings, like the amount in the menu.
+	 *
+	 * The amount is added as element to the tabs via script, as the titles of tabs could not contain HTML and their
+	 * pseudo-elements are used by the views of the settings (e.g. for the marker of the active tab in the DataView).
+	 * The script also marks tabs, which the DataView renders later.
+	 *
+	 * @return void
+	 */
+	public function add_error_count_style(): void {
+		// bail if this is not the settings page of this plugin.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen instanceof WP_Screen || ! str_ends_with( $screen->id, '_page_' . Settings::get_instance()->get_menu_slug() ) ) {
+			return;
+		}
+
+		// bail if the user could not see the log.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		// get the amount.
+		$count = $this->get_unseen_error_count();
+
+		// bail if there are no new errors.
+		if ( 0 === $count ) {
+			return;
+		}
+
+		// get the text for the title and for screen readers.
+		/* translators: %1$d will be replaced by a number. */
+		$label = sprintf( _n( '%1$d new error in the log', '%1$d new errors in the log', $count, 'external-files-in-media-library' ), $count );
+
+		// output the style of the marker (the colors and the form of the marker in the menu) and the script, which adds it.
+		?>
+		<style>
+			.efml-new-errors-count {
+				display: inline-block;
+				box-sizing: border-box;
+				min-width: 18px;
+				height: 18px;
+				margin: 0 0 0 6px;
+				padding: 0 5px;
+				border-radius: 9px;
+				background-color: #d63638;
+				color: #fff;
+				font-size: 11px;
+				font-weight: 400;
+				line-height: 18px;
+				text-align: center;
+				vertical-align: middle;
+			}
+		</style>
+		<script>
+			( function () {
+				const count = <?php echo absint( $count ); ?>;
+				const label = <?php echo wp_json_encode( $label ); ?>;
+				const mark = function () {
+					document.querySelectorAll( '.<?php echo esc_js( self::NEW_ERRORS_CLASS ); ?>' ).forEach( function ( tab ) {
+						if ( tab.querySelector( '.efml-new-errors-count' ) ) {
+							return;
+						}
+						const marker = document.createElement( 'span' );
+						marker.className = 'efml-new-errors-count';
+						marker.textContent = String( count );
+						marker.title = label;
+						marker.setAttribute( 'aria-label', label );
+						( tab.querySelector( '.esfw-tab-title' ) || tab ).appendChild( marker );
+					} );
+				};
+				document.addEventListener( 'DOMContentLoaded', function () {
+					mark();
+					new MutationObserver( mark ).observe( document.body, { childList: true, subtree: true } );
+				} );
+			} )();
+		</script>
+		<?php
 	}
 
 	/**

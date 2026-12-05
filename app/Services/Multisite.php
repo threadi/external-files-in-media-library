@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Services;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use easyDirectoryListingForWordPress\Init;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
@@ -268,7 +269,7 @@ class Multisite extends Service_Base implements Service {
 				'mime-type'     => $post->post_mime_type,
 				'icon'          => '<span class="dashicons dashicons-media-default" data-type="' . esc_attr( $post->post_mime_type ) . '"></span>',
 				'last-modified' => $post->post_modified,
-				'thumbnail'     => '', // TODO to be completed.
+				'preview'       => $this->get_preview( $post, $meta_data, $url ),
 			);
 
 			// add it to the list.
@@ -766,6 +767,88 @@ class Multisite extends Service_Base implements Service {
 
 		// return the URL.
 		return str_replace( ABSPATH, (string) get_blogaddress_by_id( $blog_id ), $path );
+	}
+
+	/**
+	 * Return the HTML code for the preview of the given attachment in the directory listing.
+	 *
+	 * Uses the smallest image size, which WordPress has generated for this image, so no new image must be created.
+	 * Without generated sizes (e.g. for very small images), the original is used, if it is not larger than the
+	 * thumbnail size. The URL is derived from the URL of the file, as wp_get_attachment_url() could not be used
+	 * (see get_file_url()).
+	 *
+	 * Must be called in the website of the attachment.
+	 *
+	 * @param WP_Post $post      The attachment.
+	 * @param mixed   $meta_data The metadata of the attachment.
+	 * @param string  $url       The URL of the file (see get_file_url()).
+	 *
+	 * @return string
+	 */
+	private function get_preview( WP_Post $post, mixed $meta_data, string $url ): string {
+		// bail if previews are disabled.
+		if ( ! Init::get_instance()->is_preview_enabled() ) {
+			return '';
+		}
+
+		// bail if this is not an image.
+		if ( ! str_starts_with( $post->post_mime_type, 'image/' ) ) {
+			return '';
+		}
+
+		// bail if no metadata or URL is given.
+		if ( ! is_array( $meta_data ) || '' === $url ) {
+			return '';
+		}
+
+		// bail for external files, as their generated sizes are not available under the address of the file.
+		if ( Files::get_instance()->get_file( $post->ID )->is_valid() ) {
+			return '';
+		}
+
+		// get the smallest generated size.
+		$file   = '';
+		$width  = 0;
+		$height = 0;
+		$sizes  = isset( $meta_data['sizes'] ) && is_array( $meta_data['sizes'] ) ? $meta_data['sizes'] : array();
+		foreach ( $sizes as $size ) {
+			// bail if the size is incomplete.
+			if ( ! is_array( $size ) || empty( $size['file'] ) || empty( $size['width'] ) || empty( $size['height'] ) ) {
+				continue;
+			}
+
+			// bail if this size is not smaller than the previous one.
+			if ( '' !== $file && absint( $size['width'] ) * absint( $size['height'] ) >= $width * $height ) {
+				continue;
+			}
+
+			// use this size.
+			$file   = trailingslashit( dirname( $url ) ) . rawurlencode( basename( (string) $size['file'] ) );
+			$width  = absint( $size['width'] );
+			$height = absint( $size['height'] );
+		}
+
+		// use the original image, if no size has been generated and the image is small enough.
+		if ( '' === $file && ! empty( $meta_data['width'] ) && ! empty( $meta_data['height'] ) ) {
+			$width  = absint( $meta_data['width'] );
+			$height = absint( $meta_data['height'] );
+			if ( $width <= absint( get_option( 'thumbnail_size_w', 150 ) ) && $height <= absint( get_option( 'thumbnail_size_h', 150 ) ) ) {
+				$file = $url;
+			}
+		}
+
+		// bail if no image could be used.
+		if ( '' === $file || 0 === $width || 0 === $height ) {
+			return '';
+		}
+
+		// fit the preview into 32x32 pixels, like the previews of the other listings.
+		$ratio  = min( 1, 32 / max( $width, $height ) );
+		$width  = max( 1, (int) round( $width * $ratio ) );
+		$height = max( 1, (int) round( $height * $ratio ) );
+
+		// return the HTML code for the preview.
+		return '<img src="' . esc_url( $file ) . '" width="' . absint( $width ) . '" height="' . absint( $height ) . '" alt="" loading="lazy">';
 	}
 
 	/**
