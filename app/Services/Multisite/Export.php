@@ -156,6 +156,12 @@ class Export extends Export_Base {
 			return false;
 		}
 
+		// embed the files of WordPress for media_handle_sideload(): they are only loaded in the backend, not in REST,
+		// cron or WP CLI requests.
+		require_once ABSPATH . 'wp-admin/includes/image.php'; // @phpstan-ignore requireOnce.fileNotFound
+		require_once ABSPATH . 'wp-admin/includes/file.php'; // @phpstan-ignore requireOnce.fileNotFound
+		require_once ABSPATH . 'wp-admin/includes/media.php'; // @phpstan-ignore requireOnce.fileNotFound
+
 		// get the website, from which the file is exported.
 		$origin_blog_id = get_current_blog_id();
 
@@ -183,9 +189,15 @@ class Export extends Export_Base {
 		// save the origin of the new file, if it is exported to the central media library.
 		Media_Library::get_instance()->set_pending_origin( $origin_blog_id, $attachment_id );
 
-		// save the temporary file in media library and get its attachment ID.
+		// save the temporary file in media library and get its attachment ID. An error must not prevent the switch
+		// back to our own blog below.
 		try {
 			$new_attachment_id = media_handle_sideload( $file_array, 0, null, $post_array );
+		} catch ( \Throwable $e ) {
+			$new_attachment_id = new \WP_Error( 'efml_multisite_export_sideload', $e->getMessage() );
+			if ( file_exists( $tmp_file ) ) {
+				wp_delete_file( $tmp_file );
+			}
 		} finally {
 			Media_Library::get_instance()->reset_pending_origin();
 		}

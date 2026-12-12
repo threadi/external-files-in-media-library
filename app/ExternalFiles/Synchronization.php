@@ -2102,6 +2102,7 @@ class Synchronization extends Tools_Base {
 
 		// return the user.
 		wp_safe_redirect( $referer );
+		exit;
 	}
 
 	/**

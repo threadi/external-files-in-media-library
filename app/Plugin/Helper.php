@@ -21,6 +21,13 @@ use WP_User;
  * Initialize the helper for this plugin.
  */
 class Helper {
+	/**
+	 * Name of the option, which allows requests to private or reserved networks.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 */
+	public const OPTION_PRIVATE_NETWORKS = 'efml_allow_private_networks';
+
 
 	/**
 	 * Return plugin dir of this plugin with trailing slash.
@@ -1383,6 +1390,29 @@ class Helper {
 
 		// return whether the path is the base or is located in it.
 		return $real_path === $base_real || str_starts_with( $real_path, $base_real . '/' );
+	}
+
+	/**
+	 * Return whether requests for files to private or reserved networks are allowed.
+	 *
+	 * Installations from before version 6.1.1 keep the behavior of their version (allowed), new installations
+	 * have it disabled. Addresses of this website are always allowed by WordPress.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return bool
+	 */
+	public static function is_private_network_allowed(): bool {
+		$allowed = 1 === absint( get_option( self::OPTION_PRIVATE_NETWORKS, 1 ) );
+
+		/**
+		 * Filter whether requests for files to private or reserved networks are allowed.
+		 *
+		 * @since 6.1.1 Available since 6.1.1.
+		 *
+		 * @param bool $allowed True if they are allowed.
+		 */
+		return (bool) apply_filters( 'efml_allow_private_networks', $allowed );
 	}
 
 	/**

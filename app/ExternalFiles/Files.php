@@ -1882,8 +1882,14 @@ class Files {
 		// add the credentials.
 		$import_obj->set_fields( $fields );
 
-		// run the import.
-		$import_obj->add_url( $url );
+		// run the import: this hook is used by code, which checks the permission itself, so the protocols do not
+		// check the capability of their service (as before version 6.1.1).
+		$import_obj->set_permission_checked_by_caller( true );
+		try {
+			$import_obj->add_url( $url );
+		} finally {
+			$import_obj->set_permission_checked_by_caller( false );
+		}
 
 		// get the external file object for the added URL.
 		$external_file_obj = $this->get_file_by_url( $url );

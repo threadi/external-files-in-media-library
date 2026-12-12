@@ -401,6 +401,12 @@ class Move {
 			return 0;
 		}
 
+		// embed the files of WordPress for media_handle_sideload(): they are only loaded in the backend, not in REST,
+		// cron or WP CLI requests.
+		require_once ABSPATH . 'wp-admin/includes/image.php'; // @phpstan-ignore requireOnce.fileNotFound
+		require_once ABSPATH . 'wp-admin/includes/file.php'; // @phpstan-ignore requireOnce.fileNotFound
+		require_once ABSPATH . 'wp-admin/includes/media.php'; // @phpstan-ignore requireOnce.fileNotFound
+
 		// add it without exporting it.
 		$export_obj = Export::get_instance();
 		$export_obj->prevent_export_checks_on_local_switch();

@@ -64,6 +64,9 @@ class Install {
 		// mark that activation is running.
 		define( 'EFML_ACTIVATION_RUNNING', 1 );
 
+		// disable requests to private networks for new installations (installations of older versions keep them).
+		$this->disable_private_networks_for_new_installation();
+
 		// add option for the version of this plugin.
 		add_option( 'efmlVersion', '', '', true );
 
@@ -183,5 +186,26 @@ class Install {
 
 		// remove the single events (e.g. delayed exports), their tasks are planned again after the activation.
 		Background_Events::get_instance()->remove_all();
+	}
+
+	/**
+	 * Disable requests to private networks for new installations.
+	 *
+	 * Installations of older versions (with a saved version of the plugin) keep the former behavior: the option
+	 * stays missing, which means "allowed". Must be run before the version of the plugin is saved.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return void
+	 */
+	public function disable_private_networks_for_new_installation(): void {
+		// bail if this is not a new installation or the option exists (with an explicit default, as the settings would
+		// return the default value of the setting for a missing option).
+		if ( ! empty( get_option( 'efmlVersion', '' ) ) || null !== get_option( Helper::OPTION_PRIVATE_NETWORKS, null ) ) {
+			return;
+		}
+
+		// disable the requests to private networks.
+		update_option( Helper::OPTION_PRIVATE_NETWORKS, 0, true );
 	}
 }

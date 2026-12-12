@@ -68,8 +68,6 @@ class Uninstall {
 	 * @return void
 	 */
 	public function run(): void {
-		global $wpdb;
-
 		if ( ! defined( 'EFML_DEINSTALLATION_RUNNING' ) ) {
 			define( 'EFML_DEINSTALLATION_RUNNING', 1 );
 		}
@@ -86,6 +84,46 @@ class Uninstall {
 		// enable the settings.
 		$settings_obj = Settings::get_instance()->get_settings_obj();
 		$settings_obj->activation();
+
+		// get the time until which exported files could be restored: one budget for all websites.
+		$deadline = Import_Runs::get_instance()->get_deadline();
+
+		// run the uninstallation for this website, if this is not a multisite.
+		if ( ! is_multisite() ) {
+			$this->run_for_site( $deadline );
+			return;
+		}
+
+		// run it for each website of the multisite, as each website has its own data.
+		foreach ( get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		) as $blog_id ) {
+			switch_to_blog( absint( $blog_id ) );
+			try {
+				$this->run_for_site( $deadline );
+			} finally {
+				restore_current_blog();
+			}
+		}
+	}
+
+	/**
+	 * Run the uninstallation for the actual website.
+	 *
+	 * @since 6.1.1 Available since 6.1.1 (before only for the actual website in the method run()).
+	 *
+	 * @param float $deadline The time until which exported files could be restored.
+	 *
+	 * @return void
+	 */
+	private function run_for_site( float $deadline ): void {
+		global $wpdb;
+
+		// get the settings object.
+		$settings_obj = Settings::get_instance()->get_settings_obj();
 
 		// remove schedules.
 		Schedules::get_instance()->delete_all();
@@ -114,7 +152,7 @@ class Uninstall {
 
 		// restore the exported files as local files at their original path, as far as the time allows: the others
 		// stay exported files, nothing is deleted on the external sources.
-		\ExternalFilesInMediaLibrary\ExternalFiles\Restore::get_instance()->restore_until( Import_Runs::get_instance()->get_deadline() );
+		\ExternalFilesInMediaLibrary\ExternalFiles\Restore::get_instance()->restore_until( $deadline );
 
 		// delete files managed by this plugin, if option is enabled for it.
 		if ( 1 === absint( get_option( 'eml_delete_on_deinstallation' ) ) ) {
@@ -150,7 +188,7 @@ class Uninstall {
 		$users = get_users();
 		foreach ( $users as $user ) {
 			// bail if user is not a "WP_User" object.
-			if ( ! $user instanceof WP_User ) {
+			if ( ! $user instanceof WP_User ) { // @phpstan-ignore instanceof.alwaysTrue
 				continue;
 			}
 

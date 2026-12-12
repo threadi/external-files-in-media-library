@@ -37,3 +37,7 @@ For the import, enter the URL of the directory whose files you want to import co
 for this import is that DirectoryListing is activated under the URL _ If necessary, contact the hoster's support.
 
 Example: `https://example.com/directory-name/`
+
+### Files from private networks
+
+The proxy, the image sizes and the service "WordPress REST API" load files from addresses in private or reserved networks (e.g. `192.168.x.x` or `localhost`) only, if this is allowed in settings → "Advanced" → "Files" → "Allow files from private networks". Addresses of your own website are always allowed. WordPress checks each address and each redirect directly before the request. The option is enabled for installations from before version 6.1.1 and disabled for new installations. Change it via the hook `efml_allow_private_networks`, too.

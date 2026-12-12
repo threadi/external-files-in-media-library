@@ -765,11 +765,76 @@ class Protocol_Base {
 	 * their imports must check the capability of the service: protocols of services override this method.
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
+	 * @since 6.1.1 Checks the capability of the service from get_service_name_for_permission(), if it returns one.
 	 *
 	 * @return bool
 	 */
 	public function is_import_allowed_for_user(): bool {
-		return true;
+		// get the name of the service, whose capability is needed to import files with this protocol.
+		$service_name = $this->get_service_name_for_permission();
+
+		// allow the import, if the protocol does not belong to a service (e.g. HTTP): as before.
+		if ( '' === $service_name ) {
+			return true;
+		}
+
+		// return whether the import is allowed for this service in the actual request.
+		return $this->is_import_allowed_for_service( $service_name );
+	}
+
+	/**
+	 * Return the name of the service, whose capability is needed to import files with this protocol.
+	 *
+	 * An empty string means that the protocol does not need the capability of a service (e.g. HTTP).
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return string
+	 */
+	protected function get_service_name_for_permission(): string {
+		return '';
+	}
+
+	/**
+	 * Return whether files of the given service could be imported in the actual request.
+	 *
+	 * This is the case for logged-in users with the capability of this service and for every request without a
+	 * logged-in user (e.g. the proxy, cron, WP CLI and scheduled synchronizations), like before version 6.1.1: the
+	 * entries for users (forms, REST API, abilities) require a login anyway. Code, which checks the permission itself
+	 * (e.g. the hook "efml_add_url"), could mark this via Import::set_permission_checked_by_caller().
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $service_name The name of the service.
+	 *
+	 * @return bool
+	 */
+	protected function is_import_allowed_for_service( string $service_name ): bool {
+		// allow it, if the calling code has checked the permission itself or no user is logged in (as before).
+		if ( Import::get_instance()->is_permission_checked_by_caller() || ! is_user_logged_in() ) {
+			$allowed = true;
+		} else {
+			// get the service object.
+			$service_obj = Services::get_instance()->get_service_by_name( $service_name );
+
+			// use the check of the service, if it is loaded, otherwise the same check with its capability (e.g. in
+			// requests, in which the services are not loaded yet).
+			$allowed = $service_obj instanceof Service_Base ? $service_obj->is_import_permitted() : ( defined( 'EFML_SYNC_RUNNING' ) || wp_doing_cron() || Helper::is_cli() || current_user_can( 'efml_cap_' . $service_name ) );
+		}
+
+		/**
+		 * Filter whether files could be imported with this protocol in the actual request.
+		 *
+		 * Return true to allow the import of URLs of this protocol for users without the capability of its service,
+		 * like before version 6.1.1.
+		 *
+		 * @since 6.1.1 Available since 6.1.1.
+		 *
+		 * @param bool          $allowed      True if the import is allowed.
+		 * @param Protocol_Base $protocol_obj The protocol object.
+		 * @param string        $service_name The name of the service.
+		 */
+		return (bool) apply_filters( 'efml_protocol_import_allowed', $allowed, $this, $service_name );
 	}
 
 	/**

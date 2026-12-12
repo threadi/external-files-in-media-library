@@ -680,6 +680,17 @@ class Ftp extends Protocol_Base {
 	}
 
 	/**
+	 * Return the name of the service, whose capability is needed to import files with this protocol.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return string
+	 */
+	protected function get_service_name_for_permission(): string {
+		return 'ftp';
+	}
+
+	/**
 	 * Return whether the file using this protocol is available.
 	 *
 	 * This depends on the hosting, e.g., if necessary libraries are available.

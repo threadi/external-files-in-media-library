@@ -123,6 +123,11 @@ class Zip extends Service_Base implements Service {
 		add_filter( 'efml_sync_supports_subdirectories', array( $this, 'is_zip_source' ), 10, 2 );
 		add_filter( 'efml_sync_subdirectories_default', array( $this, 'is_zip_source' ), 10, 2 );
 
+		// each synchronization loads the archives again, as they could have been changed since the last one (the copies
+		// are only used during an import or a synchronization, also if several of them run in one request).
+		add_action( 'efml_before_sync', array( Zip_Base::class, 'delete_temp_files' ) );
+		add_action( 'efml_after_sync', array( Zip_Base::class, 'delete_temp_files' ) );
+
 		// bail if user has no capability for this service.
 		// scheduled synchronizations via cron and WP CLI run without user, but need the hooks for importing.
 		if ( ! $this->is_import_allowed() ) {

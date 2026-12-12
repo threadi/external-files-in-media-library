@@ -34,3 +34,7 @@ Beispiel für eine URL: `sftp://example.com/example.png`
 Für den Import aller Dateien eines SFTP/SSH-Verzeichnisses gibst Du die SFTP/SSH-URL dieses Verzeichnisses zusammen mit den SFTP/SSH-Zugangsdaten an.
 
 Beispiel für eine URL: `sftp://example.com/directory-name/`
+
+### Berechtigungen
+
+Nur Benutzer mit der Berechtigung für den Dienst „FTP“ (Einstellungen → „Erweitert“ → „Berechtigungen“) können Dateien über FTP, FTPS und SFTP importieren, auch wenn sie die URL direkt angeben oder in die Warteschlange legen. Anfragen ohne angemeldeten Benutzer (z. B. geplante Synchronisierungen und WP-CLI), der Hook `efml_add_url` und der Produktimport von WooCommerce sind davon nicht betroffen.

@@ -285,10 +285,29 @@ class Rest extends Service_Base implements Service {
 			return array();
 		}
 
-		// disable the check for unsafe URLs.
+		// disable the check for unsafe URLs and use our user agent for the requests: the filters are removed in any
+		// case, also on errors.
 		add_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
 		add_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
+		try {
+			return $this->get_directory_listing_via_api( $directory );
+		} finally {
+			$this->remove_request_filters();
+		}
+	}
 
+	/**
+	 * Return the listing of the given URL of a WordPress REST API.
+	 *
+	 * Runs with the filters for the requests (see get_directory_listing()).
+	 *
+	 * @since 6.1.1 Available since 6.1.1 (before part of get_directory_listing()).
+	 *
+	 * @param string $directory The URL.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_directory_listing_via_api( string $directory ): array {
 		// get upload directory.
 		$upload_dir_data = wp_get_upload_dir();
 		$upload_dir      = trailingslashit( $upload_dir_data['basedir'] ) . 'edlfw/';
@@ -313,10 +332,6 @@ class Rest extends Service_Base implements Service {
 
 			// bail if URL could not be parsed.
 			if ( ! is_array( $parsed_url ) ) {
-				// remove our filter.
-				remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-				remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
-
 				// return an empty array as we read nothing.
 				return array();
 			}
@@ -347,10 +362,6 @@ class Rest extends Service_Base implements Service {
 
 				// log this event.
 				Log::get_instance()->create( __( 'No WordPress REST API appears to be available at the specified URL.', 'external-files-in-media-library' ), $directory, 'error' );
-
-				// remove our filter.
-				remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-				remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
 
 				// return empty array to not load anything more.
 				return array();
@@ -395,10 +406,6 @@ class Rest extends Service_Base implements Service {
 
 				// log this event.
 				Log::get_instance()->create( __( 'External URL is not reachable. Error occurred:', 'external-files-in-media-library' ) . ' <code>' . Helper::get_json( $response->get_error_messages() ) . '</code>', $directory, 'error' );
-
-				// remove our filter.
-				remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-				remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
 
 				// return empty array to not load anything more.
 				return array();
@@ -475,10 +482,6 @@ class Rest extends Service_Base implements Service {
 			// log this event.
 			Log::get_instance()->create( __( 'External URL is not reachable. Error occurred:', 'external-files-in-media-library' ) . ' <code>' . Helper::get_json( $response->get_error_messages() ) . '</code>', $directory, 'error' );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-			remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
-
 			// return empty array to not load anything more.
 			return array();
 		}
@@ -498,18 +501,12 @@ class Rest extends Service_Base implements Service {
 			// log this event.
 			Log::get_instance()->create( __( 'External URL response with unexpected HTTP-status:', 'external-files-in-media-library' ) . ' <code>' . $http_status . '</code>', $directory, 'error' );
 
-			// remove our request filters.
-			$this->remove_request_filters();
-
 			// return empty array to not load anything more.
 			return array();
 		}
 
 		// bail if response is 400 (means that no more files are there => return the list).
 		if ( 400 === $http_status ) {
-			// remove our request filters.
-			$this->remove_request_filters();
-
 			// return the list.
 			return $listing;
 		}
@@ -530,10 +527,6 @@ class Rest extends Service_Base implements Service {
 			// log this event.
 			Log::get_instance()->create( __( 'No WordPress REST API appears to be accessible at the specified URL.', 'external-files-in-media-library' ), $directory, 'error' );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-			remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
-
 			// return empty array to not load anything more.
 			return array();
 		}
@@ -550,9 +543,6 @@ class Rest extends Service_Base implements Service {
 
 			// bail if list is not an array.
 			if ( ! is_array( $files ) ) {
-				// remove our request filters.
-				$this->remove_request_filters();
-
 				// return empty array to not load anything more.
 				return array();
 			}
@@ -645,17 +635,9 @@ class Rest extends Service_Base implements Service {
 			// log this event.
 			Log::get_instance()->create( __( 'Error occurred during reading the REST API response:', 'external-files-in-media-library' ) . ' <code>' . $e->getMessage() . '</code>', $directory, 'error' );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-			remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
-
 			// return empty array to not load anything more.
 			return array();
 		}
-
-		// remove our filter.
-		remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-		remove_filter( 'http_headers_useragent', array( $this, 'add_user_agent' ) );
 
 		// return the resulting list.
 		return $listing;
@@ -762,13 +744,24 @@ class Rest extends Service_Base implements Service {
 	}
 
 	/**
-	 * Disable the check for unsafe URLs.
+	 * Disable the check for unsafe URLs, if requests to private networks are allowed.
+	 *
+	 * Otherwise, WordPress checks each URL (also each redirect) directly before its request: addresses in private or
+	 * reserved networks are rejected, addresses of this website are allowed.
+	 *
+	 * @since 6.1.1 Only if requests to private networks are allowed (see Helper::is_private_network_allowed()).
 	 *
 	 * @param array<string,mixed> $parsed_args List of args for URL request.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public function disable_check_for_unsafe_urls( array $parsed_args ): array {
+		// bail if requests to private networks are not allowed.
+		if ( ! Helper::is_private_network_allowed() ) {
+			return $parsed_args;
+		}
+
+		// disable the check.
 		$parsed_args['reject_unsafe_urls'] = false;
 		return $parsed_args;
 	}

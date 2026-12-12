@@ -5,7 +5,7 @@ This section describes how you can import the URLs contained in a CSV or XML fil
 ## Supported files
 
 * CSV files with any delimiter (comma, semicolon, tab or pipe). The first row is used as header if it does not contain any URL. Values in UTF-8, UTF-16 or Windows-1252 (e.g., from Excel) are supported. A cell may contain multiple URLs, separated by comma, semicolon, pipe or whitespace.
-* XML files like sitemaps (also with images and videos), RSS and Atom feeds, product feeds (e.g., for Google Shopping), WordPress exports and any other XML file with URLs. XML files with a DOCTYPE are not supported for security reasons.
+* XML files like sitemaps (also with images and videos), RSS and Atom feeds, product feeds (e.g., for Google Shopping), WordPress exports and any other XML file with URLs. XML files with a DOCTYPE are not supported for security reasons. XML files, which you upload into your media library for this, must not contain content which browsers could execute (HTML elements except the links to other languages in sitemaps, SVG, MathML, XSLT stylesheets or a DOCTYPE); such files are rejected during the upload.
 
 ## Import via the services
 

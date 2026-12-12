@@ -68,6 +68,12 @@ class Gzip extends Zip_Base {
 		// get WP Filesystem-handler.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
+		// use the local copy of this file, if it has been loaded in this request already.
+		$cached_file = $this->get_cached_local_copy( $zip_file );
+		if ( '' !== $cached_file ) {
+			return $cached_file;
+		}
+
 		// get the protocol handler for this URL.
 		$protocol_handler_obj = Protocols::get_instance()->get_protocol_object_for_url( $zip_file );
 
@@ -97,7 +103,10 @@ class Gzip extends Zip_Base {
 			return false;
 		}
 
-		// return the opened object.
+		// delete the copy at the end of the request.
+		$this->add_temp_file( $tmp_zip_file );
+
+		// check whether the file could be opened.
 		$zip = gzopen( $tmp_zip_file, 'r' );
 
 		// bail if file could not be opened.
@@ -108,6 +117,12 @@ class Gzip extends Zip_Base {
 			// return empty array as we can not get infos about a file which does not exist.
 			return false;
 		}
+
+		// close it again: the callers open it themselves.
+		gzclose( $zip );
+
+		// use the copy for this request.
+		$this->set_cached_local_copy( $zip_file, $tmp_zip_file );
 
 		// return the path of the tmp file.
 		return $tmp_zip_file;

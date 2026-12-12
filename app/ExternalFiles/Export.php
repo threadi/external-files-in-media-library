@@ -3504,7 +3504,7 @@ class Export extends Tools_Base {
 			'texts'     => array(
 				'<p><strong>' . __( 'Are you sure you want to export this file?', 'external-files-in-media-library' ) . '</strong></p>',
 				/* translators: %1$s will be replaced by a title. */
-				'<p>' . sprintf( __( 'The file will be exported to the external source %1$s.<br>After the export the file will be available under this URL:', 'external-files-in-media-library' ) . ' <a href="' . $external_url_of_file . '">' . $external_url_of_file . '</a>', '<em>' . $external_source_for_export . '</em>' ) . '</p>',
+				'<p>' . sprintf( __( 'The file will be exported to the external source %1$s.<br>After the export the file will be available under this URL:', 'external-files-in-media-library' ) . ' <a href="' . esc_url( $external_url_of_file ) . '">' . esc_html( $external_url_of_file ) . '</a>', '<em>' . esc_html( $external_source_for_export ) . '</em>' ) . '</p>',
 				'<p>' . __( 'It will be handled as external file after the export. It will not be saved in your local hosting.', 'external-files-in-media-library' ) . '</p>',
 			),
 			'buttons'   => array(

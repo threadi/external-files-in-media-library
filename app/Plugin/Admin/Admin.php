@@ -604,6 +604,7 @@ class Admin {
 
 		// redirect the user.
 		wp_safe_redirect( (string) $url );
+		exit;
 	}
 
 	/**

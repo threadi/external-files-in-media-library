@@ -5,7 +5,7 @@ Hier wird beschrieben wie du die URLs aus einer CSV- oder XML-Datei in deine Med
 ## Unterstützte Dateien
 
 * CSV-Dateien mit beliebigem Trennzeichen (Komma, Semikolon, Tabulator oder senkrechter Strich). Die erste Zeile wird als Kopfzeile verwendet, wenn sie keine URL enthält. Werte in UTF-8, UTF-16 oder Windows-1252 (z. B. aus Excel) werden unterstützt. Eine Zelle darf mehrere URLs enthalten, getrennt durch Komma, Semikolon, senkrechten Strich oder Leerzeichen.
-* XML-Dateien wie Sitemaps (auch mit Bildern und Videos), RSS- und Atom-Feeds, Produkt-Feeds (z. B. für Google Shopping), WordPress-Exporte und jede andere XML-Datei mit URLs. XML-Dateien mit DOCTYPE werden aus Sicherheitsgründen nicht unterstützt.
+* XML-Dateien wie Sitemaps (auch mit Bildern und Videos), RSS- und Atom-Feeds, Produkt-Feeds (z. B. für Google Shopping), WordPress-Exporte und jede andere XML-Datei mit URLs. XML-Dateien mit DOCTYPE werden aus Sicherheitsgründen nicht unterstützt. XML-Dateien, die du dafür in deine Mediathek hochlädst, dürfen keine Inhalte enthalten, die Browser ausführen könnten (HTML-Elemente außer den Links zu anderen Sprachen in Sitemaps, SVG, MathML, XSLT-Stylesheets oder einen DOCTYPE); solche Dateien werden beim Hochladen abgelehnt.
 
 ## Import über die Services
 

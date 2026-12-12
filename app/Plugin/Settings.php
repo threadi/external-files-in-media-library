@@ -925,6 +925,17 @@ class Settings {
 				'description' => __( 'Sets the maximum timeout for all external requests for files.', 'external-files-in-media-library' ),
 			)
 		);
+		$setting->set_help( '<p>' . __( 'Sets the maximum timeout for all external requests for files.', 'external-files-in-media-library' ) . '</p>' );
+
+		// add setting.
+		$setting = $this->get_settings_obj()->add_setting( Helper::OPTION_PRIVATE_NETWORKS );
+		$setting->set_section( $advanced_files );
+		$setting->set_type( 'integer' );
+		$setting->set_default( 1 );
+		$field = new Checkbox( $this->get_settings_obj() );
+		$field->set_title( __( 'Allow files from private networks', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'If enabled, the proxy, the image sizes and the REST API of other WordPress websites could load files from addresses in private or reserved networks (e.g. 192.168.x.x or localhost). Enable it only if your external sources are located in such a network. Addresses of this website are always allowed. New installations have this option disabled.', 'external-files-in-media-library' ) );
+		$setting->set_field( $field );
 		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
 
 		// add setting.

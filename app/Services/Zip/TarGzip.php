@@ -72,6 +72,17 @@ class TarGzip extends Zip_Base {
 		// get WP Filesystem-handler.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
+		// use the extracted archive, if it has been loaded in this request already.
+		$cached_file = $this->get_cached_local_copy( $zip_file );
+		if ( '' !== $cached_file ) {
+			try {
+				return new PharData( $cached_file );
+			} catch ( Exception $e ) {
+				// load it again below.
+				unset( $e );
+			}
+		}
+
 		// get the protocol handler for this URL.
 		$protocol_handler_obj = Protocols::get_instance()->get_protocol_object_for_url( $zip_file );
 
@@ -101,6 +112,18 @@ class TarGzip extends Zip_Base {
 			return false;
 		}
 
+		// delete the copy at the end of the request.
+		$this->add_temp_file( $tmp_zip_file );
+
+		// bail if the extracted archive would not fit into the free disk space.
+		if ( ! $this->is_decompressed_size_allowed( $tmp_zip_file ) ) {
+			// log event.
+			Log::get_instance()->create( __( 'The archive could not be extracted, as it would not fit into the free disk space of your hosting.', 'external-files-in-media-library' ), $zip_file, 'error' );
+
+			// do nothing more.
+			return false;
+		}
+
 		// open the tar.gz file and extract it to .tar to use its result.
 		try {
 			$phar   = new PharData( $tmp_zip_file );
@@ -122,8 +145,74 @@ class TarGzip extends Zip_Base {
 			return false;
 		}
 
+		// use the extracted archive for this request and delete it at its end.
+		$this->set_cached_local_copy( $zip_file, $result->getPath() );
+
 		// return the PharData object.
 		return $result;
+	}
+
+	/**
+	 * Return whether the extracted archive would fit into the free disk space.
+	 *
+	 * The archive is read once without saving its content. If the free disk space could not be detected, the
+	 * archive is extracted as before.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $file The path to the .tar.gz file.
+	 *
+	 * @return bool
+	 */
+	private function is_decompressed_size_allowed( string $file ): bool {
+		// get the free disk space in the directory of the file.
+		$free_space = function_exists( 'disk_free_space' ) ? disk_free_space( dirname( $file ) ) : false;
+
+		// bail if it could not be detected.
+		if ( false === $free_space ) {
+			return true;
+		}
+
+		// get the maximum size: the free disk space with a reserve.
+		$max_size = max( 0, (int) $free_space - 100 * MB_IN_BYTES );
+
+		$instance = $this;
+		/**
+		 * Filter the maximum size in bytes of an extracted .tar.gz archive.
+		 *
+		 * @since 6.1.1 Available since 6.1.1.
+		 * @param int     $max_size The maximum size (the free disk space with a reserve of 100 MB).
+		 * @param TarGzip $instance The actual object.
+		 */
+		$max_size = absint( apply_filters( 'efml_targzip_max_extracted_size', $max_size, $instance ) );
+
+		// open the file.
+		$gz = gzopen( $file, 'rb' );
+
+		// bail if it could not be opened: the extraction reports the error.
+		if ( ! $gz ) {
+			return true;
+		}
+
+		// read the file in parts and count its size.
+		$size = 0;
+		while ( ! gzeof( $gz ) ) {
+			$part = gzread( $gz, MB_IN_BYTES );
+			if ( false === $part || '' === $part ) {
+				break;
+			}
+			$size += strlen( $part );
+
+			// bail if the size is too large.
+			if ( $size > $max_size ) {
+				gzclose( $gz );
+				return false;
+			}
+		}
+		gzclose( $gz );
+
+		// return true as the size is allowed.
+		return true;
 	}
 
 	/**
@@ -246,14 +335,19 @@ class TarGzip extends Zip_Base {
 			return array();
 		}
 
-		// get the tmp file name.
-		$extracted_file = wp_tempnam();
-
-		// change the tmp file name for import.
-		$extracted_file = str_replace( '.tmp', '', $extracted_file . '.' . $mime_type['ext'] );
-
 		// get local WP Filesystem-handler for temp file.
 		$wp_filesystem = Helper::get_wp_filesystem();
+
+		// get the tmp file name.
+		$tmp_file_name = wp_tempnam();
+
+		// change the tmp file name for import.
+		$extracted_file = str_replace( '.tmp', '', $tmp_file_name . '.' . $mime_type['ext'] );
+
+		// remove the empty file created by wp_tempnam(), as another name is used.
+		if ( $tmp_file_name !== $extracted_file ) {
+			$wp_filesystem->delete( $tmp_file_name );
+		}
 
 		// save content in the tmp file.
 		$wp_filesystem->put_contents( $extracted_file, $content );
@@ -321,10 +415,15 @@ class TarGzip extends Zip_Base {
 			}
 
 			// get the tmp file name.
-			$tmp_file = wp_tempnam();
+			$tmp_file_name = wp_tempnam();
 
 			// change the tmp file name for import.
-			$tmp_file = str_replace( '.tmp', '', $tmp_file . '.' . $mime_type['ext'] );
+			$tmp_file = str_replace( '.tmp', '', $tmp_file_name . '.' . $mime_type['ext'] );
+
+			// remove the empty file created by wp_tempnam(), as another name is used.
+			if ( $tmp_file_name !== $tmp_file ) {
+				$wp_filesystem->delete( $tmp_file_name );
+			}
 
 			// save content in the tmp file.
 			$wp_filesystem->put_contents( $tmp_file, $content );

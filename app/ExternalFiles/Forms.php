@@ -391,6 +391,7 @@ class Forms {
 			if ( ! is_string( $login ) ) {
 				$login = '';
 			}
+			$login = html_entity_decode( $login );
 
 			// get password from request.
 			$password = filter_input( INPUT_POST, 'password', FILTER_SANITIZE_FULL_SPECIAL_CHARS );

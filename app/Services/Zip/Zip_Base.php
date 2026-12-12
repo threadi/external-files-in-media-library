@@ -25,6 +25,111 @@ class Zip_Base {
 	private string $zip_file = '';
 
 	/**
+	 * The local copies of archives, which have been loaded in this request (archive => path of the copy).
+	 *
+	 * @var array<string,string>
+	 */
+	private static array $local_copies = array();
+
+	/**
+	 * The temporary files of the archives, which are deleted at the end of the request.
+	 *
+	 * @var array<int,string>
+	 */
+	private static array $temp_files = array();
+
+	/**
+	 * Return the local copy of the given archive, if it has been loaded in this request already.
+	 *
+	 * So an archive is only loaded once per request, also if several files of it are used.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $archive The path or URL of the archive.
+	 *
+	 * @return string The path of the local copy or an empty string.
+	 */
+	protected function get_cached_local_copy( string $archive ): string {
+		// get the path.
+		$path = self::$local_copies[ static::class . '|' . $archive ] ?? '';
+
+		// return it, if it still exists.
+		return '' !== $path && file_exists( $path ) ? $path : '';
+	}
+
+	/**
+	 * Save the local copy of the given archive for this request and delete it at the end of the request.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $archive The path or URL of the archive.
+	 * @param string $path    The path of the local copy.
+	 *
+	 * @return void
+	 */
+	protected function set_cached_local_copy( string $archive, string $path ): void {
+		self::$local_copies[ static::class . '|' . $archive ] = $path;
+		$this->add_temp_file( $path );
+	}
+
+	/**
+	 * Add a temporary file, which is deleted at the end of the request.
+	 *
+	 * Only files in the directory for temporary files are deleted, so an original file is never deleted, also if a
+	 * protocol returns it instead of a copy.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $path The path of the temporary file.
+	 *
+	 * @return void
+	 */
+	protected function add_temp_file( string $path ): void {
+		// bail if no path is given.
+		if ( '' === $path ) {
+			return;
+		}
+
+		// delete the files at the end of the request.
+		if ( false === has_action( 'shutdown', array( self::class, 'delete_temp_files' ) ) ) {
+			add_action( 'shutdown', array( self::class, 'delete_temp_files' ) );
+		}
+
+		// add the file.
+		self::$temp_files[] = $path;
+	}
+
+	/**
+	 * Delete the temporary files of the archives used in this request.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return void
+	 */
+	public static function delete_temp_files(): void {
+		// get the directory for temporary files.
+		$temp_dir = realpath( get_temp_dir() );
+
+		// bail if it could not be detected.
+		if ( ! $temp_dir ) {
+			return;
+		}
+		$temp_dir = trailingslashit( wp_normalize_path( $temp_dir ) );
+
+		// delete each file, if it is located in this directory.
+		foreach ( array_unique( self::$temp_files ) as $path ) {
+			$real_path = realpath( $path );
+			if ( $real_path && is_file( $real_path ) && str_starts_with( wp_normalize_path( $real_path ), $temp_dir ) ) {
+				wp_delete_file( $real_path );
+			}
+		}
+
+		// reset the lists.
+		self::$temp_files   = array();
+		self::$local_copies = array();
+	}
+
+	/**
 	 * Return if the given file is compatible with this object.
 	 *
 	 * @param string $file The file to check.

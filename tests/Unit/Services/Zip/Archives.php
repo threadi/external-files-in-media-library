@@ -847,4 +847,84 @@ class Archives extends externalFilesTests {
 		$this->assertCount( 1, $obj->get_files_from_zip() );
 		remove_filter( 'efml_get_mime_types', array( $this, 'allow_text' ) );
 	}
+
+	/**
+	 * Return the files in the directory for temporary files, without the directories of the tests.
+	 *
+	 * @return array<int,string>
+	 */
+	private function get_temp_files(): array {
+		return array_values(
+			array_filter(
+				(array) glob( trailingslashit( get_temp_dir() ) . '*' ),
+				static function ( string $file ): bool {
+					// ignore the internal temporary files of PHP (e.g. of Phar), which PHP deletes itself.
+					return is_file( $file ) && 1 !== preg_match( '/^php[A-Za-z0-9]{6}$/', basename( $file ) );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Test that the local copies of archives are loaded once per request and deleted at its end, also the extracted
+	 * .tar of a .tar.gz, but never the archive itself.
+	 *
+	 * @return void
+	 */
+	public function test_temporary_archive_copies_are_deleted(): void {
+		$zip    = $this->create_zip(
+			array(
+				'a.pdf' => '%PDF-1.4 a',
+				'b.pdf' => '%PDF-1.4 b',
+			)
+		);
+		$tar_gz = $this->create_tar_gz(
+			array(
+				'a.pdf' => '%PDF-1.4 a',
+				'b.pdf' => '%PDF-1.4 b',
+			)
+		);
+		$before = $this->get_temp_files();
+
+		// load two files of each archive, like an import of single files does it.
+		$extracted = array();
+		foreach ( array( array( \ExternalFilesInMediaLibrary\Services\Zip\Zip::get_instance(), $zip ), array( \ExternalFilesInMediaLibrary\Services\Zip\TarGzip::get_instance(), $tar_gz ) ) as $entry ) {
+			foreach ( array( 'a.pdf', 'b.pdf' ) as $name ) {
+				$entry[0]->set_zip_file( 'file://' . $entry[1] . '/' . $name );
+				$files = $entry[0]->get_files_from_zip();
+				$this->assertCount( 1, $files );
+				$extracted[] = $files[0]['tmp-file'];
+			}
+		}
+
+		// each archive has been copied once (ZIP: the copy; .tar.gz: the copy and the extracted .tar).
+		$new_files = array_diff( $this->get_temp_files(), $before, $extracted );
+		$this->assertCount( 3, $new_files );
+
+		// the end of the request deletes them, but not the archives and not the extracted files for the import.
+		\ExternalFilesInMediaLibrary\Services\Zip\Zip_Base::delete_temp_files();
+		$this->assertSame( array(), array_values( array_diff( $this->get_temp_files(), $before, $extracted ) ) );
+		$this->assertFileExists( $zip );
+		$this->assertFileExists( $tar_gz );
+		foreach ( $extracted as $file ) {
+			$this->assertFileExists( $file );
+			wp_delete_file( $file );
+		}
+	}
+
+	/**
+	 * Test that a .tar.gz is not extracted, if it would not fit into the allowed size.
+	 *
+	 * @return void
+	 */
+	public function test_tar_gz_larger_than_allowed_extracted_size(): void {
+		$path = $this->create_tar_gz( array( 'a.pdf' => '%PDF-1.4 ' . str_repeat( 'a', 20000 ) ) );
+		add_filter( 'efml_targzip_max_extracted_size', static fn() => 1000 );
+
+		$obj = \ExternalFilesInMediaLibrary\Services\Zip\TarGzip::get_instance();
+		$obj->set_zip_file( 'file://' . $path . '/a.pdf' );
+		$this->assertSame( array(), $obj->get_files_from_zip() );
+
+		remove_all_filters( 'efml_targzip_max_extracted_size' );
+	}
 }

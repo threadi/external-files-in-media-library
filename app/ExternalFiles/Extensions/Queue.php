@@ -21,6 +21,8 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results;
 use easyDirectoryListingForWordPress\Crypt;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -379,6 +381,12 @@ class Queue extends Extension_Base {
 		if ( ! empty( $this->get_url( $url ) ) ) {
 			Log::get_instance()->create( __( 'URL is already in the queue.', 'external-files-in-media-library' ), $url, 'error', 0, Import::get_instance()->get_identifier() );
 			return true;
+		}
+
+		// bail if the URL could not be imported in this request: the queue is processed later without user (e.g. via
+		// cron), so the permission and the allowed directory for local files are checked now.
+		if ( ! $this->is_url_allowed_for_queue( $url, $fields ) ) {
+			return false;
 		}
 
 		// show deprecated hint for the old hook.
@@ -777,6 +785,46 @@ class Queue extends Extension_Base {
 		// forward the user.
 		wp_safe_redirect( wp_get_referer() );
 		exit;
+	}
+
+	/**
+	 * Return whether the given URL could be added to the queue in the actual request.
+	 *
+	 * The queue is processed later, also without user (e.g. via cron or WP CLI). The URL must therefore pass the
+	 * checks now, which its import would run in this request: the permission of the user for its protocol and, for
+	 * local files, the allowed base directory. URLs without a known protocol are added as before.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string                            $url    The URL.
+	 * @param array<string,array<string,mixed>> $fields The fields for the URL.
+	 *
+	 * @return bool
+	 */
+	private function is_url_allowed_for_queue( string $url, array $fields ): bool {
+		// get the protocol of this URL without logging the detection.
+		$protocol_handler_obj = Protocols::get_instance()->get_protocol_object_for_url( $url, $fields, false );
+
+		// add URLs without a known protocol as before: their import reports the problem.
+		if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
+			return true;
+		}
+
+		// bail if the actual user is not allowed to import files with this protocol.
+		if ( ! $protocol_handler_obj->is_import_allowed_for_user() ) {
+			/* translators: %1$s will be replaced by the title of the protocol (e.g. FTP). */
+			Log::get_instance()->create( sprintf( __( 'The URL could not be added to the queue, as you are not allowed to import files from %1$s.', 'external-files-in-media-library' ), $protocol_handler_obj->get_title() ), $url, 'error', 0, Import::get_instance()->get_identifier() );
+			return false;
+		}
+
+		// bail if this is a local file outside the allowed base directory.
+		if ( $protocol_handler_obj instanceof Protocols\File && ! $protocol_handler_obj->is_path_allowed() ) {
+			Log::get_instance()->create( __( 'The URL could not be added to the queue, as the local file is not located in the allowed directory for local files.', 'external-files-in-media-library' ), $url, 'error', 0, Import::get_instance()->get_identifier() );
+			return false;
+		}
+
+		// return true as the URL could be added.
+		return true;
 	}
 
 	/**

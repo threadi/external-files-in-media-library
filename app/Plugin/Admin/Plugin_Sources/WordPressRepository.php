@@ -55,12 +55,12 @@ class WordPressRepository extends Plugin_Sources_Base {
 		}
 
 		// bail if "download_link" does not exist as property.
-		if ( ! property_exists( $api, 'download_url' ) ) {
+		if ( ! property_exists( $api, 'download_link' ) || ! is_string( $api->download_link ) ) {
 			return '';
 		}
 
 		// return the download URL.
-		return $api->download_link; // @phpstan-ignore property.notFound
+		return $api->download_link;
 	}
 
 	/**

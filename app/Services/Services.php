@@ -917,9 +917,10 @@ class Services {
 		// get the term ID.
 		$term_id = absint( filter_input( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
-		// bail if ID is not given.
-		if ( 0 === $term_id ) {
+		// bail if ID is not given or the actual user is not allowed to use this external source.
+		if ( 0 === $term_id || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
 			wp_safe_redirect( (string) wp_get_referer() );
+			exit;
 		}
 
 		// get the entry.
@@ -934,6 +935,7 @@ class Services {
 		// bail if no name could be loaded.
 		if ( ! is_string( $name ) ) {
 			wp_safe_redirect( (string) wp_get_referer() );
+			exit;
 		}
 
 		// create the filename for the JSON-download-file.

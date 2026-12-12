@@ -298,11 +298,11 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		// get the credentials, if enabled.
 		if ( 1 === absint( filter_input( INPUT_POST, 'efml_import_credentials', FILTER_SANITIZE_NUMBER_INT ) ) ) {
 			// get the login.
-			$login = filter_input( INPUT_POST, 'efml_import_login', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$login = html_entity_decode( (string) filter_input( INPUT_POST, 'efml_import_login', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 
 			// get the password.
 			$password = filter_input( INPUT_POST, 'efml_import_password', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
-			$password = html_entity_decode( $password );
+			$password = html_entity_decode( (string) $password );
 
 			// bail if one of the credentials is missing.
 			if ( empty( $login ) || empty( $password ) ) {
@@ -356,8 +356,14 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		);
 		$import->set_fields( $fields );
 
-		// add the image.
-		$result = $import->add_url( (string) $data['raw_image_id'] );
+		// add the image: the importer of WooCommerce has checked the permission of the user, so the protocols do not
+		// check the capability of their service (as before version 6.1.1).
+		$import->set_permission_checked_by_caller( true );
+		try {
+			$result = $import->add_url( (string) $data['raw_image_id'] );
+		} finally {
+			$import->set_permission_checked_by_caller( false );
+		}
 
 		// remove the credentials, so they are not used for other imports in this request.
 		$import->set_fields( array() );
@@ -435,8 +441,17 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 
 		// loop through the list.
 		foreach ( $data['raw_gallery_image_ids'] as $index => $url ) {
-			// add the image and bail if it was not successfully.
-			if ( ! Import::get_instance()->add_url( $url ) ) {
+			// add the image: the importer of WooCommerce has checked the permission of the user, so the protocols do
+			// not check the capability of their service (as before version 6.1.1).
+			Import::get_instance()->set_permission_checked_by_caller( true );
+			try {
+				$url_added = Import::get_instance()->add_url( $url );
+			} finally {
+				Import::get_instance()->set_permission_checked_by_caller( false );
+			}
+
+			// bail if it was not successfully.
+			if ( ! $url_added ) {
 				Log::get_instance()->create( __( 'Failed to import given URL during WooCommerce-import.', 'external-files-in-media-library' ), $url, 'error' );
 				continue;
 			}

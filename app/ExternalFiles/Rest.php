@@ -113,8 +113,8 @@ class Rest {
 		// get the params from request.
 		$params = $request->get_params();
 
-		// bail if params does not contain "url".
-		if ( empty( $params['url'] ) ) {
+		// bail if params does not contain "url" as string.
+		if ( empty( $params['url'] ) || ! is_string( $params['url'] ) ) {
 			return new WP_REST_Response( __( 'No file URL given!', 'external-files-in-media-library' ), 400 );
 		}
 
@@ -122,7 +122,7 @@ class Rest {
 		$import_obj = Import::get_instance();
 
 		// add fields.
-		$import_obj->set_fields( isset( $params['fields'] ) ? $params['fields'] : array() );
+		$import_obj->set_fields( isset( $params['fields'] ) && is_array( $params['fields'] ) ? $params['fields'] : array() );
 
 		// add the given URL and return success if it was successfully.
 		if ( $import_obj->add_url( $params['url'] ) ) {
@@ -150,8 +150,8 @@ class Rest {
 		// get the params from request.
 		$params = $request->get_params();
 
-		// bail if params does not contain "url".
-		if ( empty( $params['url'] ) ) {
+		// bail if params does not contain "url" as string.
+		if ( empty( $params['url'] ) || ! is_string( $params['url'] ) ) {
 			return new WP_REST_Response( __( 'No file URL given!', 'external-files-in-media-library' ), 400 );
 		}
 
@@ -183,8 +183,8 @@ class Rest {
 		// get the params from request.
 		$params = $request->get_params();
 
-		// bail if params does not contain "url".
-		if ( empty( $params['url'] ) ) {
+		// bail if params does not contain "url" as string.
+		if ( empty( $params['url'] ) || ! is_string( $params['url'] ) ) {
 			return new WP_REST_Response( __( 'No file URL given!', 'external-files-in-media-library' ), 400 );
 		}
 

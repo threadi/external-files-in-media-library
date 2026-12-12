@@ -175,7 +175,7 @@ class Polylang extends ThirdParty_Base implements ThirdParty {
 			$post_meta = get_post_custom( $external_file_obj->get_id() );
 			foreach ( is_array( $post_meta ) ? $post_meta : array() as $key => $values ) {
 				foreach ( $values as $value ) {
-					add_post_meta( $post_id, $key, maybe_unserialize( $value ) );
+					add_post_meta( $post_id, $key, wp_slash( maybe_unserialize( $value ) ) );
 				}
 			}
 

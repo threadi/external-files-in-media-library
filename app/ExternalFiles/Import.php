@@ -58,6 +58,13 @@ class Import extends Directory_Listing_Base {
 	private int $term_id = 0;
 
 	/**
+	 * Whether the calling code has checked the permission for the actual import itself.
+	 *
+	 * @var bool
+	 */
+	private bool $permission_checked_by_caller = false;
+
+	/**
 	 * Marker whether the files of an import are actually loaded.
 	 *
 	 * @var bool
@@ -892,6 +899,34 @@ class Import extends Directory_Listing_Base {
 
 		// return resulting list of file data.
 		return $title;
+	}
+
+	/**
+	 * Mark whether the calling code has checked the permission for the following imports itself.
+	 *
+	 * Used by code, which imports URLs on behalf of its own checks (e.g. the hook "efml_add_url" or the product
+	 * import of WooCommerce), so the protocols do not check the capability of their service again. Reset it after
+	 * the import.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param bool $checked True if the permission has been checked by the caller.
+	 *
+	 * @return void
+	 */
+	public function set_permission_checked_by_caller( bool $checked ): void {
+		$this->permission_checked_by_caller = $checked;
+	}
+
+	/**
+	 * Return whether the calling code has checked the permission for the actual import itself.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return bool
+	 */
+	public function is_permission_checked_by_caller(): bool {
+		return $this->permission_checked_by_caller;
 	}
 
 	/**

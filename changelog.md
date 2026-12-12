@@ -1,5 +1,32 @@
 # Changelog
 
+## [6.1.1] - unreleased
+
+### Added
+
+- Added option to allow files from private networks (enabled for existing installations)
+- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed` and `efml_targzip_max_extracted_size`
+
+### Changed
+
+- Local files, FTP and SFTP require the permission for their service, also via URL and queue
+- Listing of local directories shows only files in the allowed base directory
+- Uploaded XML files with executable content are rejected
+- Site Health checks use the hook `https_local_ssl_verify` of WordPress
+- Archives are loaded only once per import or synchronization
+- Uninstallation in multisites runs for every website
+
+### Fixed
+
+- Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
+- Fixed temporary files of archives, which were not deleted
+- Fixed installation of plugins from the WordPress repository
+- Fixed missing end of requests after some redirects
+- Fixed logins with special characters during imports
+- Fixed error of the REST API endpoint "file" with invalid URL
+- Fixed escaping in some dialogs
+- Fixed request filters, which could stay active after errors
+
 ## [6.1.0] - 05.12.2026
 
 ### Added

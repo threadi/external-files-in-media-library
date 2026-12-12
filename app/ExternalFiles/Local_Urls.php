@@ -837,7 +837,9 @@ class Local_Urls {
 			trailingslashit( wp_get_upload_dir()['baseurl'] ) . self::REDIRECT_PROBE,
 			array(
 				'timeout'     => 5,
-				'sslverify'   => false,
+				// the request goes to this website: like WordPress for its own requests to itself (e.g. WP-Cron and the
+				// Site Health), the certificate is checked, if the hook "https_local_ssl_verify" of WordPress enables it.
+				'sslverify'   => apply_filters( 'https_local_ssl_verify', false ),
 				'redirection' => 0,
 			)
 		);

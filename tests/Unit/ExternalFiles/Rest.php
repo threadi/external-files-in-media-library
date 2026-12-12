@@ -81,6 +81,25 @@ class Rest extends externalFilesTests {
 	}
 
 	/**
+	 * Test response for an authorized request to our endpoint to add a URL with a list instead of a URL.
+	 *
+	 * @return void
+	 */
+	public function test_add_url_authorized_with_url_as_list(): void {
+		$this->set_authorization();
+		$request = new WP_REST_Request( 'POST', '/efml/v1/file' );
+		$request->set_body_params(
+			array(
+				'url'    => array( self::get_test_file( 'pdf', 'http' ) ),
+				'fields' => 'no list',
+			)
+		);
+		$response = $this->server->dispatch( $request );
+		$this->assertEquals( 400, $response->get_status() );
+		$this->assertEquals( 'No file URL given!', $response->get_data() );
+	}
+
+	/**
 	 * Test response for an authorized request to our endpoint to add a URL.
 	 *
 	 * @return void

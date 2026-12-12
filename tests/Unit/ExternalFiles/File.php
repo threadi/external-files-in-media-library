@@ -196,4 +196,46 @@ class File extends externalFilesTests {
 		$file_obj->set_url( 'https://example.com/files/report.pdf?version=2' );
 		$this->assertSame( 'report.pdf', $file_obj->get_local_file_name() );
 	}
+
+	/**
+	 * Test that the filter, which disables the check for unsafe URLs, is removed after the file has been added to the
+	 * proxy cache, also if an error occurs during the download.
+	 *
+	 * @return void
+	 */
+	public function test_add_to_proxy_removes_its_filter(): void {
+		// enable the proxy for PDF files, so that add_to_proxy() really downloads the file.
+		update_option( 'eml_pdf_mode', 'external' );
+		update_option( 'eml_pdf_proxy', 1 );
+
+		// get the file object, which must be an external file.
+		$file_obj = $this->get_file_object();
+		$this->assertFalse( $file_obj->is_locally_saved() );
+		$callback = array( $file_obj, 'disable_check_for_unsafe_urls' );
+
+		// without error: the file must be cached and the filter must be removed.
+		$file_obj->delete_cache();
+		$file_obj->add_to_proxy();
+		$this->assertTrue( $file_obj->is_cached() );
+		$this->assertFalse( has_filter( 'efml_http_header_args', $callback ) );
+
+		// with an error during the download: the error must be passed and the filter must be removed.
+		$file_obj->delete_cache();
+		$thrower = static function (): never {
+			throw new \RuntimeException( 'Simulated error.' );
+		};
+		$this->replace_http_mock( $thrower );
+		try {
+			$file_obj->add_to_proxy();
+			$this->fail( 'The error has not been passed.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'Simulated error.', $e->getMessage() );
+		} finally {
+			$this->restore_http_mock( $thrower );
+
+			// reset the settings.
+			update_option( 'eml_pdf_proxy', 0 );
+		}
+		$this->assertFalse( has_filter( 'efml_http_header_args', $callback ) );
+	}
 }

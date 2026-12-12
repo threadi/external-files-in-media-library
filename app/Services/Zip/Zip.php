@@ -82,33 +82,40 @@ class Zip extends Zip_Base {
 		// get WP Filesystem-handler.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
-		// get the protocol handler for this URL.
-		$protocol_handler_obj = Protocols::get_instance()->get_protocol_object_for_url( $zip_file );
+		// use the local copy of this ZIP, if it has been loaded in this request already.
+		$tmp_zip_file = $this->get_cached_local_copy( $zip_file );
+		if ( '' === $tmp_zip_file ) {
+			// get the protocol handler for this URL.
+			$protocol_handler_obj = Protocols::get_instance()->get_protocol_object_for_url( $zip_file );
 
-		// bail if protocol handler could not be loaded.
-		if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
-			return false;
-		}
+			// bail if protocol handler could not be loaded.
+			if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
+				return false;
+			}
 
-		// get the local tmp file of this zip.
-		$tmp_zip_file = $protocol_handler_obj->get_temp_file( $zip_file, $wp_filesystem );
+			// get the local tmp file of this zip.
+			$tmp_zip_file = $protocol_handler_obj->get_temp_file( $zip_file, $wp_filesystem );
 
-		// bail if no temp zip could be returned.
-		if ( ! is_string( $tmp_zip_file ) ) {
-			// log event.
-			Log::get_instance()->create( __( 'ZIP-file could not be saved as temp file.', 'external-files-in-media-library' ), $zip_file, 'error' );
+			// bail if no temp zip could be returned.
+			if ( ! is_string( $tmp_zip_file ) ) {
+				// log event.
+				Log::get_instance()->create( __( 'ZIP-file could not be saved as temp file.', 'external-files-in-media-library' ), $zip_file, 'error' );
 
-			// do nothing more.
-			return false;
-		}
+				// do nothing more.
+				return false;
+			}
 
-		// bail if file does not exist.
-		if ( ! $wp_filesystem->exists( $tmp_zip_file ) ) {
-			// log event.
-			Log::get_instance()->create( __( 'ZIP-file to use for extracting a file does not exist.', 'external-files-in-media-library' ), $zip_file, 'error' );
+			// bail if file does not exist.
+			if ( ! $wp_filesystem->exists( $tmp_zip_file ) ) {
+				// log event.
+				Log::get_instance()->create( __( 'ZIP-file to use for extracting a file does not exist.', 'external-files-in-media-library' ), $zip_file, 'error' );
 
-			// return empty array as we cannot get infos about a file, which does not exist.
-			return false;
+				// return empty array as we cannot get infos about a file, which does not exist.
+				return false;
+			}
+
+			// use the copy for this request and delete it at its end.
+			$this->set_cached_local_copy( $zip_file, $tmp_zip_file );
 		}
 
 		// get the zip object.
