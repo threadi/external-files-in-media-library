@@ -465,7 +465,7 @@ class Admin {
 			$transient_obj = Transients::get_instance()->add();
 			$transient_obj->set_type( 'error' );
 			$transient_obj->set_name( 'eml_fs_method_faulty' );
-			$transient_obj->set_message( '<strong>' . __( 'Your website is using an incorrect file system setting!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_CHMOD_FILE</em> is set to <em>ftpext</em>. At the same time, the constant <em>FS_CHMOD_FILE</em> is missing. This means that you will not be able to save files to your media library with the plugin <i>External Files in Media Library</i>.<br><br>Correct this by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
+			$transient_obj->set_message( '<strong>' . __( 'Your website is using an incorrect file system setting!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_METHOD</em> is set to <em>ftpext</em>. At the same time, the constant <em>FS_CHMOD_FILE</em> is missing. This means that you will not be able to save files to your media library with the plugin <i>External Files in Media Library</i>.<br><br>Correct this by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
 			$transient_obj->save();
 			return;
 		}
@@ -477,7 +477,7 @@ class Admin {
 			$transient_obj->set_dismissible_days( 30 );
 			$transient_obj->set_type( 'hint' );
 			$transient_obj->set_name( 'eml_fs_method_faulty' );
-			$transient_obj->set_message( '<strong>' . __( 'Your website is running in possible faulty file system mode!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_CHMOD_FILE</em> is set. This could lead to unexpected behaviors during the usage of the plugin <i>External Files in Media Library</i>.<br><br>Remove this mode by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
+			$transient_obj->set_message( '<strong>' . __( 'Your website is running in possible faulty file system mode!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_METHOD</em> is set. This could lead to unexpected behaviors during the usage of the plugin <i>External Files in Media Library</i>.<br><br>Remove this mode by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
 			$transient_obj->save();
 		}
 	}
@@ -552,6 +552,15 @@ class Admin {
 	}
 
 	/**
+	 * Return the capability, which a user needs to see the hints of this plugin.
+	 *
+	 * @return string
+	 */
+	public function get_capability_for_hints(): string {
+		return 'manage_options';
+	}
+
+	/**
 	 * Set base configuration for each transient.
 	 *
 	 * @return void
@@ -561,7 +570,7 @@ class Admin {
 		$transients_obj->set_slug( 'efml' );
 		$transients_obj->set_url( Helper::get_plugin_url() . 'app/Dependencies/easyTransientsForWordPress/' );
 		$transients_obj->set_path( Helper::get_plugin_path() . 'app/Dependencies/easyTransientsForWordPress/' );
-		$transients_obj->set_capability( 'manage_options' );
+		$transients_obj->set_capability( $this->get_capability_for_hints() );
 		$transients_obj->set_template( 'grouped.php' );
 		$transients_obj->set_display_method( 'grouped' );
 		$transients_obj->set_vendor_path( Helper::get_plugin_path() . 'vendor/' );

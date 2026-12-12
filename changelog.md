@@ -15,6 +15,8 @@
 - Site Health checks use the hook `https_local_ssl_verify` of WordPress
 - Archives are loaded only once per import or synchronization
 - Uninstallation in multisites runs for every website
+- Scripts of the intro are only loaded while its welcome hint is shown
+- Marks and icons use the color of the admin color scheme
 
 ### Fixed
 
@@ -27,6 +29,7 @@
 - Fixed escaping in some dialogs
 - Fixed request filters, which could stay active after errors
 - Fixed wrong placeholder for a link in site health
+- Fixed name of the constant in the hint about the file system
 
 ## [6.1.0] - 05.12.2026
 

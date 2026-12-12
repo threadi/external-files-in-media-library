@@ -20,6 +20,7 @@ defined( 'ABSPATH' ) || exit;
 use easySettingsForWordPress\Fields\Button;
 use easySettingsForWordPress\Section;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 
 /**
  * Initialize this object.
@@ -154,6 +155,30 @@ class Intro {
 	}
 
 	/**
+	 * Return whether the welcome hint, which contains the button to start the intro, is shown to the actual user.
+	 *
+	 * The hint is shown on every page of the backend, but only to users, who can see the hints of this plugin, and
+	 * only as long as it is saved and not dismissed. Uses the autoloaded list of hints first, so pages of the backend
+	 * do not need a query for a hint, which is not saved (e.g. of older installations).
+	 *
+	 * @return bool
+	 */
+	private function is_welcome_hint_visible(): bool {
+		// bail if the user could not see the hints of this plugin.
+		if ( ! current_user_can( Admin::get_instance()->get_capability_for_hints() ) ) {
+			return false;
+		}
+
+		// bail if the hint is not saved.
+		if ( ! Helper::is_hint_saved( 'eml_welcome' ) ) {
+			return false;
+		}
+
+		// return whether the hint is not dismissed.
+		return ! Transients::get_instance()->get_transient_by_name( 'eml_welcome' )->is_dismissed();
+	}
+
+	/**
 	 * Add the scripts and styles of Driver.js for the intro.
 	 *
 	 * @source https://driverjs.com
@@ -162,12 +187,11 @@ class Intro {
 	 */
 	public function add_js(): void {
 		// Load these files only if:
-		// - we are in the settings of our own plugin.
-		// - or if welcome hint is not hidden.
-		$use_it = true;
-		if ( Transients::get_instance()->get_transient_by_name( 'eml_welcome' )->is_dismissed() ) {
-			$use_it = false;
-		}
+		// - the welcome hint with the button to start the intro is shown to the actual user.
+		// - or we are in the settings of our own plugin.
+		// - or the intro is running.
+		$use_it = $this->is_welcome_hint_visible();
+
 		$page = filter_input( INPUT_GET, 'page', FILTER_SANITIZE_SPECIAL_CHARS );
 		if ( 'eml_settings' === (string) $page ) {
 			$use_it = true;

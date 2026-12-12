@@ -115,6 +115,16 @@ External source (term of the taxonomy `edlfw_archive` of easy-directory-listing,
 
 **6. No queries in normal requests.** The plugin stays unobtrusive: a request in the frontend or the backend without own pages must not query the database for this plugin. Settings get their default values saved once as autoloaded options (`Settings::save_missing_defaults()`); other options read in every request use `Helper::get_autoloaded_option()` (saves missing ones and changes non-autoloaded ones once) and are never deleted while the plugin is active; never save them with `autoload` false. Lists, counts and buttons in `add_settings()` are only loaded if `Settings::get_instance()->is_settings_request()`. Hints checked in every request use `Helper::delete_hint()` and `Helper::is_hint_unchanged()` instead of loading the hint (each missing transient is a query). Transients with expiration are not autoloaded: use an autoloaded option with a timestamp for checks in every request. Measure with Query Monitor (component of the plugin) after changes in hooks of `init`, `admin_init`, `current_screen` or the admin bar.
 
+**7. Users profit without changing how they work in WordPress.** Ask for every addition: *can the user profit from it without changing their usual way of working in WordPress?* The plugin fits into the backend so unobtrusively, as if it were part of WordPress:
+
+- **Extend the places WordPress already has.** Media library (list and grid, filters, columns, row and bulk actions, attachment details), upload screen and media modal, the block editor, "Settings", Site Health, the list of importers, the command palette. An own page only if no place of WordPress can hold the function (e.g. "Add External Files" with the directory browser); it goes below the matching menu of WordPress (Media, Settings, Plugins), never into an own top-level menu. Entries in the admin bar only while something runs or needs attention (progress, debug mode).
+- **External files behave like local files.** The same actions, dialogs and results as for an upload (insert, edit, replace, delete, REST, WP-CLI). If a function of WordPress is not possible for a file, say why at that place instead of removing it without a word.
+- **Use the interface of WordPress.** Markup and classes of WordPress (`wrap`, `notice`, `button`, list tables, `form-table`), `@wordpress/components` in scripts, Dashicons or `@wordpress/icons`, the colors of the admin color scheme (`var(--wp-admin-theme-color, #2271b1)`, no fixed accent color). No own design, fonts, logos or advertising on pages of WordPress; the name of the plugin appears only on its own pages.
+- **Useful without configuration.** A new feature works with its defaults; users who do not use it see nothing new. Existing users keep their behaviour after an update (principle 1); a new option which changes something visible is off for them.
+- **Notices only where the user acts.** A hint appears on the page it belongs to (e.g. the media library or the settings of the plugin), is dismissible and disappears when its reason is gone. Checks of the environment (PHP version, file system, configuration) belong to Site Health; an admin notice on every page only if the plugin cannot work otherwise.
+- **Scripts and styles only on the screens which need them**, never on every admin page (see also principle 6).
+- **Words of WordPress.** Labels use the terms of WordPress ("Media Library", "Add New", "Bulk actions") and describe the result in the language of the user, not the technique.
+
 ## Export (critical)
 
 - Entry points: upload (`Export::export_file_by_upload()` on `wp_generate_attachment_metadata` priority 20), "Export existing files" (background run of `Import_Runs`, type `export`), bulk action, REST, ability, WP-CLI. All end in `Export::export_file()`.
@@ -168,6 +178,7 @@ External source (term of the taxonomy `edlfw_archive` of easy-directory-listing,
 
 - Delete anything without asking the author first: files, branches, attachments, external sources, options, tables, the test database.
 - Deliver an external URL where principle 3 requires the proxy.
+- Add an own top-level menu, an own design, advertising or review requests on pages of WordPress, or notices on every admin page for something which belongs to a single page or to Site Health (principle 7).
 - Delete exported files on uninstall, reset or on a copy of the website.
 - Read or write the metas of an external file directly where `File` offers a method.
 - Add a meta without adding it to `Files::get_meta_keys()`.

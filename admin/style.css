@@ -810,7 +810,7 @@ ul#efml-directory-listing-services li.efml-setup-tile > a:before {
 		font-weight: 600;
 		padding: 8px 12px;
 		.dashicons {
-			color: #2271b1;
+			color: var(--wp-admin-theme-color, #2271b1);
 			vertical-align: text-bottom;
 		}
 	}
