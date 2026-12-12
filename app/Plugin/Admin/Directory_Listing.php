@@ -1578,7 +1578,7 @@ class Directory_Listing {
 		if ( ! $listing_obj instanceof Directory_Listing_Base ) {
 			$result['status'] = 'recommended';
 			/* translators: %1$s will be replaced by a URL. */
-			$result['description'] = sprintf( __( '<strong>Could not load external source!</strong><br>Please check the configuration <a href="$1%s">for this external source</a>.', 'external-files-in-media-library' ), $url );
+			$result['description'] = sprintf( __( '<strong>Could not load external source!</strong><br>Please check the configuration <a href="%1$s">for this external source</a>.', 'external-files-in-media-library' ), $url );
 
 			// return this result.
 			return $result;

@@ -26,6 +26,7 @@
 - Fixed error of the REST API endpoint "file" with invalid URL
 - Fixed escaping in some dialogs
 - Fixed request filters, which could stay active after errors
+- Fixed wrong placeholder for a link in site health
 
 ## [6.1.0] - 05.12.2026
 
