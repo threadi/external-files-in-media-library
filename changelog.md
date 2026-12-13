@@ -52,6 +52,7 @@
 - Fixed error during the listing of DropBox directories and the check of the access token, if a folder does not exist or DropBox is not reachable
 - Fixed exports to DropBox, which could wait endlessly for an answer of DropBox
 - Fixed wrong number of external files in the statistics after the deletion of files, which have not been counted (e.g. 1 instead of 0), and after parallel imports
+- Fixed permission of a service for requests during the export of a file (e.g. of WebDAV for servers in private networks), which stayed active for further requests of the same request, if the export failed
 - Fixed errors during imports and synchronizations from DropBox, if DropBox is not reachable or answers with a server error: they are logged and the import in the background continues
 - Fixed errors during the download of single files from DropBox (e.g. for the proxy), if a file does not exist anymore or DropBox is not reachable
 - Fixed link to the log for errors during the import of a DropBox file and the error message in its log entry
