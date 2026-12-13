@@ -34,6 +34,18 @@ Löscht die angegebenen URLs aus der Mediathek.
 
 `wp eml check`
 
+## Hosting auf lokal umstellen
+
+Speichert externe Dateien lokal in der Mediathek, sodass sie von deiner Website ausgeliefert werden. Ohne URLs werden alle externen Dateien umgestellt. Dateien mit Zugangsdaten und Dateien von Services, die das nicht unterstützen, behalten ihr Hosting.
+
+`wp eml switch_to_local [<URLs>]`
+
+## Hosting auf extern umstellen
+
+Liefert lokal gespeicherte externe Dateien wieder von ihrer externen Quelle aus. Ohne URLs werden alle externen Dateien umgestellt. Dateien von Services, die das nicht unterstützen, bleiben lokal gespeichert.
+
+`wp eml switch_to_external [<URLs>]`
+
 ## Plugin zurücksetzen
 
 Das folgende Kommando führt zuerst die Kommandos beim Löschen des Plugins aus. Danach wird eine Installation ausgeführt.
@@ -60,6 +72,24 @@ Parameter:
 Parameter
 * <Namen> – Die Namen der zu löschenden externen Quellen.
 
+## Externe Quellen synchronisieren
+
+Führt die Synchronisation der angegebenen externen Quellen direkt aus. Die Synchronisation muss in den Einstellungen aktiviert sein.
+
+`wp eml sync <Namen>`
+
+Parameter:
+* <Namen> – Die Namen der externen Quellen, wie sie beim Hinzufügen verwendet wurden (z. B. die URL des Verzeichnisses).
+
+## Synchronisierte Dateien löschen
+
+Entfernt die Dateien, die aus den angegebenen externen Quellen synchronisiert wurden, aus der Mediathek. Die Dateien in den externen Quellen bleiben unverändert. Die Synchronisation muss in den Einstellungen aktiviert sein.
+
+`wp eml delete_synced_files <Namen>`
+
+Parameter:
+* <Namen> – Die Namen der externen Quellen, wie sie beim Hinzufügen verwendet wurden.
+
 ## Exportstatus ändern
 
 `wp eml change_export_state <Names> [--enable] [--disable]`
@@ -68,6 +98,12 @@ Parameter:
 * <Names> – Liste der Namen der zu ändernden externen Quellen.
 * [--enable] – Markierung, um die angegebenen Namen für den Export zu aktivieren.
 * [--disable] – Markierung, um die angegebenen Namen für den Export zu deaktivieren.
+
+## Warteschlange abarbeiten
+
+Importiert die in der Warteschlange wartenden URLs direkt, z. B. wenn WP-Cron deaktiviert ist. URLs von Importen, die im Hintergrund laufen, werden von diesen Importen abgearbeitet.
+
+`wp eml process_queue`
 
 ## Warteschlange bereinigen
 

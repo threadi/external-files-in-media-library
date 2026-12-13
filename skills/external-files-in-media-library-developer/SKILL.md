@@ -9,7 +9,7 @@ Guidance for AI assistants helping **developers who use or extend the plugin fro
 For changes to the plugin itself read `AGENTS.md` in its repository. For helping site operators use the skill `external-files-in-media-library`.
 
 Repository: https://github.com/threadi/external-files-in-media-library
-Documentation: `docs/` in the repository. All hooks with their parameters: `docs/hooks.md` (generated from the code, so it is complete). Prefer the code and these files over assumptions; hooks and methods not listed there do not exist.
+Documentation: `docs/` in the repository. All hooks with their parameters: `docs/hooks.md` (generated from the code by a GitHub workflow; hooks added after its last run are only in the DocBlocks of the code). Prefer the code and these files over assumptions; hooks and methods not listed there do not exist.
 
 ## Basics
 

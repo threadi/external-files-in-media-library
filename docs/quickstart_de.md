@@ -13,15 +13,15 @@ Um externe Dateien in deine Mediathek zu importieren, musst du in das Eingabefel
 
 **Du kannst auch mehrere externe URLs angeben (eine pro Zeile), auch von unterschiedlichen Domains:**
 
-```https://example.com/file.pdf```
+`https://example.com/file.pdf`
 
-```https://example-instrustry.com/file-trust.pdf```
+`https://example-instrustry.com/file-trust.pdf`
 
 Klicke anschließend auf den Button zum Hinzufügen der Dateien. Warte einen Moment bis die Rückmeldung angezeigt wird.
 
 # Die URL erfordert Zugangsdaten?
 
-Unterhalb des Eingabefeldes für die URLs kannst Du Zugangsdaten eintragen, wenn die URLs diese erfordern. Unterstützt wird das Login für:
+Unterhalb des Eingabefeldes für die URLs kannst du Zugangsdaten eintragen, wenn die URLs diese erfordern. Unterstützt wird das Login für:
 
 * AuthBasic via HTTP/HTTPS
 * FTP
@@ -30,9 +30,13 @@ Unterhalb des Eingabefeldes für die URLs kannst Du Zugangsdaten eintragen, wenn
 
 Zusätzlich gibt es auch Unterstützung für einzelne Dienste, die eine eigene Authentifizierung erfordern:
 
+* AWS S3
+* Dropbox
 * Google Drive
+* Google Cloud Storage
+* WebDav
 
 Und auch für Dienste ohne Authentifizierung:
 
-* Local directory
-* Content of ZIP-files
+* Lokales Verzeichnis
+* Inhalt von ZIP-Dateien
