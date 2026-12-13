@@ -33,7 +33,7 @@ class File_Types {
 	/**
 	 * List of files.
 	 *
-	 * @var array<int,File_Types_Base>
+	 * @var array<int,array{key: string, obj: File_Types_Base}>
 	 */
 	private array $files = array();
 
@@ -69,6 +69,33 @@ class File_Types {
 	 */
 	public function init(): void {
 		add_action( 'init', array( $this, 'add_settings' ), 20 );
+		add_action( 'delete_attachment', array( $this, 'forget' ) );
+	}
+
+	/**
+	 * Forget the file type object of the given attachment (e.g. as it is deleted).
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function forget( int $attachment_id ): void {
+		unset( $this->files[ $attachment_id ] );
+	}
+
+	/**
+	 * Return the key, which the cached file type object of the given file must match: its MIME type and its URL,
+	 * as the file type depends on them.
+	 *
+	 * @param string $mime_type         The MIME type.
+	 * @param File   $external_file_obj The external file object.
+	 *
+	 * @return string
+	 */
+	private function get_cache_key( string $mime_type, File $external_file_obj ): string {
+		return $mime_type . '|' . $external_file_obj->get_url( true );
 	}
 
 	/**
@@ -240,9 +267,10 @@ class File_Types {
 			return new File_Types\File( $external_file_obj );
 		}
 
-		// use cached object.
-		if ( $external_file_obj instanceof File && ! empty( $this->files[ $external_file_obj->get_id() ] ) ) {
-			return $this->files[ $external_file_obj->get_id() ];
+		// use the cached object, if the file has not been changed since (e.g. its MIME type).
+		$cache_key = $external_file_obj instanceof File ? $this->get_cache_key( $mime_type, $external_file_obj ) : '';
+		if ( $external_file_obj instanceof File && isset( $this->files[ $external_file_obj->get_id() ] ) && $cache_key === $this->files[ $external_file_obj->get_id() ]['key'] ) {
+			return $this->files[ $external_file_obj->get_id() ]['obj'];
 		}
 
 		// get the file URL for logging.
@@ -264,7 +292,10 @@ class File_Types {
 
 			// add to the list.
 			if ( $external_file_obj instanceof File ) {
-				$this->files[ $external_file_obj->get_id() ] = $file_type_obj;
+				$this->files[ $external_file_obj->get_id() ] = array(
+					'key' => $cache_key,
+					'obj' => $file_type_obj,
+				);
 			}
 
 			// return this object.
@@ -280,7 +311,10 @@ class File_Types {
 
 		// add to the cache list.
 		if ( $external_file_obj instanceof File ) {
-			$this->files[ $external_file_obj->get_id() ] = $file_type_obj;
+			$this->files[ $external_file_obj->get_id() ] = array(
+				'key' => $cache_key,
+				'obj' => $file_type_obj,
+			);
 		}
 
 		// return the default file object if nothing matches.

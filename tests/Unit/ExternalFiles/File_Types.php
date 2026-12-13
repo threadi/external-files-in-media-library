@@ -86,4 +86,61 @@ class File_Types extends externalFilesTests {
 		$this->assertIsBool( $obj->is_file_compatible() );
 		$this->assertIsBool( $obj->has_thumbs() );
 	}
+
+	/**
+	 * Return the file object of the test PDF.
+	 *
+	 * @return \ExternalFilesInMediaLibrary\ExternalFiles\File
+	 */
+	private function get_pdf_file_object(): \ExternalFilesInMediaLibrary\ExternalFiles\File {
+		\ExternalFilesInMediaLibrary\ExternalFiles\Import::get_instance()->add_url( self::get_test_file( 'pdf', 'http' ) );
+		$external_file_obj = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_file_by_url( self::get_test_file( 'pdf', 'http' ) );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $external_file_obj );
+		return $external_file_obj;
+	}
+
+	/**
+	 * Test that the cached file type object is only used, while the MIME type of the file is unchanged (e.g. it is
+	 * replaced by an image in the same request).
+	 *
+	 * @return void
+	 */
+	public function test_cache_follows_mime_type(): void {
+		$external_file_obj = $this->get_pdf_file_object();
+		$attachment_id     = $external_file_obj->get_id();
+
+		// the same object for the unchanged file.
+		$pdf = $external_file_obj->get_file_type_obj();
+		$this->assertSame( $pdf, \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_file( $attachment_id )->get_file_type_obj() );
+
+		// the file becomes an image.
+		wp_update_post(
+			array(
+				'ID'             => $attachment_id,
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+
+		// its file type is detected again.
+		$image = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_file( $attachment_id )->get_file_type_obj();
+		$this->assertNotSame( $pdf->get_name(), $image->get_name() );
+		$this->assertTrue( $image->has_thumbs() );
+	}
+
+	/**
+	 * Test that the cached file type object is removed with its attachment.
+	 *
+	 * @return void
+	 */
+	public function test_cache_forgets_deleted_attachment(): void {
+		$external_file_obj = $this->get_pdf_file_object();
+		$attachment_id     = $external_file_obj->get_id();
+		\ExternalFilesInMediaLibrary\ExternalFiles\File_Types::get_instance()->get_type_object_by_mime_type( 'application/pdf', $external_file_obj );
+
+		$property = new \ReflectionProperty( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::class, 'files' );
+		$this->assertArrayHasKey( $attachment_id, $property->getValue( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::get_instance() ) );
+
+		wp_delete_attachment( $attachment_id, true );
+		$this->assertArrayNotHasKey( $attachment_id, $property->getValue( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::get_instance() ) );
+	}
 }

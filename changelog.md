@@ -29,6 +29,8 @@
 - Fixed fatal error, if the update to version 5.2.3 or newer runs again after an interrupted update
 - Fixed deletion of synchronized files, which could not be loaded during a synchronization (e.g. because of a temporary error of their server)
 - Fixed temporary files of files, whose import has been prevented via the hook `efml_prevent_file_import`
+- Fixed post meta of files from lists of URLs and from Instant Images, which stayed after the restore or the switch to local hosting
+- Fixed file type of a file, whose MIME type has been changed in the same request
 - Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
 - Fixed temporary files of archives, which were not deleted
 - Fixed installation of plugins from the WordPress repository

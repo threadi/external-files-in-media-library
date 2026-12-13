@@ -486,7 +486,13 @@ class Files {
 			Sizes::RETRY_META,
 			Working_Copies::META,
 			Proxy::VERSION_META,
+			\ExternalFilesInMediaLibrary\Services\Url_List_Base::META_IMPORTED_FROM,
+			\ExternalFilesInMediaLibrary\ThirdParty\InstantImages::META_PROVIDER,
 		);
+
+		// the other post meta of the lists of URLs (e.g. their mapping of the fields) belong to the file of the list
+		// itself, not to an external file: they are intentionally not part of this list, so they are kept, if the
+		// file of a list is restored or switched to local.
 
 		/**
 		 * Filter the list of post meta keys of this plugin, which are protected against manual changes.

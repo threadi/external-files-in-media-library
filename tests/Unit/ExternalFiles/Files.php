@@ -312,4 +312,22 @@ class Files extends externalFilesTests {
 		$this->assertEquals( $sources, $files_obj->get_image_srcset( $sources, array( 300, 200 ), '', $image_meta, $attachment_id ) );
 		$this->assertEquals( $image_meta, $files_obj->check_srcset_meta( $image_meta, array( 300, 200 ), '', $attachment_id ) );
 	}
+
+	/**
+	 * Test that the list of post meta of external files contains the post meta of imports from lists of URLs and
+	 * of Instant Images, but not the post meta of the files of the lists themselves.
+	 *
+	 * @return void
+	 */
+	public function test_meta_keys_of_imports(): void {
+		$meta_keys = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_meta_keys();
+
+		// post meta of external files.
+		$this->assertContains( \ExternalFilesInMediaLibrary\Services\Url_List_Base::META_IMPORTED_FROM, $meta_keys );
+		$this->assertContains( \ExternalFilesInMediaLibrary\ThirdParty\InstantImages::META_PROVIDER, $meta_keys );
+
+		// post meta of the files of lists, which must be kept, if the file of a list is restored.
+		$this->assertNotContains( \ExternalFilesInMediaLibrary\Services\Url_List_Base::META_MAPPING, $meta_keys );
+		$this->assertNotContains( \ExternalFilesInMediaLibrary\Services\Url_List_Base::META_TEMPORARY, $meta_keys );
+	}
 }
