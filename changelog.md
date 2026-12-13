@@ -25,6 +25,7 @@
 - Fixed missing button to add an external file in the browser uploader for users without the permission for real imports
 - Fixed external URL of images in their metadata and in the REST API, although the proxy is used for them
 - Fixed downloads of WooCommerce products from the external URL, although the proxy is used for their file type
+- Fixed fatal error, if the update to version 5.2.3 or newer runs again after an interrupted update
 - Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
 - Fixed temporary files of archives, which were not deleted
 - Fixed installation of plugins from the WordPress repository

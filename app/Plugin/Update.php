@@ -406,11 +406,17 @@ class Update {
 	 * @return void
 	 */
 	private function version523(): void {
-		// encrypt the global Dropbox token.
+		// get the global Dropbox token.
 		$data = get_option( 'efml_dropbox_access_tokens', array() );
-		if ( ! empty( $data ) ) {
-			update_option( 'efml_dropbox_access_tokens', Crypt::get_instance()->encrypt( Helper::get_json( $data ), DropBox::ACCESS_TOKENS_OPTION_CONTEXT ) );
+
+		// bail if it is not saved as array, as versions before 5.2.3 have done it: it is empty or encrypted already
+		// (e.g. if this update has run before, but the request has ended before the new version has been saved).
+		if ( empty( $data ) || ! is_array( $data ) ) {
+			return;
 		}
+
+		// encrypt it.
+		update_option( 'efml_dropbox_access_tokens', Crypt::get_instance()->encrypt( Helper::get_json( $data ), DropBox::ACCESS_TOKENS_OPTION_CONTEXT ) );
 	}
 
 	/**
