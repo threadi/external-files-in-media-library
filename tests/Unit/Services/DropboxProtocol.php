@@ -307,7 +307,8 @@ class DropboxProtocol extends externalFilesTests {
 	 */
 	public function test_missing_path(): void {
 		$this->assertSame( array(), $this->get_files( 'DropBox/Missing/File.jpg' ) );
-		$this->assertNotEmpty( \ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->get_logs( '/Missing/File.jpg', 'error' ) );
+		// the error is logged for the URL, so the link to the log in the error message shows it.
+		$this->assertNotEmpty( \ExternalFilesInMediaLibrary\Plugin\Log::get_instance()->get_logs( 'DropBox/Missing/File.jpg', 'error' ) );
 	}
 
 	/**

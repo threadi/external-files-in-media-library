@@ -29,6 +29,7 @@
 - Fixed downloads of WooCommerce products from the external URL, although the proxy is used for their file type
 - Fixed fatal error, if the update to version 5.2.3 or newer runs again after an interrupted update
 - Fixed deletion of synchronized files, which could not be loaded during a synchronization (e.g. because of a temporary error of their server)
+- Fixed deletion of all files of an external source, which could not be read during its synchronization, if another external source has been synchronized before in the same request (e.g. via WP-Cron)
 - Fixed temporary files of files, whose import has been prevented via the hook `efml_prevent_file_import`
 - Fixed post meta of files from lists of URLs and from Instant Images, which stayed after the restore or the switch to local hosting
 - Fixed file type of a file, whose MIME type has been changed in the same request
@@ -47,6 +48,9 @@
 - Fixed missing log entries for errors of DropBox during the listing of directories and the check of the access token without the debug mode
 - Fixed error during the listing of DropBox directories and the check of the access token, if a folder does not exist or DropBox is not reachable
 - Fixed exports to DropBox, which could wait endlessly for an answer of DropBox
+- Fixed errors during imports and synchronizations from DropBox, if DropBox is not reachable or answers with a server error: they are logged and the import in the background continues
+- Fixed errors during the download of single files from DropBox (e.g. for the proxy), if a file does not exist anymore or DropBox is not reachable
+- Fixed link to the log for errors during the import of a DropBox file and the error message in its log entry
 
 ## [6.1.0] - 05.12.2026
 

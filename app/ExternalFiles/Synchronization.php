@@ -643,8 +643,10 @@ class Synchronization extends Tools_Base {
 		// mark the external source as actually synchronized (e.g. for the import runs).
 		$this->running_term_id = $term_id;
 
-		// and run the import of this directory.
+		// and run the import of this directory: only a run of this import counts for it, not one of a previous
+		// synchronization in this request (e.g. of another external source via WP-Cron).
 		$import_runs = Import_Runs::get_instance();
+		$import_runs->reset_started_run_id();
 		try {
 			$import_result = $import->add_url( $url );
 			$run_id        = $import_runs->get_started_run_id();

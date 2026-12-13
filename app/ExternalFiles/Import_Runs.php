@@ -409,6 +409,20 @@ class Import_Runs {
 	}
 
 	/**
+	 * Forget the run, which has been started or resumed by the last call of start() in this request.
+	 *
+	 * A synchronization calls it before its import: otherwise it would use the run of a previous synchronization in
+	 * the same request (e.g. of another external source via WP-Cron), if its own import does not start a run.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return void
+	 */
+	public function reset_started_run_id(): void {
+		$this->started_run_id = 0;
+	}
+
+	/**
 	 * Start the export of the local files in the media library to the external sources.
 	 *
 	 * The files are listed page by page and added as entries of the run to the queue. They are exported one by

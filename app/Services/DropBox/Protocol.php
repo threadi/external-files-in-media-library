@@ -21,9 +21,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Services\DropBox;
-use GuzzleHttp\Exception\ClientException;
 use Spatie\Dropbox\Client;
-use Spatie\Dropbox\Exceptions\BadRequest;
 use WP_Filesystem_Base;
 use WP_User;
 
@@ -128,12 +126,13 @@ class Protocol extends Protocol_Base {
 		// get the path in DropBox.
 		$url = $this->get_dropbox_path();
 
-		// if the URL is only "/", get all files from DropBox.
-		if ( '/' === $url ) {
-			$entries = $this->get_entries_of_folder( $client, '/' );
-		} else {
-			// get the data for a single file or folder.
-			try {
+		// get the entries: errors of DropBox (e.g. a missing file) and network errors must not break the request.
+		try {
+			if ( '/' === $url ) {
+				// if the URL is only "/", get all files from DropBox.
+				$entries = $this->get_entries_of_folder( $client, '/' );
+			} else {
+				// get the data for a single file or folder.
 				$metadata = $client->getMetadata( $url );
 
 				// get all files of a folder (also from its subfolders), otherwise use the single file.
@@ -142,20 +141,23 @@ class Protocol extends Protocol_Base {
 				} else {
 					$entries[] = $metadata;
 				}
-			} catch ( ClientException | BadRequest $e ) {
-				// log this event.
-				Log::get_instance()->create( __( 'Error during request of DropBox file:', 'external-files-in-media-library' ) . ' <code>' . wp_json_encode( $e ) . '</code>', $url, 'error' );
-
-				// create the error entry.
-				$error_obj = new Url_Result();
-				/* translators: %1$s will be replaced by a URL. */
-				$error_obj->set_result_text( sprintf( __( 'Error during request of DropBox file. Check the <a href="%1$s" target="_blank">log</a> for detailed information.', 'external-files-in-media-library' ), Helper::get_log_url( $this->get_url() ) ) );
-				$error_obj->set_url( $this->get_url() );
-				$error_obj->set_error( true );
-
-				// add the error object to the list of errors.
-				Results::get_instance()->add( $error_obj );
 			}
+		} catch ( Exception $e ) {
+			// log this event.
+			Log::get_instance()->create( __( 'Error during request of DropBox file:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_url(), 'error' );
+
+			// create the error entry.
+			$error_obj = new Url_Result();
+			/* translators: %1$s will be replaced by a URL. */
+			$error_obj->set_result_text( sprintf( __( 'Error during request of DropBox file. Check the <a href="%1$s" target="_blank">log</a> for detailed information.', 'external-files-in-media-library' ), Helper::get_log_url( $this->get_url() ) ) );
+			$error_obj->set_url( $this->get_url() );
+			$error_obj->set_error( true );
+
+			// add the error object to the list of errors.
+			Results::get_instance()->add( $error_obj );
+
+			// do nothing more.
+			return array();
 		}
 
 		// bail if "file_data" is empty (e.g., if error occurred).
@@ -244,7 +246,10 @@ class Protocol extends Protocol_Base {
 					// do nothing more.
 					return array();
 				}
-			} catch ( Error $e ) {
+			} catch ( Error | Exception $e ) {
+				// clean up the tmp file (e.g. if the connection has been lost during the download).
+				$wp_filesystem->delete( $results['tmp-file'] );
+
 				// create the error entry.
 				$error_obj = new Url_Result();
 				/* translators: %1$s will be replaced by a URL. */
@@ -414,7 +419,7 @@ class Protocol extends Protocol_Base {
 		try {
 			$metadata = $client->getMetadata( $path );
 			return isset( $metadata['.tag'] ) && 'folder' === $metadata['.tag'];
-		} catch ( ClientException | BadRequest $e ) {
+		} catch ( Exception $e ) {
 			// the error is logged by the import of the URL.
 			return false;
 		}
@@ -439,8 +444,8 @@ class Protocol extends Protocol_Base {
 		// get the page from DropBox.
 		try {
 			$result = '' === $cursor ? $client->listFolder( $this->get_dropbox_path(), $this->is_subdirectories_enabled() ) : $client->listFolderContinue( $cursor );
-		} catch ( ClientException | BadRequest $e ) {
-			// log this event.
+		} catch ( Exception $e ) {
+			// log this event (also network errors, so the run is not stopped).
 			Log::get_instance()->create( __( 'Error during request of DropBox file:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_url(), 'error', 0, Import::get_instance()->get_identifier() );
 			return false;
 		}
@@ -535,6 +540,9 @@ class Protocol extends Protocol_Base {
 		// get the DropBox object.
 		$dropbox_obj = DropBox::get_instance();
 
+		// remember the URL for the log.
+		$file_url = $url;
+
 		// cleanup the URL.
 		$url = (string) preg_replace( '#^' . preg_quote( $dropbox_obj->get_name(), '#' ) . '(/' . preg_quote( $dropbox_obj->get_name(), '#' ) . '(?=/))?#i', '', $url );
 
@@ -546,8 +554,16 @@ class Protocol extends Protocol_Base {
 			return false;
 		}
 
-		// get the file from DropBox.
-		$stream = $client->download( $url );
+		// get the file from DropBox (e.g. a deleted file or a network error must not break the request).
+		try {
+			$stream = $client->download( $url );
+		} catch ( Exception $e ) {
+			// log this event.
+			Log::get_instance()->create( __( 'Error during download of DropBox file:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $file_url, 'error' );
+
+			// return false as we got no file.
+			return false;
+		}
 
 		// get the tmp file name.
 		$tmp_file_name = wp_tempnam();
