@@ -643,7 +643,7 @@ class File {
 	 *
 	 * Runs with the filter, which disables the check for unsafe URLs, if requests to private networks are allowed.
 	 *
-	 * @since 6.1.1 Available since 6.1.1 (before part of add_to_proxy()).
+	 * @since 6.2.0 Available since 6.2.0 (before part of add_to_proxy()).
 	 *
 	 * @return void
 	 */
@@ -1491,7 +1491,7 @@ class File {
 	 * Otherwise, WordPress checks each URL (also each redirect) directly before its request: addresses in private or
 	 * reserved networks are rejected, addresses of this website are allowed.
 	 *
-	 * @since 6.1.1 Only if requests to private networks are allowed (see Helper::is_private_network_allowed()).
+	 * @since 6.2.0 Only if requests to private networks are allowed (see Helper::is_private_network_allowed()).
 	 *
 	 * @param array<string,mixed> $parsed_args List of args for URL request.
 	 *

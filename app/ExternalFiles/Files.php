@@ -1361,7 +1361,7 @@ class Files {
 		}
 
 		// use the URL of this website instead of the URL on the external source (e.g. for metadata, which has not
-		// been changed by the update to 6.1.1 yet).
+		// been changed by the update to 6.2.0 yet).
 		$data = $this->replace_external_url_in_metadata( $data, absint( $attachment_id ) );
 
 		// bail if attachment pages are not disabled.
@@ -1388,11 +1388,11 @@ class Files {
 	 * Replace the URL of the external source in the entry "file" of the metadata of an external file by the URL,
 	 * which this website uses for it (e.g. the URL of the proxy).
 	 *
-	 * Versions before 6.1.1 saved the URL on the external source there. The metadata is part of public outputs (e.g.
+	 * Versions before 6.2.0 saved the URL on the external source there. The metadata is part of public outputs (e.g.
 	 * "media_details" in the REST API), where this URL must not appear while the proxy is used for the file. Other
 	 * values (e.g. the relative path of a local or an exported file) are not changed.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param array<string,mixed> $metadata      The metadata.
 	 * @param int                 $attachment_id The attachment ID.
@@ -1939,7 +1939,7 @@ class Files {
 		$import_obj->set_fields( $fields );
 
 		// run the import: this hook is used by code, which checks the permission itself, so the protocols do not
-		// check the capability of their service (as before version 6.1.1).
+		// check the capability of their service (as before version 6.2.0).
 		$import_obj->set_permission_checked_by_caller( true );
 		try {
 			$import_obj->add_url( $url );

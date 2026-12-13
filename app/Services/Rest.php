@@ -301,7 +301,7 @@ class Rest extends Service_Base implements Service {
 	 *
 	 * Runs with the filters for the requests (see get_directory_listing()).
 	 *
-	 * @since 6.1.1 Available since 6.1.1 (before part of get_directory_listing()).
+	 * @since 6.2.0 Available since 6.2.0 (before part of get_directory_listing()).
 	 *
 	 * @param string $directory The URL.
 	 *
@@ -749,7 +749,7 @@ class Rest extends Service_Base implements Service {
 	 * Otherwise, WordPress checks each URL (also each redirect) directly before its request: addresses in private or
 	 * reserved networks are rejected, addresses of this website are allowed.
 	 *
-	 * @since 6.1.1 Only if requests to private networks are allowed (see Helper::is_private_network_allowed()).
+	 * @since 6.2.0 Only if requests to private networks are allowed (see Helper::is_private_network_allowed()).
 	 *
 	 * @param array<string,mixed> $parsed_args List of args for URL request.
 	 *

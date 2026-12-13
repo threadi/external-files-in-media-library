@@ -433,7 +433,7 @@ class Http extends Protocol_Base {
 					 * Run tasks for a file, which is listed on the external source, but could not be loaded (e.g. as
 					 * its server answers with an error). A synchronization keeps its existing file then.
 					 *
-					 * @since 6.1.1 Available since 6.1.1.
+					 * @since 6.2.0 Available since 6.2.0.
 					 *
 					 * @param string $url The URL of the file.
 					 */

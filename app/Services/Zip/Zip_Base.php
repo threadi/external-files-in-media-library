@@ -43,7 +43,7 @@ class Zip_Base {
 	 *
 	 * So an archive is only loaded once per request, also if several files of it are used.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $archive The path or URL of the archive.
 	 *
@@ -60,7 +60,7 @@ class Zip_Base {
 	/**
 	 * Save the local copy of the given archive for this request and delete it at the end of the request.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $archive The path or URL of the archive.
 	 * @param string $path    The path of the local copy.
@@ -78,7 +78,7 @@ class Zip_Base {
 	 * Only files in the directory for temporary files are deleted, so an original file is never deleted, also if a
 	 * protocol returns it instead of a copy.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $path The path of the temporary file.
 	 *
@@ -102,7 +102,7 @@ class Zip_Base {
 	/**
 	 * Delete the temporary files of the archives used in this request.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */

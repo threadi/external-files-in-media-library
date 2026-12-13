@@ -75,7 +75,7 @@ class File_Types {
 	/**
 	 * Forget the file type object of the given attachment (e.g. as it is deleted).
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *

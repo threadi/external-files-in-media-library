@@ -771,7 +771,7 @@ class Import extends Directory_Listing_Base {
 	/**
 	 * Delete the temporary file of the given file data, which will not be imported.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param array<string,mixed> $file_data The file data.
 	 *
@@ -791,7 +791,7 @@ class Import extends Directory_Listing_Base {
 	 * Return whether the import of the given URL has been prevented on purpose in this request (e.g. by the limits
 	 * of the file size or of the file types), and not by an error.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $url The URL.
 	 *
@@ -955,7 +955,7 @@ class Import extends Directory_Listing_Base {
 	 * import of WooCommerce), so the protocols do not check the capability of their service again. Reset it after
 	 * the import.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param bool $checked True if the permission has been checked by the caller.
 	 *
@@ -968,7 +968,7 @@ class Import extends Directory_Listing_Base {
 	/**
 	 * Return whether the calling code has checked the permission for the actual import itself.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return bool
 	 */

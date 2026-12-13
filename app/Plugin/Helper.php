@@ -24,7 +24,7 @@ class Helper {
 	/**
 	 * Name of the option, which allows requests to private or reserved networks.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 */
 	public const OPTION_PRIVATE_NETWORKS = 'efml_allow_private_networks';
 
@@ -1396,7 +1396,7 @@ class Helper {
 	 * Remove the credentials from the given URL (e.g. "ftp://user:password@example.com/file.pdf" →
 	 * "ftp://example.com/file.pdf"), e.g. for outputs of the REST API and the abilities.
 	 *
-	 * @since 6.1.1 Available since 6.1.1 (before only in the abilities).
+	 * @since 6.2.0 Available since 6.2.0 (before only in the abilities).
 	 *
 	 * @param string $url The URL.
 	 *
@@ -1409,10 +1409,10 @@ class Helper {
 	/**
 	 * Return whether requests for files to private or reserved networks are allowed.
 	 *
-	 * Installations from before version 6.1.1 keep the behavior of their version (allowed), new installations
+	 * Installations from before version 6.2.0 keep the behavior of their version (allowed), new installations
 	 * have it disabled. Addresses of this website are always allowed by WordPress.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return bool
 	 */
@@ -1422,7 +1422,7 @@ class Helper {
 		/**
 		 * Filter whether requests for files to private or reserved networks are allowed.
 		 *
-		 * @since 6.1.1 Available since 6.1.1.
+		 * @since 6.2.0 Available since 6.2.0.
 		 *
 		 * @param bool $allowed True if they are allowed.
 		 */

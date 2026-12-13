@@ -354,7 +354,7 @@ class Local extends Service_Base implements Service {
 	 * The import of local files only allows files in this directory (see the hook "efml_file_base"), so the listing
 	 * of local directories shows only them, too.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param bool   $result The result - should be true to prevent the usage.
 	 * @param string $path   The path of the file or directory.

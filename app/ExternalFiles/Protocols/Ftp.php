@@ -684,7 +684,7 @@ class Ftp extends Protocol_Base {
 	/**
 	 * Return the name of the service, whose capability is needed to import files with this protocol.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return string
 	 */

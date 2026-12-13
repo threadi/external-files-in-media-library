@@ -102,7 +102,7 @@ class MetadataFile extends externalFilesTests {
 	}
 
 	/**
-	 * Save the metadata of the given file as versions before 6.1.1 have done it: with the URL on the external
+	 * Save the metadata of the given file as versions before 6.2.0 have done it: with the URL on the external
 	 * source as file.
 	 *
 	 * @param \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj The file.
@@ -193,7 +193,7 @@ class MetadataFile extends externalFilesTests {
 	}
 
 	/**
-	 * Test that the update to 6.1.1 changes the saved metadata of older versions.
+	 * Test that the update to 6.2.0 changes the saved metadata of older versions.
 	 *
 	 * @return void
 	 */

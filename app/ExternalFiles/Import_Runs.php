@@ -414,7 +414,7 @@ class Import_Runs {
 	 * A synchronization calls it before its import: otherwise it would use the run of a previous synchronization in
 	 * the same request (e.g. of another external source via WP-Cron), if its own import does not start a run.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */

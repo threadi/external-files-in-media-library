@@ -765,7 +765,7 @@ class Protocol_Base {
 	 * their imports must check the capability of the service: protocols of services override this method.
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
-	 * @since 6.1.1 Checks the capability of the service from get_service_name_for_permission(), if it returns one.
+	 * @since 6.2.0 Checks the capability of the service from get_service_name_for_permission(), if it returns one.
 	 *
 	 * @return bool
 	 */
@@ -787,7 +787,7 @@ class Protocol_Base {
 	 *
 	 * An empty string means that the protocol does not need the capability of a service (e.g. HTTP).
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return string
 	 */
@@ -799,11 +799,11 @@ class Protocol_Base {
 	 * Return whether files of the given service could be imported in the actual request.
 	 *
 	 * This is the case for logged-in users with the capability of this service and for every request without a
-	 * logged-in user (e.g. the proxy, cron, WP CLI and scheduled synchronizations), like before version 6.1.1: the
+	 * logged-in user (e.g. the proxy, cron, WP CLI and scheduled synchronizations), like before version 6.2.0: the
 	 * entries for users (forms, REST API, abilities) require a login anyway. Code, which checks the permission itself
 	 * (e.g. the hook "efml_add_url"), could mark this via Import::set_permission_checked_by_caller().
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $service_name The name of the service.
 	 *
@@ -826,9 +826,9 @@ class Protocol_Base {
 		 * Filter whether files could be imported with this protocol in the actual request.
 		 *
 		 * Return true to allow the import of URLs of this protocol for users without the capability of its service,
-		 * like before version 6.1.1.
+		 * like before version 6.2.0.
 		 *
-		 * @since 6.1.1 Available since 6.1.1.
+		 * @since 6.2.0 Available since 6.2.0.
 		 *
 		 * @param bool          $allowed      True if the import is allowed.
 		 * @param Protocol_Base $protocol_obj The protocol object.

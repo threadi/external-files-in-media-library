@@ -61,7 +61,7 @@ class Uninstall {
 	/**
 	 * Name of the parameter of the request, which deletes the plugin nevertheless (with a nonce as value).
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 */
 	public const FORCE_PARAMETER = 'efml_force_uninstall';
 
@@ -182,7 +182,7 @@ class Uninstall {
 	 *
 	 * Files, which are left, stay as they are: nothing is deleted on the external sources.
 	 *
-	 * @since 6.1.1 Available since 6.1.1 (before part of run_for_site()).
+	 * @since 6.2.0 Available since 6.2.0 (before part of run_for_site()).
 	 *
 	 * @param float $deadline The time until which the files could be restored.
 	 *
@@ -232,7 +232,7 @@ class Uninstall {
 	/**
 	 * Return whether the user deletes the plugin nevertheless, although not all files could be restored.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return bool
 	 */
@@ -250,7 +250,7 @@ class Uninstall {
 	 * Nothing has been deleted until now: the plugin stays installed (and deactivated). The files, which have been
 	 * restored, stay restored, so each try continues the work. The user could also delete the plugin nevertheless.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param int $remaining The number of files, which are left.
 	 *
@@ -309,7 +309,7 @@ class Uninstall {
 	/**
 	 * Remove the data of this plugin on the actual website.
 	 *
-	 * @since 6.1.1 Available since 6.1.1 (before only for the actual website in the method run()).
+	 * @since 6.2.0 Available since 6.2.0 (before only for the actual website in the method run()).
 	 *
 	 * @return void
 	 */
@@ -488,7 +488,7 @@ class Uninstall {
 	 * Return the IDs of the next external files after the given ID (100 at most), so they are processed in blocks
 	 * instead of loading all of them at once.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param int $after_id The ID after which the files are returned.
 	 *

@@ -357,7 +357,7 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		$import->set_fields( $fields );
 
 		// add the image: the importer of WooCommerce has checked the permission of the user, so the protocols do not
-		// check the capability of their service (as before version 6.1.1).
+		// check the capability of their service (as before version 6.2.0).
 		$import->set_permission_checked_by_caller( true );
 		try {
 			$result = $import->add_url( (string) $data['raw_image_id'] );
@@ -442,7 +442,7 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		// loop through the list.
 		foreach ( $data['raw_gallery_image_ids'] as $index => $url ) {
 			// add the image: the importer of WooCommerce has checked the permission of the user, so the protocols do
-			// not check the capability of their service (as before version 6.1.1).
+			// not check the capability of their service (as before version 6.2.0).
 			Import::get_instance()->set_permission_checked_by_caller( true );
 			try {
 				$url_added = Import::get_instance()->add_url( $url );
@@ -674,7 +674,7 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 	 * - Files, which are saved privately or could not be loaded by a browser, are delivered via a signed URL with
 	 *   short validity, if their service supports it, otherwise from the cache of our proxy.
 	 * - Files, whose file type uses the proxy, are delivered from the cache of our proxy, so the browser does not
-	 *   load them from their external source (since 6.1.1).
+	 *   load them from their external source (since 6.2.0).
 	 * - Other external files are delivered from their external URL.
 	 *
 	 * @since 6.0.0 Available since 6.0.0.

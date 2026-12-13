@@ -212,7 +212,7 @@ class Settings {
 	/**
 	 * Return the hint about the files during the uninstallation of this plugin.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return string
 	 */

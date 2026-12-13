@@ -44,7 +44,7 @@ class PrivateNetworks extends externalFilesTests {
 	}
 
 	/**
-	 * Test that a missing option means "allowed", like before version 6.1.1 (e.g. directly after an update).
+	 * Test that a missing option means "allowed", like before version 6.2.0 (e.g. directly after an update).
 	 *
 	 * @return void
 	 */

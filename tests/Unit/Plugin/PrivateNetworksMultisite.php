@@ -99,7 +99,7 @@ class PrivateNetworksMultisite extends externalFilesTests {
 	}
 
 	/**
-	 * Test that a website of a network, whose main website has been installed before 6.1.1 without a saved setting,
+	 * Test that a website of a network, whose main website has been installed before 6.2.0 without a saved setting,
 	 * keeps the former behavior.
 	 *
 	 * @return void

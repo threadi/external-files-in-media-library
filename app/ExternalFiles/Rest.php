@@ -142,7 +142,7 @@ class Rest {
 	 *
 	 * Supports "fields" (like the import dialog) and, as documented, "login" and "password" (like WP CLI).
 	 *
-	 * @since 6.1.1 Available since 6.1.1 (before only "fields" has been used).
+	 * @since 6.2.0 Available since 6.2.0 (before only "fields" has been used).
 	 *
 	 * @param array<string,mixed> $params The parameters of the request.
 	 *

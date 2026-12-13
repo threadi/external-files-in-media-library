@@ -474,6 +474,9 @@ body.easy-dialog-for-wordpress.wp-core-ui .easy-dialog button.efml-help-button {
 
 body.eml-file-synced #delete-action { display: none }
 
+/* hide the checkbox for bulk actions of synchronized files, which could not be deleted (see Synchronization::show_sync_info_in_table()) */
+#the-list tr:has(.efml-sync-protected) > .check-column input { display: none }
+
 .eml-switch-toggle {
 	display: inline-block;
 	background: #dcdcde;

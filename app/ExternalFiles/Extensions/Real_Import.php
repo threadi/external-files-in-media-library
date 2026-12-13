@@ -121,7 +121,7 @@ class Real_Import extends Extension_Base {
 	 * Requests without a logged-in user (e.g. cron and WP CLI) could do it as before: their options come from
 	 * imports, queue entries or external sources, which have been checked when a user saved them.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return bool
 	 */
@@ -142,7 +142,7 @@ class Real_Import extends Extension_Base {
 	 * see it. Options, which are set during the processing (e.g. from a queue entry or the setting of an external
 	 * source during a synchronization), are not affected.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */
@@ -169,7 +169,7 @@ class Real_Import extends Extension_Base {
 	 *
 	 * Form data of REST API requests is also part of $_POST, which is read by the hooks of this extension.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param mixed $response The response.
 	 *

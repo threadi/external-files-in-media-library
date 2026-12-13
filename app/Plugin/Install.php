@@ -198,7 +198,7 @@ class Install {
 	 * for the network or for a new website): it uses the setting of the main website (see
 	 * get_private_networks_default_for_new_site()).
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */
@@ -220,7 +220,7 @@ class Install {
 	 * Websites with a saved version of the plugin are installations of older versions: they keep the former behavior
 	 * (allowed). Other websites are new installations.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return int
 	 */
@@ -238,10 +238,10 @@ class Install {
 	 * Return the setting for requests to private networks for a website, on which this plugin runs for the first time.
 	 *
 	 * New installations have them disabled. A website of a multisite, which is not the main website, uses the setting
-	 * of the main website: in a network, in which this plugin has been used before version 6.1.1, all websites keep
+	 * of the main website: in a network, in which this plugin has been used before version 6.2.0, all websites keep
 	 * the former behavior (also new websites), in a newer network they are disabled for all websites.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return int
 	 */

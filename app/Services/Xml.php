@@ -116,7 +116,7 @@ class Xml extends Url_List_Base {
 	 * ("xhtml:link") are allowed from the HTML namespace. Files with a DOCTYPE, a stylesheet or invalid XML are
 	 * not accepted, as the import does not read them either.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $file The path to the file.
 	 *
@@ -176,7 +176,7 @@ class Xml extends Url_List_Base {
 	/**
 	 * Return whether the actual element of the reader is safe.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param XMLReader $reader The reader, positioned on an element.
 	 *

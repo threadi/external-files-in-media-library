@@ -2872,7 +2872,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 	 * content, which browsers execute (e.g. XML with HTML or SVG elements), so they are only accepted, if their
 	 * content is safe. Files of this format, which are allowed by WordPress or other plugins anyway, are not checked.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param array<string,mixed> $file The data of the uploaded file.
 	 *
@@ -2919,7 +2919,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 	/**
 	 * Return whether the given extension is allowed for uploads without this service.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $extension The file extension.
 	 *
@@ -2959,7 +2959,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 	 *
 	 * Formats which browsers could execute override this method.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $file The path to the file.
 	 *

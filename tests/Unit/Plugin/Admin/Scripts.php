@@ -21,6 +21,14 @@ use WP_Screen;
  */
 class Scripts extends externalFilesTests {
 	/**
+	 * The handle of the script for the command palette of WordPress.
+	 *
+	 * The command palette is available on every page of the backend, so its script is loaded on every page and is
+	 * not part of the other tests (see test_command_palette_on_every_page()).
+	 */
+	private const COMMAND_PALETTE = 'external-files-in-media-library-commands';
+
+	/**
 	 * Prepare each test: an administrator without hints of this plugin.
 	 *
 	 * @return void
@@ -82,7 +90,8 @@ class Scripts extends externalFilesTests {
 	}
 
 	/**
-	 * Return the added scripts and styles of this plugin, including its libraries.
+	 * Return the added scripts and styles of this plugin, including its libraries, except the script for the command
+	 * palette.
 	 *
 	 * @return array<int,string>
 	 */
@@ -91,7 +100,7 @@ class Scripts extends externalFilesTests {
 		foreach ( array( 'js' => wp_scripts(), 'css' => wp_styles() ) as $type => $dependencies ) {
 			foreach ( $dependencies->queue as $handle ) {
 				$src = (string) ( $dependencies->registered[ $handle ]->src ?? '' );
-				if ( str_starts_with( $src, Helper::get_plugin_url() ) ) {
+				if ( self::COMMAND_PALETTE !== $handle && str_starts_with( $src, Helper::get_plugin_url() ) ) {
 					$handles[] = $type . ':' . $handle;
 				}
 			}
@@ -123,6 +132,23 @@ class Scripts extends externalFilesTests {
 	public function test_no_scripts_on_other_pages(): void {
 		$this->assertSame( array(), $this->get_scripts_for_page( 'edit.php' ) );
 		$this->assertSame( array(), $this->get_scripts_for_page( 'index.php' ) );
+	}
+
+	/**
+	 * Test that the script for the command palette is loaded on every page: the command palette of WordPress is
+	 * available everywhere.
+	 *
+	 * @return void
+	 */
+	public function test_command_palette_on_every_page(): void {
+		// bail if the scripts have not been built (e.g. without "npm run build").
+		if ( ! file_exists( Helper::get_plugin_path() . 'js/commands/commands.asset.php' ) ) {
+			$this->markTestSkipped( 'The script for the command palette has not been built.' );
+		}
+
+		set_current_screen( 'edit.php' );
+		do_action( 'admin_enqueue_scripts', 'edit.php' );
+		$this->assertTrue( wp_script_is( self::COMMAND_PALETTE ) );
 	}
 
 	/**

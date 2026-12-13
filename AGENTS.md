@@ -127,7 +127,7 @@ External source (term of the taxonomy `edlfw_archive` of easy-directory-listing,
   - The hint about an old PHP version as a dismissible notice on every page of the backend (`Admin::check_php()`) instead of a test in Site Health, as not every user looks into Site Health.
 - **Useful without configuration.** A new feature works with its defaults; users who do not use it see nothing new. Existing users keep their behaviour after an update (principle 1); a new option which changes something visible is off for them.
 - **Notices only where the user acts.** A hint appears on the page it belongs to (e.g. the media library or the settings of the plugin), is dismissible and disappears when its reason is gone. Checks of the environment (PHP version, file system, configuration) belong to Site Health; an admin notice on every page only if the plugin cannot work otherwise.
-- **Scripts and styles only on the screens which need them**, never on every admin page (see also principle 6).
+- **Scripts and styles only on the screens which need them**, never on every admin page (see also principle 6). The script for the command palette is the only one on every page, as the command palette of WordPress is available everywhere.
 - **Words of WordPress.** Labels use the terms of WordPress ("Media Library", "Add New", "Bulk actions") and describe the result in the language of the user, not the technique.
 
 ## Export (critical)

@@ -37,14 +37,14 @@ class Update {
 	/**
 	 * Name of the event in WP-Cron, which continues the migration of the metadata of external files.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 */
 	public const CRON_METADATA_FILE = 'efml_update_metadata_file';
 
 	/**
 	 * Name of the option with the last attachment ID, whose metadata has been migrated (only while it runs).
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 */
 	public const OPTION_METADATA_FILE = 'efml_update_metadata_file_last_id';
 
@@ -156,8 +156,8 @@ class Update {
 			if ( version_compare( $db_plugin_version, '6.1.0', '<' ) ) {
 				$this->version610();
 			}
-			if ( version_compare( $db_plugin_version, '6.1.1', '<' ) ) {
-				$this->version611();
+			if ( version_compare( $db_plugin_version, '6.2.0', '<' ) ) {
+				$this->version620();
 			}
 
 			// install the schedules, which are new in this version (or have been missing).
@@ -565,11 +565,11 @@ class Update {
 	}
 
 	/**
-	 * To run on the update to version 6.1.1 or newer.
+	 * To run on the update to version 6.2.0 or newer.
 	 *
 	 * @return void
 	 */
-	private function version611(): void {
+	private function version620(): void {
 		// remove the URLs on the external sources from the metadata of external files (continued via WP-Cron, if
 		// it does not fit into this request).
 		$this->migrate_metadata_file( 10 );
@@ -579,12 +579,12 @@ class Update {
 	 * Replace the URL on the external source in the entry "file" of the metadata of external files by the URL,
 	 * which this website uses for them (e.g. the URL of the proxy).
 	 *
-	 * Versions before 6.1.1 saved the URL on the external source there, which is part of public outputs (e.g.
+	 * Versions before 6.2.0 saved the URL on the external source there, which is part of public outputs (e.g.
 	 * "media_details" in the REST API). Until the migration is complete, the metadata is changed during its output
 	 * (see Files::get_attachment_metadata()). The metadata is saved without the hooks of WordPress, as nothing else
 	 * changes for the file. If the time is not sufficient, the migration is continued via WP-Cron.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param int $time_limit The time in seconds for this part of the migration.
 	 *
@@ -645,7 +645,7 @@ class Update {
 	/**
 	 * Continue the migration of the metadata of external files via WP-Cron.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */
@@ -657,7 +657,7 @@ class Update {
 	 * Plan the event to continue the migration of the metadata again, if it is not complete (e.g. after the
 	 * activation of this plugin).
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */

@@ -794,7 +794,7 @@ class Queue extends Extension_Base {
 	 * checks now, which its import would run in this request: the permission of the user for its protocol and, for
 	 * local files, the allowed base directory. URLs without a known protocol are added as before.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string                            $url    The URL.
 	 * @param array<string,array<string,mixed>> $fields The fields for the URL.

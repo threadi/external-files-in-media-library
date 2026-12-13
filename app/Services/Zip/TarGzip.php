@@ -158,7 +158,7 @@ class TarGzip extends Zip_Base {
 	 * The archive is read once without saving its content. If the free disk space could not be detected, the
 	 * archive is extracted as before.
 	 *
-	 * @since 6.1.1 Available since 6.1.1.
+	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @param string $file The path to the .tar.gz file.
 	 *
@@ -180,7 +180,7 @@ class TarGzip extends Zip_Base {
 		/**
 		 * Filter the maximum size in bytes of an extracted .tar.gz archive.
 		 *
-		 * @since 6.1.1 Available since 6.1.1.
+		 * @since 6.2.0 Available since 6.2.0.
 		 * @param int     $max_size The maximum size (the free disk space with a reserve of 100 MB).
 		 * @param TarGzip $instance The actual object.
 		 */

@@ -1,11 +1,11 @@
 # Changelog
 
-## [6.1.1] - unreleased
+## [6.2.0] - unreleased
 
 ### Added
 
 - Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
-- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size` and `efml_listed_file_not_loaded`
+- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size`, `efml_listed_file_not_loaded` and `efml_statistics_batch_size`
 
 ### Changed
 
@@ -19,7 +19,8 @@
 - Uninstallation is aborted with a hint, if not all exported files could be restored or external files switched to local hosting in the available time: it could be repeated or the plugin deleted nevertheless
 - Scripts of the intro are only loaded while its welcome hint is shown
 - Scripts and styles for dialogs and hints are only loaded on pages, which use them: the pages of this plugin, its external sources (not the categories and tags of posts), the list of plugins and pages with a hint of this plugin
-- The number and the size of all external files in the statistics are calculated from the files instead of counters, which are changed on each import and deletion
+- The number and the size of all external files in the statistics are calculated from the files instead of counters, which are changed on each import and deletion; together with the sizes per service in one pass in batches, only in the tab of the statistics
+- The media library does not load all external files anymore to hide the checkbox of synchronized files, which could not be deleted: they are marked in the column of the plugin and hidden via CSS
 - The search of a file by its title (e.g. in the proxy) loads at most two files
 - Marks, icons, the help tab in the settings, the switches in the list of external sources and focus outlines use the color of the admin color scheme; states use the colors of WordPress
 - Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file

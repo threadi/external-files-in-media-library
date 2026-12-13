@@ -81,7 +81,7 @@ class Protocols {
 	 *
 	 * @param string              $url The URL to check.
 	 * @param array<string,mixed> $fields List of fields to use.
-	 * @param bool                $log    Whether to log the detection (since 6.1.1).
+	 * @param bool                $log    Whether to log the detection (since 6.2.0).
 	 *
 	 * @return Protocol_Base|false
 	 */
