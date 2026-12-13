@@ -16,6 +16,7 @@
 - Archives are loaded only once per import or synchronization
 - Imports of directories find existing files via the index of their URLs, without loading the URLs of all external files
 - Uninstallation in multisites runs for every website
+- Uninstallation is aborted with a hint, if not all exported files could be restored or external files switched to local hosting in the available time: it could be repeated or the plugin deleted nevertheless
 - Scripts of the intro are only loaded while its welcome hint is shown
 - Marks and icons use the color of the admin color scheme
 - Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
