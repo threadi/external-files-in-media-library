@@ -56,7 +56,8 @@ body.settings_page_eml_settings .review-hint-button:after, body.media_page_efml_
 }
 
 body.settings_page_eml_settings .nav-tab-help:not(.components-button) {
-	background-color: #fca15b;
+	background-color: var(--wp-admin-theme-color, #2271b1);
+	color: #fff;
 	float: right;
 	padding-bottom: 9px;
 }
@@ -71,7 +72,8 @@ body.settings_page_eml_settings .nav-tab-help:not(.components-button):before {
 }
 
 body.settings_page_eml_settings .nav-tab-help.components-button .esfw-tab-title {
-	background-color: #fca15b;
+	background-color: var(--wp-admin-theme-color, #2271b1);
+	color: #fff;
 	height: 100%;
 }
 
@@ -87,8 +89,8 @@ body.settings_page_eml_settings .nav-tab-help.components-button .esfw-tab-title:
 body.settings_page_eml_settings .nav-tab-help.components-button .esfw-tab-title:after { visibility: hidden }
 
 body.settings_page_eml_settings, body.media_page_efml_local_directories, body.taxonomy-edlfw_archive {
-	.dashicons-no { color: red }
-	.dashicons-yes { color: green }
+	.dashicons-no { color: #d63638 }
+	.dashicons-yes { color: #00a32a }
 }
 
 .efml h1.components-modal__header-heading:before {
@@ -260,7 +262,7 @@ body.settings_page_eml_settings .copied:after {
 	animation: 2s fadeOut;
 	animation-fill-mode: forwards;
 	background-color: #fff;
-	color: green;
+	color: #00a32a;
 	content: attr(data-copied-label);
 	display: inline-block;
 	font-size: 16px;
@@ -474,7 +476,7 @@ body.eml-file-synced #delete-action { display: none }
 
 .eml-switch-toggle {
 	display: inline-block;
-	background: #aaa;
+	background: #dcdcde;
 }
 .eml-switch-toggle input {
 	position: absolute;
@@ -484,21 +486,29 @@ body.eml-file-synced #delete-action { display: none }
 .eml-switch-toggle input + label {
 	padding: 5px 8px;
 	float:left;
-	color: #fff;
+	color: #1d2327;
 	cursor: pointer;
 }
 
+.eml-switch-toggle input:focus-visible + label {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: 1px;
+}
+
 .eml-switch-toggle input:checked + .red {
-	background:  red;
+	background: #646970;
+	color: #fff;
 }
 
 .eml-switch-toggle input:checked + .green {
-	background:  green;
+	background: var(--wp-admin-theme-color, #2271b1);
+	color: #fff;
 }
 
 .eml-switch-toggle input[readonly] + label {
-	background: grey !important;
-	opacity: .4;
+	background: #c3c4c7 !important;
+	color: #50575e;
+	opacity: .6;
 }
 
 .easy-dialog-for-wordpress-text > div {
@@ -537,7 +547,7 @@ body.taxonomy-edlfw_archive .subtitle, body.taxonomy-edlfw_archive .search-box {
 }
 
 .efml-import-dialog .error, .efml-sync-config .error {
-	color: red;
+	color: #d63638;
 }
 
 .efml-import-dialog .efml-file-size-limits {

@@ -43,6 +43,8 @@ Use a WordPress test site with the plugin and its tests (`composer test`) where 
 - the interface uses markup, components, icons and colors of WordPress, without own design or advertising on pages of WordPress,
 - notices, scripts and styles appear only where they are needed.
 
+The author keeps some exceptions on purpose (review request, name of the plugin in the footer of the media library, hint "Supported by …" in the list of plugins). They are listed under "Intended exceptions" in principle 7 of `AGENTS.md`: do not report them as findings.
+
 ## Topics
 
 ### 1. Update safety
@@ -283,7 +285,7 @@ Search: `add_menu_page`, `add_submenu_page`, `admin_notices`, `Transients::get_i
 
 - Can the user reach every new function from the place where they would look for it in WordPress (media library, upload screen, media modal, block editor, settings), without learning a new screen? Is an own page really needed, and does it sit below the matching menu of WordPress?
 - Does an external file offer the same actions and give the same results as a local file? Where a function of WordPress is removed or disabled for a file (row action, bulk action, button in the media modal), does the user learn why at that place?
-- Does the interface use markup, classes and components of WordPress? Do colors follow the admin color scheme (`var(--wp-admin-theme-color)`) instead of a fixed blue or an own accent color? Is anything shown on pages of WordPress (footer, notices, admin bar) which names or advertises the plugin without need?
+- Does the interface use markup, classes and components of WordPress? Do colors follow the admin color scheme (`var(--wp-admin-theme-color)`) instead of a fixed blue or an own accent color? Is anything shown on pages of WordPress (footer, notices, admin bar) which names or advertises the plugin without need (apart from the intended exceptions in principle 7 of `AGENTS.md`)?
 - Does a new feature work with its defaults, and do users who do not use it see nothing new? Do existing users keep the visible behaviour after an update?
 - Is every notice shown only on the pages where it matters, dismissible and removed when its reason is gone? Would a check of the environment fit better into Site Health (`app/Plugin/Admin/Site_Health.php`)?
 - Are scripts and styles (also dialogs, the intro and `wp-components`) loaded only on the screens which use them? Check a page of WordPress without relation to media (e.g. "Posts") in the network panel of the browser.
