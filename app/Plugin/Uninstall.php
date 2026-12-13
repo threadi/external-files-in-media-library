@@ -268,6 +268,7 @@ class Uninstall {
 		// remove the data of delayed exports of uploads and of attempts to export sizes again.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Delayed_Uploads::get_instance()->uninstall();
 		wp_unschedule_hook( \ExternalFilesInMediaLibrary\ExternalFiles\Sizes::RETRY_HOOK );
+		\ExternalFilesInMediaLibrary\ExternalFiles\Attachment_Tasks::get_instance()->uninstall();
 		\ExternalFilesInMediaLibrary\Plugin\Background_Events::get_instance()->remove_all();
 		delete_option( 'efml_export_queue_lock' );
 		delete_post_meta_by_key( \ExternalFilesInMediaLibrary\ExternalFiles\Sizes::RETRY_META );

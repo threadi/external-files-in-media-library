@@ -125,6 +125,9 @@ class Files {
 		// initialize the delayed export of uploads.
 		Delayed_Uploads::get_instance()->init();
 
+		// initialize the events, which process the waiting tasks of attachments (e.g. delayed exports).
+		Attachment_Tasks::get_instance()->init();
+
 		// remove the planned events of deleted files.
 		\ExternalFilesInMediaLibrary\Plugin\Background_Events::get_instance()->init();
 

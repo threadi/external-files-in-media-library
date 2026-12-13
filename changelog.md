@@ -17,6 +17,7 @@
 - Uninstallation in multisites runs for every website
 - Scripts of the intro are only loaded while its welcome hint is shown
 - Marks and icons use the color of the admin color scheme
+- Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
 
 ### Fixed
 

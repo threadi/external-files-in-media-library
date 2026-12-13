@@ -10,21 +10,20 @@ namespace ExternalFilesInMediaLibrary\Plugin;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
-use ExternalFilesInMediaLibrary\ExternalFiles\Client_Uploads;
-use ExternalFilesInMediaLibrary\ExternalFiles\Delayed_Uploads;
+use ExternalFilesInMediaLibrary\ExternalFiles\Attachment_Tasks;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Local_Urls;
 use ExternalFilesInMediaLibrary\ExternalFiles\Migrations;
-use ExternalFilesInMediaLibrary\ExternalFiles\Sizes;
 use ExternalFilesInMediaLibrary\ExternalFiles\Url_Index;
 
 /**
  * Object to handle the single events of this plugin in WP-Cron.
  *
- * Unlike the schedules (see Schedules), these events are planned for single tasks, e.g. the delayed export of an
- * upload. They are removed, if their file is deleted or the plugin is deactivated. Their tasks are saved in the
- * database (e.g. as post meta), so they are planned again after the plugin has been activated again.
+ * Unlike the schedules (see Schedules), these events are planned for single tasks, e.g. the delayed export of
+ * uploads. They are removed, if the plugin is deactivated. Their tasks are saved in the database (e.g. as post meta),
+ * so they are planned again after the plugin has been activated again. Tasks of attachments use one event per task
+ * for all files (see Attachment_Tasks).
  */
 class Background_Events {
 	/**
@@ -100,30 +99,16 @@ class Background_Events {
 		}
 		update_option( self::CHECK_OPTION, time() + 5 * MINUTE_IN_SECONDS, true );
 
-		// export waiting uploads, whose event is missing and which are due, during WP-Cron directly: a planned event
-		// could get lost again, as long as another plugin saves the events in parallel requests.
+		// process due files of tasks, whose event is missing, during WP-Cron directly (5 at most per task): a planned
+		// event could get lost again, as long as another plugin saves the events in parallel requests.
 		if ( wp_doing_cron() ) {
-			$this->export_due_uploads();
+			$this->process_tasks_without_event();
 		}
 
-		// plan the missing events: the exports and deletions of the queue at the time of their next attempt.
+		// plan the missing events: the exports and deletions of the queue at the time of their next attempt and one
+		// event per task of attachments.
 		Queue::get_instance()->schedule_waiting_exports();
-		$this->resume_attachments( Delayed_Uploads::META, Delayed_Uploads::CRON_HOOK, MINUTE_IN_SECONDS );
-		$this->resume_attachments( Client_Uploads::META, Client_Uploads::CRON_HOOK, MINUTE_IN_SECONDS );
-		$this->resume_attachments( Sizes::RETRY_META, Sizes::RETRY_HOOK, 10 * MINUTE_IN_SECONDS );
-	}
-
-	/**
-	 * Return the hooks of the single events, which are planned per attachment (with its ID as argument).
-	 *
-	 * @return array<int,string>
-	 */
-	private function get_attachment_hooks(): array {
-		return array(
-			Delayed_Uploads::CRON_HOOK,
-			Client_Uploads::CRON_HOOK,
-			Sizes::RETRY_HOOK,
-		);
+		Attachment_Tasks::get_instance()->ensure_all();
 	}
 
 	/**
@@ -133,7 +118,8 @@ class Background_Events {
 	 */
 	public function get_hooks(): array {
 		return array_merge(
-			$this->get_attachment_hooks(),
+			Attachment_Tasks::get_instance()->get_hooks(),
+			Attachment_Tasks::get_instance()->get_legacy_hooks(),
 			array(
 				Import_Runs::CRON_HOOK,
 				Local_Urls::CRON_HOOK,
@@ -145,14 +131,17 @@ class Background_Events {
 	}
 
 	/**
-	 * Remove the planned events of the given attachment, as it is deleted.
+	 * Remove the planned events of older versions of the given attachment, as it is deleted.
+	 *
+	 * The events of the tasks of attachments are shared by all files: the task of a deleted file ends with its post
+	 * meta.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
 	 * @return void
 	 */
 	public function remove_events_of_attachment( int $attachment_id ): void {
-		foreach ( $this->get_attachment_hooks() as $hook ) {
+		foreach ( Attachment_Tasks::get_instance()->get_legacy_hooks() as $hook ) {
 			wp_clear_scheduled_hook( $hook, array( $attachment_id ) );
 		}
 	}
@@ -177,10 +166,8 @@ class Background_Events {
 	 * @return void
 	 */
 	public function resume(): void {
-		// plan the events per attachment.
-		$this->resume_attachments( Delayed_Uploads::META, Delayed_Uploads::CRON_HOOK, MINUTE_IN_SECONDS );
-		$this->resume_attachments( Client_Uploads::META, Client_Uploads::CRON_HOOK, MINUTE_IN_SECONDS );
-		$this->resume_attachments( Sizes::RETRY_META, Sizes::RETRY_HOOK, 10 * MINUTE_IN_SECONDS );
+		// plan the events of the tasks of attachments.
+		Attachment_Tasks::get_instance()->ensure_all();
 
 		// continue the exports and deletions of the queue, the runs in the background, the backfill of local URLs and of
 		// the index of URLs and a migration.
@@ -192,63 +179,34 @@ class Background_Events {
 	}
 
 	/**
-	 * Export waiting uploads, whose delay has passed and whose event is missing, directly (5 at most per request).
+	 * Process due files of the tasks of attachments, whose event is missing, directly (5 at most per task).
+	 *
+	 * Each run plans the event of its task again, if further files wait.
 	 *
 	 * @return void
 	 */
-	private function export_due_uploads(): void {
-		global $wpdb;
+	private function process_tasks_without_event(): void {
+		// bail if this website is a copy: nothing is exported there.
+		if ( Site_Copy::get_instance()->is_copy() ) {
+			return;
+		}
 
-		// get the waiting uploads.
-		$attachment_ids = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT `post_id` FROM %i WHERE `meta_key` = %s', $wpdb->postmeta, Delayed_Uploads::META ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
+		// get the object.
+		$tasks_obj = Attachment_Tasks::get_instance();
 
-		// export the due ones without planned event.
-		$delayed_obj = Delayed_Uploads::get_instance();
-		$exported    = 0;
-		foreach ( $attachment_ids as $attachment_id ) {
-			// get the ID.
-			$attachment_id = absint( $attachment_id );
-
-			// bail if its event exists or it is not due.
-			if ( wp_next_scheduled( Delayed_Uploads::CRON_HOOK, array( $attachment_id ) ) || $delayed_obj->get_due_time( $attachment_id ) > time() ) {
+		foreach ( $tasks_obj->get_tasks() as $task => $settings ) {
+			// bail if its event is planned or no file waits.
+			if ( wp_next_scheduled( $settings['hook'] ) || ! $tasks_obj->has_waiting_files( $task ) ) {
 				continue;
 			}
 
-			// log this event.
-			Log::get_instance()->create( __( 'The planned export of the uploaded file is missing in WP-Cron. It is exported now.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 1 );
+			// process the due files.
+			$processed = $tasks_obj->process( $task, 5 );
 
-			// export it.
-			$delayed_obj->export( $attachment_id );
-
-			// bail after 5 exports.
-			if ( ++$exported >= 5 ) {
-				return;
-			}
-		}
-	}
-
-	/**
-	 * Plan the given event for each attachment with the given post meta.
-	 *
-	 * @param string $meta_key The post meta, which marks the task.
-	 * @param string $hook     The hook of the event.
-	 * @param int    $delay    The delay in seconds.
-	 *
-	 * @return void
-	 */
-	private function resume_attachments( string $meta_key, string $hook, int $delay ): void {
-		global $wpdb;
-
-		// get the attachments with this task.
-		$attachment_ids = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT `post_id` FROM %i WHERE `meta_key` = %s', $wpdb->postmeta, $meta_key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
-
-		// plan the event for each of them.
-		foreach ( $attachment_ids as $attachment_id ) {
-			$args = array( absint( $attachment_id ) );
-			if ( ! wp_next_scheduled( $hook, $args ) ) {
-				wp_schedule_single_event( time() + $delay, $hook, $args );
-				/* translators: %1$s will be replaced by the name of a hook. */
-				Log::get_instance()->create( sprintf( __( 'The missing event %1$s for this file has been planned again.', 'external-files-in-media-library' ), '<code>' . esc_html( $hook ) . '</code>' ), (string) wp_get_attachment_url( absint( $attachment_id ) ), 'info', 2 );
+			// log this event, if files have been due.
+			if ( $processed > 0 ) {
+				/* translators: %1$s will be replaced by the name of a hook, %2$d by a number. */
+				Log::get_instance()->create( sprintf( __( 'The planned event %1$s was missing in WP-Cron. %2$d due files have been processed directly.', 'external-files-in-media-library' ), '<code>' . esc_html( $settings['hook'] ) . '</code>', $processed ), '', 'info', 1 );
 			}
 		}
 	}
