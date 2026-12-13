@@ -207,4 +207,97 @@ class Rest extends externalFilesTests {
 		$response = $this->server->dispatch( $request );
 		$this->assertEquals( 200, $response->get_status() );
 	}
+
+	/**
+	 * Cleanup after each test.
+	 *
+	 * @return void
+	 */
+	public function tear_down(): void {
+		\ExternalFilesInMediaLibrary\ExternalFiles\Import::get_instance()->set_fields( array() );
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	/**
+	 * Return the data of the external file for the given request parameters of a POST request.
+	 *
+	 * @param array<string,mixed> $params The parameters.
+	 *
+	 * @return \ExternalFilesInMediaLibrary\ExternalFiles\File
+	 */
+	private function add_file_with_params( array $params ): \ExternalFilesInMediaLibrary\ExternalFiles\File {
+		$this->set_authorization();
+		$request = new WP_REST_Request( 'POST', '/efml/v1/file' );
+		$request->set_body_params( array_merge( array( 'url' => self::get_test_file( 'pdf', 'http' ) ), $params ) );
+		$this->assertEquals( 200, $this->server->dispatch( $request )->get_status() );
+
+		$external_file_obj = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_file_by_url( self::get_test_file( 'pdf', 'http' ) );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $external_file_obj );
+		return $external_file_obj;
+	}
+
+	/**
+	 * Test that the documented parameters "login" and "password" are used for the connection.
+	 *
+	 * @return void
+	 */
+	public function test_add_url_with_login_and_password(): void {
+		$fields = $this->add_file_with_params(
+			array(
+				'login'    => 'user',
+				'password' => 'se<cr>et%20',
+			)
+		)->get_fields();
+
+		$this->assertSame( 'user', $fields['login']['value'] );
+		$this->assertSame( 'se<cr>et%20', $fields['password']['value'] );
+	}
+
+	/**
+	 * Test that the parameter "fields" is still used for the connection, also with "login".
+	 *
+	 * @return void
+	 */
+	public function test_add_url_with_fields(): void {
+		$fields = $this->add_file_with_params(
+			array(
+				'login'  => 'ignored',
+				'fields' => array(
+					'login'    => array( 'value' => 'user' ),
+					'password' => array( 'value' => 'secret' ),
+				),
+			)
+		)->get_fields();
+
+		$this->assertSame( 'user', $fields['login']['value'] );
+		$this->assertSame( 'secret', $fields['password']['value'] );
+	}
+
+	/**
+	 * Test that the data of a file contains no credentials in its URL, also if the proxy is not used for it.
+	 *
+	 * @return void
+	 */
+	public function test_get_url_without_credentials(): void {
+		// do not use the proxy for PDF files.
+		update_option( 'eml_pdf_proxy', 0 );
+
+		// add the file and save its URL with credentials (as a user could enter it).
+		$external_file_obj = $this->add_file_with_params( array() );
+		$url               = 'https://user:secret@example.com/example.pdf';
+		update_post_meta( $external_file_obj->get_id(), EFML_POST_META_URL, $url );
+
+		// get its data.
+		$request = new WP_REST_Request( 'GET', '/efml/v1/file' );
+		$request->set_query_params( array( 'url' => $url ) );
+		$response = $this->server->dispatch( $request );
+		$this->assertEquals( 200, $response->get_status() );
+
+		// the URL contains no credentials.
+		$data = $response->get_data();
+		$this->assertIsArray( $data );
+		$this->assertSame( 'https://example.com/example.pdf', $data['url'] );
+		$this->assertStringNotContainsString( 'secret', (string) wp_json_encode( $data ) );
+	}
 }

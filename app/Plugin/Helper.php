@@ -1393,6 +1393,20 @@ class Helper {
 	}
 
 	/**
+	 * Remove the credentials from the given URL (e.g. "ftp://user:password@example.com/file.pdf" →
+	 * "ftp://example.com/file.pdf"), e.g. for outputs of the REST API and the abilities.
+	 *
+	 * @since 6.1.1 Available since 6.1.1 (before only in the abilities).
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return string
+	 */
+	public static function mask_credentials_in_url( string $url ): string {
+		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/@\s]+@#i', '$1', $url );
+	}
+
+	/**
 	 * Return whether requests for files to private or reserved networks are allowed.
 	 *
 	 * Installations from before version 6.1.1 keep the behavior of their version (allowed), new installations

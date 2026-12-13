@@ -3777,7 +3777,7 @@ class Abilities {
 	 * @return string
 	 */
 	private function mask_credentials( string $url ): string {
-		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/@\s]+@#i', '$1', $url );
+		return Helper::mask_credentials_in_url( $url );
 	}
 
 	/**

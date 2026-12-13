@@ -1471,9 +1471,9 @@ class File {
 			$protocol_handler_name = $protocol_handler_obj->get_title();
 		}
 
-		// return the debug array of this file.
+		// return the debug array of this file (without credentials in the URL, e.g. if the proxy is not used).
 		return array(
-			'url'         => $this->get_url(),
+			'url'         => Helper::mask_credentials_in_url( $this->get_url() ),
 			'post_id'     => $this->get_id(),
 			'title'       => $this->get_title(),
 			'date'        => $this->get_date(),

@@ -31,6 +31,8 @@
 - Fixed missing end of requests after some redirects
 - Fixed logins with special characters during imports
 - Fixed error of the REST API endpoint "file" with invalid URL
+- Fixed documented parameters "login" and "password" of the REST API endpoint "file", which have not been used
+- Fixed credentials in the URL of the response of the REST API endpoint "file"
 - Fixed escaping in some dialogs
 - Fixed request filters, which could stay active after errors
 - Fixed wrong placeholder for a link in site health
