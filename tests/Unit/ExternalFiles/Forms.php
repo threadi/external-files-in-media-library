@@ -55,4 +55,34 @@ class Forms extends externalFilesTests {
 	public function test_get_url_with_source_directory( string $url, string $directory, string $expected ): void {
 		$this->assertSame( $expected, \ExternalFilesInMediaLibrary\ExternalFiles\Forms::get_instance()->get_url_with_source_directory( $url, $directory ) );
 	}
+
+	/**
+	 * Test that the button to add an external file in the browser uploader needs the permission to import external
+	 * files, but not the permission for real imports.
+	 *
+	 * @return void
+	 */
+	public function test_single_form_needs_import_permission(): void {
+		$forms_obj = \ExternalFilesInMediaLibrary\ExternalFiles\Forms::get_instance();
+		$user      = self::factory()->user->create_and_get( array( 'role' => 'subscriber' ) );
+		$user->add_cap( EFML_CAP_NAME );
+		wp_set_current_user( $user->ID );
+
+		try {
+			// without the permission to import: no button.
+			ob_start();
+			$forms_obj->add_single_form();
+			$this->assertStringNotContainsString( 'efml-import-dialog', (string) ob_get_clean() );
+
+			// with the permission to import, without the permission for real imports: the button.
+			$user->add_cap( 'efml_cap_import' );
+			wp_set_current_user( 0 );
+			wp_set_current_user( $user->ID );
+			ob_start();
+			$forms_obj->add_single_form();
+			$this->assertStringContainsString( 'efml-import-dialog', (string) ob_get_clean() );
+		} finally {
+			wp_set_current_user( 0 );
+		}
+	}
 }

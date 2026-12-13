@@ -109,6 +109,75 @@ class Real_Import extends Extension_Base {
 
 		// actions.
 		add_action( 'admin_action_eml_real_import_external_file', array( $this, 'import_per_request' ) );
+
+		// remove the request for a real import of users without the permission for it, before the request is processed.
+		add_action( 'admin_init', array( $this, 'remove_not_allowed_request' ), 1, 0 );
+		add_filter( 'rest_request_before_callbacks', array( $this, 'remove_not_allowed_request_in_rest' ) );
+	}
+
+	/**
+	 * Return whether the actual user could import files as real files.
+	 *
+	 * Requests without a logged-in user (e.g. cron and WP CLI) could do it as before: their options come from
+	 * imports, queue entries or external sources, which have been checked when a user saved them.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return bool
+	 */
+	public function is_allowed_for_user(): bool {
+		// allow it for requests without a logged-in user.
+		if ( ! is_user_logged_in() ) {
+			return true;
+		}
+
+		// return whether the user has the capabilities for external files and for the real import.
+		return current_user_can( EFML_CAP_NAME ) && current_user_can( 'efml_cap_tools_real_import' );
+	}
+
+	/**
+	 * Remove the request for a real import from the request of a user without the permission for it.
+	 *
+	 * Runs before the actions of the backend and AJAX requests are processed, so the hooks of this extension do not
+	 * see it. Options, which are set during the processing (e.g. from a queue entry or the setting of an external
+	 * source during a synchronization), are not affected.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return void
+	 */
+	public function remove_not_allowed_request(): void {
+		// bail if no real import is requested.
+		if ( ! isset( $_POST['real_import'] ) && ! isset( $_REQUEST['real_import'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only removed, not used.
+			return;
+		}
+
+		// bail if the actual user is allowed to use it.
+		if ( $this->is_allowed_for_user() ) {
+			return;
+		}
+
+		// remove it.
+		unset( $_POST['real_import'], $_REQUEST['real_import'] );
+
+		// log this event.
+		Log::get_instance()->create( __( 'The request to import files as real files has been ignored, as the user is not allowed to do this.', 'external-files-in-media-library' ), '', 'info', 2 );
+	}
+
+	/**
+	 * Remove the request for a real import from a REST API request of a user without the permission for it.
+	 *
+	 * Form data of REST API requests is also part of $_POST, which is read by the hooks of this extension.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param mixed $response The response.
+	 *
+	 * @return mixed
+	 */
+	public function remove_not_allowed_request_in_rest( mixed $response ): mixed {
+		$this->remove_not_allowed_request();
+		return $response;
 	}
 
 	/**
@@ -246,6 +315,11 @@ class Real_Import extends Extension_Base {
 	public function add_option_in_form( array $dialog, array $settings ): array {
 		// only add if it is enabled in settings.
 		if ( ! in_array( $this->get_name(), ImportDialog::get_instance()->get_enabled_extensions(), true ) ) {
+			return $dialog;
+		}
+
+		// bail if the actual user is not allowed to import files as real files.
+		if ( ! $this->is_allowed_for_user() ) {
 			return $dialog;
 		}
 
@@ -613,6 +687,11 @@ class Real_Import extends Extension_Base {
 			return $form;
 		}
 
+		// bail if the actual user is not allowed to import files as real files.
+		if ( ! $this->is_allowed_for_user() ) {
+			return $form;
+		}
+
 		// get the actual setting.
 		$checked = 1 === absint( get_term_meta( $term_id, 'real_import', true ) );
 
@@ -633,6 +712,12 @@ class Real_Import extends Extension_Base {
 	public function save_sync_settings( array $fields ): void {
 		// bail if extension is disabled.
 		if ( ! in_array( $this->get_name(), SynchronizationDialog::get_instance()->get_enabled_extensions(), true ) ) {
+			return;
+		}
+
+		// bail if the actual user is not allowed to import files as real files: the setting of the external source
+		// stays as it is (the user does not see it in the form).
+		if ( ! $this->is_allowed_for_user() ) {
 			return;
 		}
 

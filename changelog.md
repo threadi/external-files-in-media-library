@@ -21,6 +21,8 @@
 
 ### Fixed
 
+- Fixed import as real files by users without the permission for it
+- Fixed missing button to add an external file in the browser uploader for users without the permission for real imports
 - Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
 - Fixed temporary files of archives, which were not deleted
 - Fixed installation of plugins from the WordPress repository
