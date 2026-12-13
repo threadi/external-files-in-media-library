@@ -117,6 +117,12 @@ class Update {
 			if ( ! defined( 'EFML_UPDATE_RUNNING' ) ) {
 				define( 'EFML_UPDATE_RUNNING', 1 );
 			}
+
+			// save the setting for requests to private networks for a website, on which this plugin runs for the first
+			// time (e.g. a website of a multisite, where it is active for the network), before the settings get their
+			// default values below.
+			Install::get_instance()->disable_private_networks_for_new_installation();
+
 			if ( version_compare( $db_plugin_version, '2.0.0', '<' ) ) {
 				$this->version200();
 			}

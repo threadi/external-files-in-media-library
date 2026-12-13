@@ -191,8 +191,10 @@ class Settings {
 			// save the default value, if it is missing and set.
 			if ( $missing === $value ) {
 				if ( $setting->is_default_set() ) {
-					add_option( $setting->get_name(), $setting->get_default(), '', true );
-					$this->set_tool_capabilities( $setting->get_name(), $setting->get_default() );
+					// use the value for this website for requests to private networks (e.g. disabled for a new website).
+					$default = Helper::OPTION_PRIVATE_NETWORKS === $setting->get_name() ? Install::get_instance()->get_private_networks_default() : $setting->get_default();
+					add_option( $setting->get_name(), $default, '', true );
+					$this->set_tool_capabilities( $setting->get_name(), $default );
 				}
 				continue;
 			}

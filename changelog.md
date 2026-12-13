@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added option to allow files from private networks (enabled for existing installations)
+- Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
 - Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed` and `efml_targzip_max_extracted_size`
 
 ### Changed

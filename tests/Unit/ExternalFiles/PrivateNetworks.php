@@ -80,4 +80,74 @@ class PrivateNetworks extends externalFilesTests {
 		// restore the version.
 		update_option( 'efmlVersion', $version );
 	}
+
+	/**
+	 * Test the value for a missing option: allowed for installations of older versions, disabled for new ones.
+	 *
+	 * @return void
+	 */
+	public function test_default_for_missing_option(): void {
+		$version = get_option( 'efmlVersion' );
+		$install = \ExternalFilesInMediaLibrary\Plugin\Install::get_instance();
+
+		update_option( 'efmlVersion', '6.1.0' );
+		$this->assertSame( 1, $install->get_private_networks_default() );
+
+		delete_option( 'efmlVersion' );
+		$this->assertSame( 0, $install->get_private_networks_default() );
+
+		// restore the version.
+		update_option( 'efmlVersion', $version );
+	}
+
+	/**
+	 * Test that the missing option is saved with the value for the website, not with the default of the setting
+	 * (e.g. for a website, on which the plugin runs without its activation).
+	 *
+	 * @return void
+	 */
+	public function test_save_missing_defaults_uses_value_for_website(): void {
+		$version  = get_option( 'efmlVersion' );
+		$settings = \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance();
+
+		// new installation: disabled.
+		$this->save_missing_private_networks_option( '' );
+		$this->assertSame( 0, absint( get_option( Helper::OPTION_PRIVATE_NETWORKS, null ) ) );
+		$this->assertFalse( Helper::is_private_network_allowed() );
+
+		// installation of an older version: allowed.
+		$this->save_missing_private_networks_option( '6.1.0' );
+		$this->assertSame( 1, absint( get_option( Helper::OPTION_PRIVATE_NETWORKS, null ) ) );
+
+		// restore the version.
+		update_option( 'efmlVersion', $version );
+	}
+
+	/**
+	 * Delete the option for requests to private networks and let the settings save it again with the given version.
+	 *
+	 * @param string $version The saved version of the plugin (empty for none).
+	 *
+	 * @return void
+	 */
+	private function save_missing_private_networks_option( string $version ): void {
+		// set the version.
+		if ( '' === $version ) {
+			delete_option( 'efmlVersion' );
+		} else {
+			update_option( 'efmlVersion', $version );
+		}
+
+		// delete the option and its mark as checked.
+		delete_option( Helper::OPTION_PRIVATE_NETWORKS );
+		$checked = get_option( \ExternalFilesInMediaLibrary\Plugin\Settings::DEFAULTS_OPTION, array() );
+		if ( is_array( $checked ) ) {
+			unset( $checked[ Helper::OPTION_PRIVATE_NETWORKS ] );
+			update_option( \ExternalFilesInMediaLibrary\Plugin\Settings::DEFAULTS_OPTION, $checked, true );
+		}
+
+		// save the missing defaults.
+		\ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->save_missing_defaults();
+		$this->assertNotNull( get_option( Helper::OPTION_PRIVATE_NETWORKS, null ) );
+	}
 }
