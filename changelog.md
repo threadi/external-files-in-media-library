@@ -19,6 +19,8 @@
 - Uninstallation is aborted with a hint, if not all exported files could be restored or external files switched to local hosting in the available time: it could be repeated or the plugin deleted nevertheless
 - Scripts of the intro are only loaded while its welcome hint is shown
 - Scripts and styles for dialogs and hints are only loaded on pages, which use them: the pages of this plugin, its external sources (not the categories and tags of posts), the list of plugins and pages with a hint of this plugin
+- The number and the size of all external files in the statistics are calculated from the files instead of counters, which are changed on each import and deletion
+- The search of a file by its title (e.g. in the proxy) loads at most two files
 - Marks, icons, the help tab in the settings, the switches in the list of external sources and focus outlines use the color of the admin color scheme; states use the colors of WordPress
 - Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
 
@@ -49,6 +51,7 @@
 - Fixed missing log entries for errors of DropBox during the listing of directories and the check of the access token without the debug mode
 - Fixed error during the listing of DropBox directories and the check of the access token, if a folder does not exist or DropBox is not reachable
 - Fixed exports to DropBox, which could wait endlessly for an answer of DropBox
+- Fixed wrong number of external files in the statistics after the deletion of files, which have not been counted (e.g. 1 instead of 0), and after parallel imports
 - Fixed errors during imports and synchronizations from DropBox, if DropBox is not reachable or answers with a server error: they are logged and the import in the background continues
 - Fixed errors during the download of single files from DropBox (e.g. for the proxy), if a file does not exist anymore or DropBox is not reachable
 - Fixed link to the log for errors during the import of a DropBox file and the error message in its log entry

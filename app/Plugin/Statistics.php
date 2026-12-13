@@ -29,6 +29,11 @@ class Statistics {
 	public const CACHE_KEY = 'efml_sizes_per_service';
 
 	/**
+	 * Name of the cache for the number and the size of all external files.
+	 */
+	public const TOTALS_CACHE_KEY = 'efml_statistics_totals';
+
+	/**
 	 * Instance of actual object.
 	 *
 	 * @var ?Statistics
@@ -70,11 +75,8 @@ class Statistics {
 		add_action( 'init', array( $this, 'init_statistics' ), 30 );
 
 		// use our own hooks.
-		add_action( 'efml_after_file_save', array( $this, 'add_file_count' ), 10, 0 );
 		add_action( 'efml_after_file_save', array( $this, 'add_file_sizes' ) );
-		add_action( 'efml_file_delete', array( $this, 'sub_file_count' ), 10, 0 );
 		add_action( 'efml_file_delete', array( $this, 'sub_file_sizes' ) );
-		add_action( 'efml_real_import_local', array( $this, 'sub_file_count' ), 10, 0 );
 		add_action( 'efml_real_import_local', array( $this, 'sub_file_sizes' ) );
 		add_action( 'efml_switch_to_local_after', array( $this, 'clear_sizes_per_service_cache' ), 10, 0 );
 		add_action( 'efml_switch_to_external_after', array( $this, 'clear_sizes_per_service_cache' ), 10, 0 );
@@ -113,6 +115,13 @@ class Statistics {
 		// add a section for file statistics.
 		$section_files = $tab->add_section( 'section_file_statistics', 10 );
 		$section_files->set_title( __( 'Files', 'external-files-in-media-library' ) );
+
+		// show the values calculated from the external files instead of the saved ones (only in the settings, as it
+		// needs queries).
+		if ( Settings::get_instance()->is_settings_request() ) {
+			add_filter( 'pre_option_eml_file_count', array( $this, 'get_file_count' ) );
+			add_filter( 'pre_option_eml_file_sizes', array( $this, 'get_file_sizes' ) );
+		}
 
 		// add setting for file count.
 		$file_count_setting = $settings_obj->add_setting( 'eml_file_count' );
@@ -200,89 +209,105 @@ class Statistics {
 	}
 
 	/**
-	 * Return the actual file count.
+	 * Return the number and the size of all external files.
 	 *
-	 * @return int
+	 * They are calculated from the external files and cached until a file is added or deleted. Counters, which are
+	 * changed on each addition and deletion, could miss changes of parallel requests (e.g. imports in the background
+	 * and in the dialog at the same time).
+	 *
+	 * @return array{count: int, sizes: int}
 	 */
-	private function get_file_count(): int {
-		return absint( get_option( 'eml_file_count' ) );
+	private function get_totals(): array {
+		// get the values from cache.
+		$totals = get_transient( self::TOTALS_CACHE_KEY );
+		if ( is_array( $totals ) && isset( $totals['count'], $totals['sizes'] ) ) {
+			return array(
+				'count' => absint( $totals['count'] ),
+				'sizes' => absint( $totals['sizes'] ),
+			);
+		}
+
+		// count the external files and their sizes.
+		$totals = array(
+			'count' => 0,
+			'sizes' => 0,
+		);
+		foreach ( Files::get_instance()->get_files() as $external_file_obj ) {
+			++$totals['count'];
+			$totals['sizes'] += absint( $external_file_obj->get_filesize() );
+		}
+
+		// save them in cache.
+		set_transient( self::TOTALS_CACHE_KEY, $totals, WEEK_IN_SECONDS );
+
+		// return the values.
+		return $totals;
 	}
 
 	/**
-	 * Add 1 to the file count.
+	 * Return the number of external files.
+	 *
+	 * @return int
+	 */
+	public function get_file_count(): int {
+		return $this->get_totals()['count'];
+	}
+
+	/**
+	 * Return the size of all external files in bytes.
+	 *
+	 * @return int
+	 */
+	public function get_file_sizes(): int {
+		return $this->get_totals()['sizes'];
+	}
+
+	/**
+	 * Mark the number of files as changed after a file has been added.
+	 *
+	 * The number is calculated from the external files (see get_totals()).
 	 *
 	 * @return void
 	 */
 	public function add_file_count(): void {
-		update_option( 'eml_file_count', $this->get_file_count() + 1 );
+		$this->clear_sizes_per_service_cache();
 	}
 
 	/**
-	 * Sub 1 from the file count.
+	 * Mark the number of files as changed after a file has been deleted.
+	 *
+	 * The number is calculated from the external files (see get_totals()).
 	 *
 	 * @return void
 	 */
 	public function sub_file_count(): void {
-		update_option( 'eml_file_count', $this->get_file_count() - 1 );
+		$this->clear_sizes_per_service_cache();
 	}
 
 	/**
-	 * Set file count to specific value.
+	 * Mark the sizes as changed after a file has been added.
 	 *
-	 * @param int $new_value The new value.
-	 *
-	 * @return void
-	 */
-	private function set_file_count( int $new_value ): void {
-		update_option( 'eml_file_count', $new_value );
-	}
-
-	/**
-	 * Return the actual file count.
-	 *
-	 * @return int
-	 */
-	private function get_file_sizes(): int {
-		return absint( get_option( 'eml_file_sizes' ) );
-	}
-
-	/**
-	 * Add the file size to the total.
+	 * The sizes are calculated from the external files (see get_totals()).
 	 *
 	 * @param File $external_file_obj The external file as object.
 	 *
 	 * @return void
 	 */
-	public function add_file_sizes( File $external_file_obj ): void {
-		update_option( 'eml_file_sizes', $this->get_file_sizes() + $external_file_obj->get_filesize() );
-
-		// clear the cache.
+	public function add_file_sizes( File $external_file_obj ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
 		$this->clear_sizes_per_service_cache();
 	}
 
 	/**
-	 * Subtract the file size from the total number.
+	 * Mark the sizes as changed after a file has been deleted.
+	 *
+	 * The sizes are calculated from the external files (see get_totals()).
 	 *
 	 * @param File $external_file_obj The external file as object.
 	 *
 	 * @return void
 	 */
-	public function sub_file_sizes( File $external_file_obj ): void {
-		update_option( 'eml_file_sizes', $this->get_file_sizes() - $external_file_obj->get_filesize() );
-
-		// clear the cache.
+	public function sub_file_sizes( File $external_file_obj ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
 		$this->clear_sizes_per_service_cache();
-	}
-
-	/**
-	 * Set file sizes to specific value.
-	 *
-	 * @param int $new_value The new value.
-	 *
-	 * @return void
-	 */
-	private function set_file_sizes( int $new_value ): void {
-		update_option( 'eml_file_sizes', $new_value );
 	}
 
 	/**
@@ -299,9 +324,6 @@ class Statistics {
 			return;
 		}
 
-		// get all external files.
-		$files = Files::get_instance()->get_files();
-
 		// get referer.
 		$referer = wp_get_referer();
 
@@ -310,48 +332,18 @@ class Statistics {
 			$referer = '';
 		}
 
-		// if no files could be loaded, set all settings to 0.
-		if ( empty( $files ) ) {
-			// reset the sizes.
-			$this->set_file_count( 0 );
-			$this->set_file_sizes( 0 );
-
-			// clear the cache.
-			$this->clear_sizes_per_service_cache();
-
-			// trigger ok message.
-			$transients_obj = Transients::get_instance();
-			$transient_obj  = $transients_obj->add();
-			$transient_obj->set_name( 'eml_recalc_ok' );
-			$transient_obj->set_message( __( '<strong>The statistics has been reset.</strong> No external files have been found.', 'external-files-in-media-library' ) );
-			$transient_obj->set_type( 'success' );
-			$transient_obj->save();
-
-			// forward user.
-			wp_safe_redirect( $referer );
-			exit;
-		}
-
-		// loop through the list and count the values.
-		$file_count = 0;
-		$file_size  = 0;
-		foreach ( $files as $file ) {
-			++$file_count;
-			$file_size += $file->get_filesize();
-		}
-
-		// save the new values.
-		$this->set_file_count( $file_count );
-		$this->set_file_sizes( $file_size );
-
-		// clear the cache.
+		// clear the cache, so the values are calculated again from the external files.
 		$this->clear_sizes_per_service_cache();
 
 		// trigger ok message.
 		$transients_obj = Transients::get_instance();
 		$transient_obj  = $transients_obj->add();
 		$transient_obj->set_name( 'eml_recalc_ok' );
-		$transient_obj->set_message( __( 'The statistics has been reset.', 'external-files-in-media-library' ) );
+		if ( 0 === $this->get_file_count() ) {
+			$transient_obj->set_message( __( '<strong>The statistics has been reset.</strong> No external files have been found.', 'external-files-in-media-library' ) );
+		} else {
+			$transient_obj->set_message( __( 'The statistics has been reset.', 'external-files-in-media-library' ) );
+		}
 		$transient_obj->set_type( 'success' );
 		$transient_obj->save();
 
@@ -466,11 +458,12 @@ class Statistics {
 	}
 
 	/**
-	 * Delete the cached list of file sizes per service.
+	 * Delete the cached list of file sizes per service and the cached number and size of all files.
 	 *
 	 * @return void
 	 */
 	public function clear_sizes_per_service_cache(): void {
 		delete_transient( self::CACHE_KEY );
+		delete_transient( self::TOTALS_CACHE_KEY );
 	}
 }

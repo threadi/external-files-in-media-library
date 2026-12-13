@@ -531,7 +531,8 @@ class Files {
 					'compare' => 'EXISTS',
 				),
 			),
-			'posts_per_page' => -1,
+			'posts_per_page' => 2, // two are enough to know whether the title is unique.
+			'no_found_rows'  => true,
 			'fields'         => 'ids',
 		);
 		$result = new WP_Query( $query );

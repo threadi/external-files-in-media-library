@@ -427,6 +427,9 @@ class Uninstall {
 			delete_option( $option );
 		}
 
+		// delete the cached statistics.
+		Statistics::get_instance()->clear_sizes_per_service_cache();
+
 		// remove capability from roles.
 		Roles::get_instance()->uninstall();
 

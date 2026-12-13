@@ -43,7 +43,7 @@ Use a WordPress test site with the plugin and its tests (`composer test`) where 
 - the interface uses markup, components, icons and colors of WordPress, without own design or advertising on pages of WordPress,
 - notices, scripts and styles appear only where they are needed.
 
-The author keeps some exceptions on purpose (review request, name of the plugin in the footer of the media library, hint "Supported by …" in the list of plugins). They are listed under "Intended exceptions" in principle 7 of `AGENTS.md`: do not report them as findings.
+The author keeps some exceptions on purpose (review request, name of the plugin in the footer of the media library, hint "Supported by …" in the list of plugins, hint about an old PHP version on every page of the backend). They are listed under "Intended exceptions" in principle 7 of `AGENTS.md`: do not report them as findings.
 
 ## Topics
 
