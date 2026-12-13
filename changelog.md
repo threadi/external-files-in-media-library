@@ -14,6 +14,7 @@
 - Uploaded XML files with executable content are rejected
 - Site Health checks use the hook `https_local_ssl_verify` of WordPress
 - Archives are loaded only once per import or synchronization
+- Imports of directories find existing files via the index of their URLs, without loading the URLs of all external files
 - Uninstallation in multisites runs for every website
 - Scripts of the intro are only loaded while its welcome hint is shown
 - Marks and icons use the color of the admin color scheme
@@ -27,6 +28,7 @@
 - Fixed downloads of WooCommerce products from the external URL, although the proxy is used for their file type
 - Fixed fatal error, if the update to version 5.2.3 or newer runs again after an interrupted update
 - Fixed deletion of synchronized files, which could not be loaded during a synchronization (e.g. because of a temporary error of their server)
+- Fixed temporary files of files, whose import has been prevented via the hook `efml_prevent_file_import`
 - Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
 - Fixed temporary files of archives, which were not deleted
 - Fixed installation of plugins from the WordPress repository

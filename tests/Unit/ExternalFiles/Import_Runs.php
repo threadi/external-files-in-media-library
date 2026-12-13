@@ -202,6 +202,36 @@ class Import_Runs extends externalFilesTests {
 	}
 
 	/**
+	 * Test that the check for existing files uses the index of the URLs, if all files are indexed, without loading
+	 * the URLs of all external files.
+	 *
+	 * @return void
+	 */
+	public function test_existing_files_are_found_via_index(): void {
+		// all files are indexed.
+		update_option( \ExternalFilesInMediaLibrary\ExternalFiles\Url_Index::BACKFILL_OPTION, array( 'done' => 1 ), true );
+		$this->assertTrue( \ExternalFilesInMediaLibrary\ExternalFiles\Url_Index::get_instance()->is_complete() );
+
+		// get the cache of the URLs.
+		$property = new \ReflectionProperty( \ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs::class, 'existing_urls' );
+
+		// import the directory, add more files and import it again.
+		$urls = $this->add_files( 3 );
+		$this->assertTrue( Import::get_instance()->add_url( 'file://' . $this->directory ) );
+		$new_urls = $this->add_files( 2, 'new' );
+		$this->assertTrue( Import::get_instance()->add_url( 'file://' . $this->directory ) );
+
+		// the existing files have been skipped, the new ones imported.
+		$this->assert_imported( array_merge( $urls, $new_urls ) );
+		$runs = $this->get_runs();
+		$this->assertSame( '2', $runs[1]['total'] );
+		$this->assertSame( '3', $runs[1]['skipped'] );
+
+		// without the list of all URLs.
+		$this->assertNull( $property->getValue( \ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs::get_instance() ) );
+	}
+
+	/**
 	 * Test the import, if the table for the runs is missing (e.g. after updating the files of a development
 	 * version without the update of the plugin): the table is created on the first import.
 	 *

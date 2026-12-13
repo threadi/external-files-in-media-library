@@ -1768,8 +1768,9 @@ class Import_Runs {
 	/**
 	 * Return whether the given URL is already used by an external file in the media library.
 	 *
-	 * The URLs of all external files are loaded once per request. The check could be disabled via the hook
-	 * "efml_duplicate_check" like the check of each file during the import.
+	 * Uses the index of the URLs (see Url_Index). Until all files are indexed, the URLs of all external files are
+	 * loaded once per request. The check could be disabled via the hook "efml_duplicate_check" like the check of
+	 * each file during the import.
 	 *
 	 * @param string $url The URL.
 	 *
@@ -1795,7 +1796,14 @@ class Import_Runs {
 			return false;
 		}
 
-		// load the URLs, if not done yet.
+		// use the index of the URLs, if all files are indexed: it needs one fast query per URL instead of a list of the
+		// URLs of all external files in the memory (new files of this request are indexed, when they are saved).
+		if ( Url_Index::get_instance()->is_complete() ) {
+			return Url_Index::get_instance()->find( $url ) > 0;
+		}
+
+		// otherwise load the URLs once, as the search for files, which are not indexed yet, would need a slow query on
+		// the value of the post meta for each URL.
 		if ( is_null( $this->existing_urls ) ) {
 			$urls                = $wpdb->get_col( $wpdb->prepare( 'SELECT `meta_value` FROM %i WHERE `meta_key` = %s', array( $wpdb->postmeta, EFML_POST_META_URL ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$this->existing_urls = array_fill_keys( array_map( 'strval', $urls ), true );

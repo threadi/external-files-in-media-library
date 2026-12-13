@@ -388,6 +388,9 @@ class Import extends Directory_Listing_Base {
 				// add the error object to the list of errors.
 				Results::get_instance()->add( $error_obj );
 
+				// delete the temporary file of this file, as it will not be used.
+				$this->delete_temp_file( $file_data );
+
 				// show progress.
 				$progress ? $progress->tick() : '';
 
@@ -402,9 +405,7 @@ class Import extends Directory_Listing_Base {
 				$this->add_file_import_error( $error, (string) ( $file_data['url'] ?? $url ) );
 
 				// delete the temporary file of this file, as it will not be used.
-				if ( ! empty( $file_data['tmp-file'] ) && is_string( $file_data['tmp-file'] ) && file_exists( $file_data['tmp-file'] ) ) {
-					Helper::get_wp_filesystem()->delete( $file_data['tmp-file'] );
-				}
+				$this->delete_temp_file( $file_data );
 
 				// show progress.
 				$progress ? $progress->tick() : '';
@@ -765,6 +766,25 @@ class Import extends Directory_Listing_Base {
 
 		// prevent the loading.
 		return true;
+	}
+
+	/**
+	 * Delete the temporary file of the given file data, which will not be imported.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param array<string,mixed> $file_data The file data.
+	 *
+	 * @return void
+	 */
+	private function delete_temp_file( array $file_data ): void {
+		// bail if no temporary file is given or it does not exist anymore.
+		if ( empty( $file_data['tmp-file'] ) || ! is_string( $file_data['tmp-file'] ) || ! file_exists( $file_data['tmp-file'] ) ) {
+			return;
+		}
+
+		// delete it.
+		Helper::get_wp_filesystem()->delete( $file_data['tmp-file'] );
 	}
 
 	/**
