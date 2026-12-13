@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Plugin;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
@@ -79,7 +80,8 @@ class Connection_Test {
 	 */
 	public function add_script( string $hook ): void {
 		// bail if page is used where we do not use it.
-		if ( ! in_array( $hook, array( 'media_page_efml_local_directories', 'upload.php', 'settings_page_eml_settings', 'options-general.php', 'edit-tags.php', 'term.php' ), true ) ) {
+		$is_sources_page = in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) && Admin::get_instance()->is_external_sources_page();
+		if ( ! $is_sources_page && ! in_array( $hook, array( 'media_page_efml_local_directories', 'upload.php', 'settings_page_eml_settings', 'options-general.php' ), true ) ) {
 			return;
 		}
 

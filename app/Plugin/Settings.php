@@ -1320,6 +1320,9 @@ class Settings {
 
 		// initialize this settings object.
 		$this->get_settings_obj()->init();
+
+		// the library adds the scripts for dialogs on every page in the backend: we add them only where they are used.
+		remove_action( 'admin_enqueue_scripts', array( $this->get_settings_obj(), 'add_dialog' ) );
 	}
 
 	/**

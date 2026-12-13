@@ -17,6 +17,7 @@ use easySettingsForWordPress\Fields\MultiSelect;
 use easySettingsForWordPress\Fields\Select;
 use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Section;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Intervals;
@@ -274,7 +275,7 @@ class Synchronization extends Tools_Base {
 	 * @return void
 	 */
 	public function add_styles_and_js_admin( string $hook ): void {
-		if ( 'edit-tags.php' !== $hook ) {
+		if ( 'edit-tags.php' !== $hook || ! Admin::get_instance()->is_external_sources_page() ) {
 			return;
 		}
 

@@ -18,6 +18,7 @@
 - Uninstallation in multisites runs for every website
 - Uninstallation is aborted with a hint, if not all exported files could be restored or external files switched to local hosting in the available time: it could be repeated or the plugin deleted nevertheless
 - Scripts of the intro are only loaded while its welcome hint is shown
+- Scripts and styles for dialogs and hints are only loaded on pages, which use them: the pages of this plugin, its external sources (not the categories and tags of posts), the list of plugins and pages with a hint of this plugin
 - Marks and icons use the color of the admin color scheme
 - Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
 
