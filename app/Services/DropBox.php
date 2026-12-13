@@ -34,7 +34,6 @@ use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Setup;
 use ExternalFilesInMediaLibrary\Services\DropBox\Export;
 use ExternalFilesInMediaLibrary\Services\DropBox\Protocol;
-use GuzzleHttp\Exception\ClientException;
 use Spatie\Dropbox\Client;
 use Throwable;
 use WP_Error;
@@ -1046,8 +1045,9 @@ class DropBox extends Service_Base implements Service {
 		$entries = array();
 		try {
 			$entries = $client->listFolder( $subdirectory, true );
-		} catch ( ClientException $e ) {
-			Log::get_instance()->create( __( 'Error during request of DropBox entries:', 'external-files-in-media-library' ) . ' <code>' . $e->getMessage() . '</code>', '', 'error', 1 );
+		} catch ( Exception $e ) {
+			// also answers like "path not found" (BadRequest) and network errors must not break the request.
+			Log::get_instance()->create( __( 'Error during request of DropBox entries:', 'external-files-in-media-library' ) . ' <code>' . $e->getMessage() . '</code>', '', 'error' );
 		}
 
 		// bail if list is empty.
@@ -1152,7 +1152,8 @@ class DropBox extends Service_Base implements Service {
 								$wp_filesystem->delete( $filename );
 							}
 						}
-					} catch ( ClientException $e ) {
+					} catch ( Exception $e ) {
+						// a missing thumbnail must not break the listing, so it is only logged in debug mode.
 						Log::get_instance()->create( __( 'Error during request for thumbnail from DropBox:', 'external-files-in-media-library' ) . ' <code>' . $e->getMessage() . '</code>', '', 'error', 1 );
 					}
 				}
@@ -1353,9 +1354,9 @@ class DropBox extends Service_Base implements Service {
 		// start a simple request to check if access token could be used.
 		try {
 			$client->getAccountInfo();
-		} catch ( ClientException $e ) {
-			// log this event.
-			Log::get_instance()->create( __( 'Error during check of DropBox access token:', 'external-files-in-media-library' ) . ' <code>' . $e->getMessage() . '</code>', '', 'error', 1 );
+		} catch ( Exception $e ) {
+			// log this event (also network errors must not break the request).
+			Log::get_instance()->create( __( 'Error during check of DropBox access token:', 'external-files-in-media-library' ) . ' <code>' . $e->getMessage() . '</code>', '', 'error' );
 
 			// create error.
 			$error = new WP_Error();

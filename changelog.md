@@ -44,6 +44,9 @@
 - Fixed request filters, which could stay active after errors
 - Fixed wrong placeholder for a link in site health
 - Fixed name of the constant in the hint about the file system
+- Fixed missing log entries for errors of DropBox during the listing of directories and the check of the access token without the debug mode
+- Fixed error during the listing of DropBox directories and the check of the access token, if a folder does not exist or DropBox is not reachable
+- Fixed exports to DropBox, which could wait endlessly for an answer of DropBox
 
 ## [6.1.0] - 05.12.2026
 
