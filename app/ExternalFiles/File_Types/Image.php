@@ -118,8 +118,9 @@ class Image extends File_Types_Base {
 		// create the image meta data.
 		$image_meta = wp_create_image_subsizes( $tmp_file, $external_file_obj->get_id() );
 
-		// set file to our url.
-		$image_meta['file'] = $external_file_obj->get_url( true );
+		// set the URL, which this website uses for the file, as file (not the URL on the external source, as the
+		// metadata is part of public outputs, e.g. "media_details" in the REST API).
+		$image_meta['file'] = $external_file_obj->get_url();
 
 		// change file name for each size, if given.
 		if ( ! empty( $image_meta['sizes'] ) ) {

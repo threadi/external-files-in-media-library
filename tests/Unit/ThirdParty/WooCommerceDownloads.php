@@ -117,6 +117,33 @@ class WooCommerceDownloads extends externalFilesTests {
 	}
 
 	/**
+	 * Test that public files, whose file type uses the proxy, are delivered from the cache of the proxy and not
+	 * from their external URL (also not via a signed URL).
+	 *
+	 * @return void
+	 */
+	public function test_get_download_file_path_with_proxy(): void {
+		// use the proxy for PDF files.
+		update_option( 'eml_pdf_proxy', 1 );
+
+		$woocommerce = \ExternalFilesInMediaLibrary\ThirdParty\WooCommerce::get_instance();
+		$file_obj    = $this->get_file_object();
+		$this->assertFalse( $file_obj->is_proxy_required() );
+		$this->assertTrue( $file_obj->get_file_type_obj()->is_proxy_enabled() );
+		add_filter( 'efml_private_file_signed_url', array( $this, 'get_signed_url' ), 10, 4 );
+
+		// the file is delivered from the cache with a path relative to the WordPress directory.
+		$path = $woocommerce->get_download_file_path( self::get_test_file( 'pdf', 'http' ) );
+		$this->assertIsString( $path );
+		$this->assertStringNotContainsString( '://', $path );
+		$this->assertFileExists( ABSPATH . $path );
+		$this->assertEquals( $file_obj->get_cache_file(), ABSPATH . $path );
+
+		// the method "redirect" is replaced for this path.
+		$this->assertEquals( 'force', $woocommerce->use_force_method_for_cached_files( 'redirect', 1, $path ) );
+	}
+
+	/**
 	 * Test the path for downloads of private files, which could not be signed.
 	 *
 	 * @return void

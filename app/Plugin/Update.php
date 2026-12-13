@@ -35,6 +35,20 @@ use WP_Term_Query;
  */
 class Update {
 	/**
+	 * Name of the event in WP-Cron, which continues the migration of the metadata of external files.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 */
+	public const CRON_METADATA_FILE = 'efml_update_metadata_file';
+
+	/**
+	 * Name of the option with the last attachment ID, whose metadata has been migrated (only while it runs).
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 */
+	public const OPTION_METADATA_FILE = 'efml_update_metadata_file_last_id';
+
+	/**
 	 * Instance of this object.
 	 *
 	 * @var ?Update
@@ -73,6 +87,7 @@ class Update {
 	 */
 	public function init(): void {
 		add_action( 'init', array( $this, 'run' ), 20 );
+		add_action( self::CRON_METADATA_FILE, array( $this, 'continue_metadata_file_migration' ) );
 	}
 
 	/**
@@ -134,6 +149,9 @@ class Update {
 			}
 			if ( version_compare( $db_plugin_version, '6.1.0', '<' ) ) {
 				$this->version610();
+			}
+			if ( version_compare( $db_plugin_version, '6.1.1', '<' ) ) {
+				$this->version611();
 			}
 
 			// install the schedules, which are new in this version (or have been missing).
@@ -532,6 +550,115 @@ class Update {
 
 		// keep the export of a central media library disabled, as it has not been used before this version.
 		$this->keep_export_of_central_media_library();
+	}
+
+	/**
+	 * To run on the update to version 6.1.1 or newer.
+	 *
+	 * @return void
+	 */
+	private function version611(): void {
+		// remove the URLs on the external sources from the metadata of external files (continued via WP-Cron, if
+		// it does not fit into this request).
+		$this->migrate_metadata_file( 10 );
+	}
+
+	/**
+	 * Replace the URL on the external source in the entry "file" of the metadata of external files by the URL,
+	 * which this website uses for them (e.g. the URL of the proxy).
+	 *
+	 * Versions before 6.1.1 saved the URL on the external source there, which is part of public outputs (e.g.
+	 * "media_details" in the REST API). Until the migration is complete, the metadata is changed during its output
+	 * (see Files::get_attachment_metadata()). The metadata is saved without the hooks of WordPress, as nothing else
+	 * changes for the file. If the time is not sufficient, the migration is continued via WP-Cron.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param int $time_limit The time in seconds for this part of the migration.
+	 *
+	 * @return bool True if the migration is complete.
+	 */
+	public function migrate_metadata_file( int $time_limit = 20 ): bool {
+		global $wpdb;
+
+		// get the time until which this part could run.
+		$deadline = microtime( true ) + $time_limit;
+
+		// get the last migrated attachment ID.
+		$last_id = absint( get_option( self::OPTION_METADATA_FILE, 0 ) );
+
+		// get the files object.
+		$files_obj = Files::get_instance();
+
+		// search the metadata of external files with a URL (also in their sizes, the URL is checked below).
+		$pattern = '%' . $wpdb->esc_like( '"file";s:' ) . '%' . $wpdb->esc_like( '://' ) . '%';
+		$limit   = 100;
+		do {
+			$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT m.`post_id` FROM %i m INNER JOIN %i u ON u.`post_id` = m.`post_id` AND u.`meta_key` = %s WHERE m.`meta_key` = %s AND m.`post_id` > %d AND m.`meta_value` LIKE %s ORDER BY m.`post_id` ASC LIMIT %d', array( $wpdb->postmeta, $wpdb->postmeta, EFML_POST_META_URL, '_wp_attachment_metadata', $last_id, $pattern, $limit ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			foreach ( $ids as $attachment_id ) {
+				// continue later, if the time is over.
+				if ( microtime( true ) >= $deadline ) {
+					update_option( self::OPTION_METADATA_FILE, $last_id, false );
+					if ( ! wp_next_scheduled( self::CRON_METADATA_FILE ) ) {
+						wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_METADATA_FILE );
+					}
+					return false;
+				}
+
+				// remember the position.
+				$last_id = absint( $attachment_id );
+
+				// get the saved metadata.
+				$metadata = get_post_meta( $last_id, '_wp_attachment_metadata', true );
+				if ( ! is_array( $metadata ) ) {
+					continue;
+				}
+
+				// replace the URL and save the changed metadata.
+				$changed = $files_obj->replace_external_url_in_metadata( $metadata, $last_id );
+				if ( $changed !== $metadata ) {
+					update_post_meta( $last_id, '_wp_attachment_metadata', $changed );
+				}
+			}
+			$found = count( $ids );
+		} while ( $limit === $found );
+
+		// the migration is complete.
+		delete_option( self::OPTION_METADATA_FILE );
+		wp_clear_scheduled_hook( self::CRON_METADATA_FILE );
+		return true;
+	}
+
+	/**
+	 * Continue the migration of the metadata of external files via WP-Cron.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return void
+	 */
+	public function continue_metadata_file_migration(): void {
+		$this->migrate_metadata_file();
+	}
+
+	/**
+	 * Plan the event to continue the migration of the metadata again, if it is not complete (e.g. after the
+	 * activation of this plugin).
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @return void
+	 */
+	public function resume_metadata_file_migration(): void {
+		// bail if no migration waits.
+		if ( false === get_option( self::OPTION_METADATA_FILE, false ) ) {
+			return;
+		}
+
+		// plan the event.
+		if ( ! wp_next_scheduled( self::CRON_METADATA_FILE ) ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_METADATA_FILE );
+		}
 	}
 
 	/**

@@ -673,6 +673,8 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 	 *
 	 * - Files, which are saved privately or could not be loaded by a browser, are delivered via a signed URL with
 	 *   short validity, if their service supports it, otherwise from the cache of our proxy.
+	 * - Files, whose file type uses the proxy, are delivered from the cache of our proxy, so the browser does not
+	 *   load them from their external source (since 6.1.1).
 	 * - Other external files are delivered from their external URL.
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
@@ -700,31 +702,37 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 			return (string) wp_get_attachment_url( $external_file_obj->get_id() );
 		}
 
-		// use the external URL, if the file does not require the proxy.
-		if ( ! $external_file_obj->is_proxy_required() ) {
+		// get whether the file requires the proxy (e.g. as it is saved privately).
+		$is_proxy_required = $external_file_obj->is_proxy_required();
+
+		// use the external URL, if the file neither requires the proxy nor its file type uses it.
+		if ( ! $is_proxy_required && ! $external_file_obj->get_file_type_obj()->is_proxy_enabled() ) {
 			return $external_file_obj->get_url( true );
 		}
 
-		// get the actual time.
-		$now = time();
+		// use a signed URL for files, which require the proxy, if the service of the file supports it.
+		if ( $is_proxy_required ) {
+			// get the actual time.
+			$now = time();
 
-		/**
-		 * Filter the validity of signed URLs for downloads of WooCommerce products in seconds.
-		 *
-		 * @since 6.0.0 Available since 6.0.0.
-		 * @param int $lifetime The validity in seconds.
-		 * @param File $external_file_obj The external file object.
-		 */
-		$lifetime = absint( apply_filters( 'efml_woocommerce_download_lifetime', 5 * MINUTE_IN_SECONDS, $external_file_obj ) );
+			/**
+			 * Filter the validity of signed URLs for downloads of WooCommerce products in seconds.
+			 *
+			 * @since 6.0.0 Available since 6.0.0.
+			 * @param int $lifetime The validity in seconds.
+			 * @param File $external_file_obj The external file object.
+			 */
+			$lifetime = absint( apply_filters( 'efml_woocommerce_download_lifetime', 5 * MINUTE_IN_SECONDS, $external_file_obj ) );
 
-		// use a signed URL, if the service of the file supports it.
-		$signed_url = Private_Files::get_instance()->get_signed_url( $external_file_obj, $now, $now + max( MINUTE_IN_SECONDS, $lifetime ) );
-		if ( '' !== $signed_url ) {
-			// log this event.
-			Log::get_instance()->create( __( 'WooCommerce delivers this file via a signed URL.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2 );
+			// get the signed URL.
+			$signed_url = Private_Files::get_instance()->get_signed_url( $external_file_obj, $now, $now + max( MINUTE_IN_SECONDS, $lifetime ) );
+			if ( '' !== $signed_url ) {
+				// log this event.
+				Log::get_instance()->create( __( 'WooCommerce delivers this file via a signed URL.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2 );
 
-			// return the signed URL.
-			return $signed_url;
+				// return the signed URL.
+				return $signed_url;
+			}
 		}
 
 		// otherwise use the cache of our proxy.

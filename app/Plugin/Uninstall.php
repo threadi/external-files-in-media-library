@@ -236,6 +236,7 @@ class Uninstall {
 			'efmlVersion',
 			'eml_schedules',
 			'efml_admin_id',
+			Update::OPTION_METADATA_FILE,
 		);
 		foreach ( $options as $option ) {
 			delete_option( $option );

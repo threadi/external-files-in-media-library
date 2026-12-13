@@ -126,6 +126,7 @@ class Background_Events {
 				Url_Index::CRON_HOOK,
 				Migrations::CRON_HOOK,
 				Queue::EXPORT_HOOK,
+				Update::CRON_METADATA_FILE,
 			)
 		);
 	}
@@ -176,6 +177,7 @@ class Background_Events {
 		Local_Urls::get_instance()->schedule_backfill();
 		Url_Index::get_instance()->schedule_backfill();
 		Migrations::get_instance()->resume();
+		Update::get_instance()->resume_metadata_file_migration();
 	}
 
 	/**

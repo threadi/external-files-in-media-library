@@ -1187,9 +1187,10 @@ class Files {
 			);
 		}
 
-		// add the file entry, if it is missing.
+		// add the file entry, if it is missing: the URL, which this website uses for the file (not the URL on the
+		// external source, as the metadata is part of public outputs).
 		if ( ! isset( $image_data['file'] ) ) {
-			$image_data['file'] = get_attached_file( absint( $attachment_id ) );
+			$image_data['file'] = $external_file_obj->get_url();
 		}
 
 		// remove the path from the resized image data.
@@ -1352,6 +1353,10 @@ class Files {
 			return $data;
 		}
 
+		// use the URL of this website instead of the URL on the external source (e.g. for metadata, which has not
+		// been changed by the update to 6.1.1 yet).
+		$data = $this->replace_external_url_in_metadata( $data, absint( $attachment_id ) );
+
 		// bail if attachment pages are not disabled.
 		if ( 0 === absint( get_option( 'eml_disable_attachment_pages', 0 ) ) ) {
 			return $data;
@@ -1370,6 +1375,47 @@ class Files {
 
 		// return resulting data array.
 		return $data;
+	}
+
+	/**
+	 * Replace the URL of the external source in the entry "file" of the metadata of an external file by the URL,
+	 * which this website uses for it (e.g. the URL of the proxy).
+	 *
+	 * Versions before 6.1.1 saved the URL on the external source there. The metadata is part of public outputs (e.g.
+	 * "media_details" in the REST API), where this URL must not appear while the proxy is used for the file. Other
+	 * values (e.g. the relative path of a local or an exported file) are not changed.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param array<string,mixed> $metadata      The metadata.
+	 * @param int                 $attachment_id The attachment ID.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function replace_external_url_in_metadata( array $metadata, int $attachment_id ): array {
+		// bail if the entry is not a URL (checked first, as it needs no query).
+		if ( empty( $metadata['file'] ) || ! is_string( $metadata['file'] ) || ! str_contains( $metadata['file'], '://' ) ) {
+			return $metadata;
+		}
+
+		// bail if it is not the URL of this external file on its external source.
+		if ( get_post_meta( $attachment_id, EFML_POST_META_URL, true ) !== $metadata['file'] ) {
+			return $metadata;
+		}
+
+		// get the external file object.
+		$external_file_obj = $this->get_file( $attachment_id );
+
+		// bail if this is not an external file.
+		if ( ! $external_file_obj->is_valid() ) {
+			return $metadata;
+		}
+
+		// use the URL of this website for this file.
+		$metadata['file'] = $external_file_obj->get_url();
+
+		// return the resulting metadata.
+		return $metadata;
 	}
 
 	/**
