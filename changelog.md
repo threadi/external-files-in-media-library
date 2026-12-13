@@ -5,7 +5,7 @@
 ### Added
 
 - Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
-- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed` and `efml_targzip_max_extracted_size`
+- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size` and `efml_listed_file_not_loaded`
 
 ### Changed
 
@@ -26,6 +26,7 @@
 - Fixed external URL of images in their metadata and in the REST API, although the proxy is used for them
 - Fixed downloads of WooCommerce products from the external URL, although the proxy is used for their file type
 - Fixed fatal error, if the update to version 5.2.3 or newer runs again after an interrupted update
+- Fixed deletion of synchronized files, which could not be loaded during a synchronization (e.g. because of a temporary error of their server)
 - Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
 - Fixed temporary files of archives, which were not deleted
 - Fixed installation of plugins from the WordPress repository

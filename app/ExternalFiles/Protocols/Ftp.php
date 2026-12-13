@@ -398,6 +398,8 @@ class Ftp extends Protocol_Base {
 
 				// bail if results are empty.
 				if ( empty( $results ) ) {
+					/** This action is documented in app/ExternalFiles/Protocols/Http.php */
+					do_action( 'efml_listed_file_not_loaded', $file_url );
 					continue;
 				}
 

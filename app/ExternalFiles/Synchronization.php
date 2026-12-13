@@ -1371,6 +1371,9 @@ class Synchronization extends Tools_Base {
 
 			// remember subdirectories, which could not be read, so their files are not deleted.
 			array( 'efml_subdirectory_skipped', array( $this, 'add_skipped_directory' ), 10, 1 ),
+
+			// keep files, which are listed on the external source, but could not be loaded.
+			array( 'efml_listed_file_not_loaded', array( $this, 'keep_file_not_loaded' ), 10, 1 ),
 		);
 	}
 
@@ -1423,6 +1426,46 @@ class Synchronization extends Tools_Base {
 	public function mark_as_synced( File $external_file_obj ): void {
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced', 1 );
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced_time', time() );
+	}
+
+	/**
+	 * Keep the existing file of the given URL, which is listed on the external source, but could not be loaded during
+	 * this synchronization (e.g. as its server answers with an error for a moment).
+	 *
+	 * It is marked as synchronized, so it is not deleted after the synchronization as if it would not exist anymore.
+	 * Files, whose import has been prevented on purpose (e.g. by the limits of the file size or of the file types),
+	 * are not kept: they are not part of the synchronization anymore.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $url The URL of the file.
+	 *
+	 * @return void
+	 */
+	public function keep_file_not_loaded( string $url ): void {
+		// bail if the import of this file has been prevented on purpose.
+		if ( Import::get_instance()->is_file_prevented( $url ) ) {
+			return;
+		}
+
+		// get the existing file of this URL.
+		$external_file_obj = Files::get_instance()->get_file_by_url( $url );
+
+		// bail if it does not exist.
+		if ( ! $external_file_obj instanceof File || ! $external_file_obj->is_valid() ) {
+			return;
+		}
+
+		// bail if it does not belong to the synchronized external source.
+		if ( $this->hooks_term_id <= 0 || ! has_term( $this->hooks_term_id, Taxonomy::get_instance()->get_name(), $external_file_obj->get_id() ) ) {
+			return;
+		}
+
+		// mark it as synchronized (without the time of the synchronization, as it has not been updated).
+		update_post_meta( $external_file_obj->get_id(), 'eml_synced', 1 );
+
+		// log this event.
+		Log::get_instance()->create( __( 'The file could not be loaded during the synchronization. It is kept, as it is still listed on the external source.', 'external-files-in-media-library' ), $url, 'info', 1 );
 	}
 
 	/**

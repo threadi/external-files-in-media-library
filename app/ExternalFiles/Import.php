@@ -44,6 +44,13 @@ class Import extends Directory_Listing_Base {
 	private float $start_time = 0.0;
 
 	/**
+	 * List of URLs, whose import has been prevented on purpose in this request (e.g. by the limits of the file size).
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $prevented_urls = array();
+
+	/**
 	 * The import identifier.
 	 *
 	 * @var string
@@ -368,6 +375,9 @@ class Import extends Directory_Listing_Base {
 			 * @param string $url The used URL.
 			 */
 			if ( apply_filters( 'efml_prevent_file_import', $false, $file_data, $url ) ) {
+				// remember that this file has been prevented on purpose.
+				$this->prevented_urls[ (string) ( $file_data['url'] ?? $url ) ] = true;
+
 				// create the error entry.
 				$error_obj = new Url_Result();
 				/* translators: %1$s will be replaced by a URL. */
@@ -750,8 +760,25 @@ class Import extends Directory_Listing_Base {
 		// show the error.
 		$this->add_file_import_error( $error, $url );
 
+		// remember that this file has been prevented on purpose.
+		$this->prevented_urls[ $url ] = true;
+
 		// prevent the loading.
 		return true;
+	}
+
+	/**
+	 * Return whether the import of the given URL has been prevented on purpose in this request (e.g. by the limits
+	 * of the file size or of the file types), and not by an error.
+	 *
+	 * @since 6.1.1 Available since 6.1.1.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return bool
+	 */
+	public function is_file_prevented( string $url ): bool {
+		return isset( $this->prevented_urls[ $url ] );
 	}
 
 	/**

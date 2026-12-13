@@ -2209,6 +2209,9 @@ abstract class Url_List_Base extends Service_Base implements Service {
 			// bail if no infos could be loaded.
 			if ( empty( $file_info ) ) {
 				$this->add_result_for_failed_url( $file_url );
+
+				/** This action is documented in app/ExternalFiles/Protocols/Http.php */
+				do_action( 'efml_listed_file_not_loaded', $file_url );
 				continue;
 			}
 

@@ -411,6 +411,50 @@ class Import_Runs extends externalFilesTests {
 	}
 
 	/**
+	 * Test that a synchronization via import run keeps a file, which is still in the directory, but could not be
+	 * loaded during this synchronization.
+	 *
+	 * @dataProvider provide_sync_requests
+	 *
+	 * @param string $request The request, in which the synchronization runs.
+	 *
+	 * @return void
+	 */
+	public function test_synchronization_keeps_file_with_error( string $request ): void {
+		$this->enable_synchronization();
+
+		$urls    = $this->add_files( 3 );
+		$url     = 'file://' . $this->directory;
+		$term_id = Taxonomy::get_instance()->add( 'local', $url, array() );
+
+		// first synchronization imports all files.
+		$this->run_sync( $request, $url, $term_id );
+		$this->assert_imported( $urls );
+		$file_obj = Files::get_instance()->get_file_by_url( $urls[1] );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $file_obj );
+		$count = $this->get_media_file_count();
+
+		// the second file could not be read during the next synchronization (e.g. as it is locked at this moment).
+		$use_unreadable_protocol = static function ( array $protocols ): array {
+			array_unshift( $protocols, Unreadable_File_Protocol::class );
+			return $protocols;
+		};
+		add_filter( 'efml_protocols', $use_unreadable_protocol );
+		try {
+			$this->run_sync( $request, $url, $term_id );
+		} finally {
+			remove_filter( 'efml_protocols', $use_unreadable_protocol );
+		}
+
+		// it is kept as the same attachment, also the other files.
+		$kept = Files::get_instance()->get_file_by_url( $urls[1] );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $kept );
+		$this->assertSame( $file_obj->get_id(), $kept->get_id() );
+		$this->assert_imported( $urls );
+		$this->assertSame( $count, $this->get_media_file_count() );
+	}
+
+	/**
 	 * Test the synchronization, which is continued in the background: files are only deleted at its end.
 	 *
 	 * @return void
@@ -495,5 +539,24 @@ class Failing_File_Protocol extends \ExternalFilesInMediaLibrary\ExternalFiles\P
 			return false;
 		}
 		return parent::get_file_list( $cursor );
+	}
+}
+
+/**
+ * Local protocol, which could not read the file "file-2.jpg".
+ */
+class Unreadable_File_Protocol extends \ExternalFilesInMediaLibrary\ExternalFiles\Protocols\File {
+	/**
+	 * Return the infos about the given file, but nothing for "file-2.jpg".
+	 *
+	 * @param string $url The URL or path.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_url_info( string $url ): array {
+		if ( str_ends_with( $url, 'file-2.jpg' ) ) {
+			return array();
+		}
+		return parent::get_url_info( $url );
 	}
 }
