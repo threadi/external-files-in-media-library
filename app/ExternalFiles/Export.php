@@ -22,6 +22,7 @@ use easySettingsForWordPress\Fields\TextInfo;
 use easySettingsForWordPress\Page;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
@@ -787,7 +788,7 @@ class Export extends Tools_Base {
 	 */
 	public function add_styles_and_js_admin( string $hook ): void {
 		// bail if page is used where we do not use it.
-		if ( 'edit-tags.php' !== $hook ) {
+		if ( 'edit-tags.php' !== $hook || ! Admin::get_instance()->is_external_sources_page() ) {
 			return;
 		}
 
@@ -1629,6 +1630,7 @@ class Export extends Tools_Base {
 
 			// bail if export object could not be loaded.
 			if ( ! $export_obj instanceof Export_Base ) {
+				$this->remove_filters_of_service( $listing_obj );
 				continue;
 			}
 
@@ -1638,6 +1640,7 @@ class Export extends Tools_Base {
 
 				// bail if no URL is given.
 				if ( empty( $base_url ) ) {
+					$this->remove_filters_of_service( $listing_obj );
 					continue;
 				}
 			}
@@ -1667,6 +1670,10 @@ class Export extends Tools_Base {
 
 			// export the file via the given export object and get its external public URL if it was successfully.
 			$url = $export_obj->export_file( $attachment_id, $export_path, $credentials );
+
+			// remove the filters, which the service has added for the export, also if it failed.
+			$this->remove_filters_of_service( $listing_obj );
+
 			if ( ! is_string( $url ) ) {
 				// log this event.
 				/* translators: %1$s will be replaced by the service title. */
@@ -1674,11 +1681,6 @@ class Export extends Tools_Base {
 
 				// do nothing more.
 				continue;
-			}
-
-			// remove the filter.
-			if ( method_exists( $listing_obj, 'disable_check_for_unsafe_urls' ) ) {
-				remove_filter( 'efml_http_header_args', array( $listing_obj, 'disable_check_for_unsafe_urls' ) );
 			}
 
 			// mark export as successfully.
@@ -2491,6 +2493,21 @@ class Export extends Tools_Base {
 
 		// return the user.
 		wp_safe_redirect( $referer );
+	}
+
+	/**
+	 * Remove the filters, which a service adds for the export of a file via the hook "efml_export_before_on_service".
+	 *
+	 * The extension for WebDAV allows requests to its server in private networks this way (its method
+	 * "disable_check_for_unsafe_urls"), only during the export of a file. The filter must not stay active for other
+	 * requests, also if the export failed.
+	 *
+	 * @param object $listing_obj The service object.
+	 *
+	 * @return void
+	 */
+	private function remove_filters_of_service( object $listing_obj ): void {
+		remove_filter( 'efml_http_header_args', array( $listing_obj, 'disable_check_for_unsafe_urls' ) );
 	}
 
 	/**
@@ -3504,7 +3521,7 @@ class Export extends Tools_Base {
 			'texts'     => array(
 				'<p><strong>' . __( 'Are you sure you want to export this file?', 'external-files-in-media-library' ) . '</strong></p>',
 				/* translators: %1$s will be replaced by a title. */
-				'<p>' . sprintf( __( 'The file will be exported to the external source %1$s.<br>After the export the file will be available under this URL:', 'external-files-in-media-library' ) . ' <a href="' . $external_url_of_file . '">' . $external_url_of_file . '</a>', '<em>' . $external_source_for_export . '</em>' ) . '</p>',
+				'<p>' . sprintf( __( 'The file will be exported to the external source %1$s.<br>After the export the file will be available under this URL:', 'external-files-in-media-library' ) . ' <a href="' . esc_url( $external_url_of_file ) . '">' . esc_html( $external_url_of_file ) . '</a>', '<em>' . esc_html( $external_source_for_export ) . '</em>' ) . '</p>',
 				'<p>' . __( 'It will be handled as external file after the export. It will not be saved in your local hosting.', 'external-files-in-media-library' ) . '</p>',
 			),
 			'buttons'   => array(

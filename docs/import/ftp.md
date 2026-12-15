@@ -36,3 +36,7 @@ Example of a URL: `ftp://example.com/example.png`
 To import all files from an FTP directory, enter the FTP URL of this directory together with the FTP access data.
 
 Example of a URL: `ftp://example.com/directory-name/`
+
+### Permissions
+
+Only users with the permission for the service "FTP" (settings → "Advanced" → "Permissions") could import files via FTP, FTPS and SFTP, also if they enter the URL directly or add it to the queue. Requests without logged-in user (e.g. scheduled synchronizations and WP-CLI), the hook `efml_add_url` and the product import of WooCommerce are not affected.

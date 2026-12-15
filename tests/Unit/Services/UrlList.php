@@ -44,6 +44,13 @@ class UrlList extends externalFilesTests {
 	private int $list_status = 200;
 
 	/**
+	 * The HTTP status of the second file of the list on the simulated server.
+	 *
+	 * @var int
+	 */
+	private int $files_status = 200;
+
+	/**
 	 * The requests to the simulated server.
 	 *
 	 * @var array<int,array<string,mixed>>
@@ -71,6 +78,7 @@ class UrlList extends externalFilesTests {
 
 		$this->list_content = (string) file_get_contents( UNIT_TESTS_DATA_PLUGIN_DIR . 'url-list.csv' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->list_status  = 200;
+		$this->files_status = 200;
 		$this->requests     = array();
 		add_filter( 'pre_http_request', array( $this, 'answer_list_request' ), 5, 3 );
 		add_filter( 'efml_url_list_check_interval', '__return_zero' );
@@ -103,6 +111,11 @@ class UrlList extends externalFilesTests {
 	public function answer_list_request( false|array|WP_Error $response, array $parsed_args, string $url ): false|array|WP_Error {
 		// get the host.
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+
+		// answer requests to the server of the second file of the list with the configured error.
+		if ( 'files.example.com' === $host && 200 !== $this->files_status ) {
+			return self::get_http_response( $url, $this->files_status );
+		}
 
 		// answer requests to the server of the second file of the list with the example PDF.
 		if ( 'files.example.com' === $host ) {
@@ -649,5 +662,80 @@ class UrlList extends externalFilesTests {
 		$kept = Files::get_instance()->get_file_by_url( 'https://example.com/example.pdf' );
 		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $kept );
 		$this->assertSame( $first->get_id(), $kept->get_id() );
+	}
+
+	/**
+	 * Test that a synchronization keeps a file, which is still in the list, but could not be loaded during this
+	 * synchronization (e.g. as its server answers with an error for a moment).
+	 *
+	 * @dataProvider provide_sync_requests
+	 *
+	 * @param string $request The request, in which the synchronization runs.
+	 *
+	 * @return void
+	 */
+	public function test_synchronization_keeps_files_with_temporary_error( string $request ): void {
+		$this->enable_synchronization();
+		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'csv', self::LIST_URL, $this->get_fields_for_url( self::LIST_URL ) );
+		$this->assertGreaterThan( 0, $term_id );
+
+		// the files of the list are imported.
+		$this->run_sync( $request, self::LIST_URL, $term_id );
+		$second = Files::get_instance()->get_file_by_url( 'https://files.example.com/second.pdf' );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $second );
+
+		// the server of the second file answers with an error during the next synchronization.
+		$this->files_status = 503;
+		$this->run_sync( $request, self::LIST_URL, $term_id );
+
+		// the file, which is still in the list, is kept as the same attachment.
+		$kept = Files::get_instance()->get_file_by_url( 'https://files.example.com/second.pdf' );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $kept );
+		$this->assertSame( $second->get_id(), $kept->get_id() );
+		$this->assertInstanceOf( \WP_Post::class, get_post( $second->get_id() ) );
+	}
+
+	/**
+	 * Prevent the import of the second file of the list (e.g. like a limit of the file size).
+	 *
+	 * @param string              $error     The error.
+	 * @param array<string,mixed> $file_data The file data.
+	 * @param string              $url       The URL.
+	 *
+	 * @return string
+	 */
+	public function prevent_second_file( string $error, array $file_data, string $url ): string {
+		if ( 'https://files.example.com/second.pdf' === (string) ( $file_data['url'] ?? $url ) ) {
+			return 'The file is too large.';
+		}
+		return $error;
+	}
+
+	/**
+	 * Test that a synchronization still deletes a file, whose import is prevented on purpose (e.g. by the limits of
+	 * the file size), also if it is still in the list.
+	 *
+	 * @return void
+	 */
+	public function test_synchronization_deletes_files_prevented_on_purpose(): void {
+		$this->enable_synchronization();
+		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'csv', self::LIST_URL, $this->get_fields_for_url( self::LIST_URL ) );
+		$this->assertGreaterThan( 0, $term_id );
+
+		// the files of the list are imported.
+		$this->run_sync( 'cron', self::LIST_URL, $term_id );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, Files::get_instance()->get_file_by_url( 'https://files.example.com/second.pdf' ) );
+
+		// the second file must not be imported anymore.
+		add_filter( 'efml_file_import_error', array( $this, 'prevent_second_file' ), 10, 3 );
+		try {
+			$this->run_sync( 'cron', self::LIST_URL, $term_id );
+		} finally {
+			remove_filter( 'efml_file_import_error', array( $this, 'prevent_second_file' ) );
+		}
+
+		// it is deleted, the other file is kept.
+		$this->assertFalse( Files::get_instance()->get_file_by_url( 'https://files.example.com/second.pdf' ) );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, Files::get_instance()->get_file_by_url( 'https://example.com/example.pdf' ) );
 	}
 }

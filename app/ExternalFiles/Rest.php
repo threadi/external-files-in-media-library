@@ -113,8 +113,8 @@ class Rest {
 		// get the params from request.
 		$params = $request->get_params();
 
-		// bail if params does not contain "url".
-		if ( empty( $params['url'] ) ) {
+		// bail if params does not contain "url" as string.
+		if ( empty( $params['url'] ) || ! is_string( $params['url'] ) ) {
 			return new WP_REST_Response( __( 'No file URL given!', 'external-files-in-media-library' ), 400 );
 		}
 
@@ -122,7 +122,7 @@ class Rest {
 		$import_obj = Import::get_instance();
 
 		// add fields.
-		$import_obj->set_fields( isset( $params['fields'] ) ? $params['fields'] : array() );
+		$import_obj->set_fields( $this->get_fields_from_params( $params ) );
 
 		// add the given URL and return success if it was successfully.
 		if ( $import_obj->add_url( $params['url'] ) ) {
@@ -138,6 +138,40 @@ class Rest {
 	}
 
 	/**
+	 * Return the fields for the connection from the given parameters of a request.
+	 *
+	 * Supports "fields" (like the import dialog) and, as documented, "login" and "password" (like WP CLI).
+	 *
+	 * @since 6.2.0 Available since 6.2.0 (before only "fields" has been used).
+	 *
+	 * @param array<string,mixed> $params The parameters of the request.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_fields_from_params( array $params ): array {
+		// use the given fields.
+		if ( ! empty( $params['fields'] ) && is_array( $params['fields'] ) ) {
+			return $params['fields'];
+		}
+
+		// bail if no login is given.
+		if ( empty( $params['login'] ) || ! is_string( $params['login'] ) ) {
+			return array();
+		}
+
+		// return the fields with login and password: unchanged, as they are only used as credentials (like the given
+		// "fields") and could contain any character.
+		return array(
+			'login'    => array(
+				'value' => $params['login'],
+			),
+			'password' => array(
+				'value' => ! empty( $params['password'] ) && is_string( $params['password'] ) ? $params['password'] : '',
+			),
+		);
+	}
+
+	/**
 	 * Return info if an external file is known via REST API.
 	 *
 	 * Hint: "url" must be submitted as GET-param.
@@ -150,8 +184,8 @@ class Rest {
 		// get the params from request.
 		$params = $request->get_params();
 
-		// bail if params does not contain "url".
-		if ( empty( $params['url'] ) ) {
+		// bail if params does not contain "url" as string.
+		if ( empty( $params['url'] ) || ! is_string( $params['url'] ) ) {
 			return new WP_REST_Response( __( 'No file URL given!', 'external-files-in-media-library' ), 400 );
 		}
 
@@ -183,8 +217,8 @@ class Rest {
 		// get the params from request.
 		$params = $request->get_params();
 
-		// bail if params does not contain "url".
-		if ( empty( $params['url'] ) ) {
+		// bail if params does not contain "url" as string.
+		if ( empty( $params['url'] ) || ! is_string( $params['url'] ) ) {
 			return new WP_REST_Response( __( 'No file URL given!', 'external-files-in-media-library' ), 400 );
 		}
 

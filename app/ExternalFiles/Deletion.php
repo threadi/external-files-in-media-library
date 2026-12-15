@@ -280,7 +280,8 @@ class Deletion {
 		$metas = array();
 		foreach ( (array) get_post_meta( $attachment_id ) as $key => $values ) {
 			// bail if this is not a meta of this plugin or its services, or it contains credentials.
-			if ( ! is_string( $key ) || ! $this->is_service_meta( $key ) || 'eml_fields' === $key || ! is_array( $values ) || ! isset( $values[0] ) || ! is_string( $values[0] ) ) {
+			// hint: numeric keys are integers in PHP, and other plugins could change the values via "get_post_metadata".
+			if ( ! is_string( $key ) || ! $this->is_service_meta( $key ) || 'eml_fields' === $key || ! is_array( $values ) || ! isset( $values[0] ) || ! is_string( $values[0] ) ) { // @phpstan-ignore booleanNot.alwaysFalse
 				continue;
 			}
 

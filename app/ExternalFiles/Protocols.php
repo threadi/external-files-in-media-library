@@ -81,10 +81,11 @@ class Protocols {
 	 *
 	 * @param string              $url The URL to check.
 	 * @param array<string,mixed> $fields List of fields to use.
+	 * @param bool                $log    Whether to log the detection (since 6.2.0).
 	 *
 	 * @return Protocol_Base|false
 	 */
-	public function get_protocol_object_for_url( string $url, array $fields = array() ): Protocol_Base|false {
+	public function get_protocol_object_for_url( string $url, array $fields = array(), bool $log = true ): Protocol_Base|false {
 		// bail if no URL is given.
 		if ( empty( $url ) ) {
 			return false;
@@ -102,8 +103,10 @@ class Protocols {
 
 			// bail if name is not an existing class.
 			if ( ! class_exists( $protocol_name ) ) {
-				/* translators: %1$s will be replaced by a name. */
-				Log::get_instance()->create( sprintf( __( 'Protocol %1$s does not exist as object.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'error', 2 );
+				if ( $log ) {
+					/* translators: %1$s will be replaced by a name. */
+					Log::get_instance()->create( sprintf( __( 'Protocol %1$s does not exist as object.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'error', 2 );
+				}
 				continue;
 			}
 
@@ -112,8 +115,10 @@ class Protocols {
 
 			// bail if protocol is not a "Protocol_Base" object.
 			if ( ! $obj instanceof Protocol_Base ) {
-				/* translators: %1$s will be replaced by a name. */
-				Log::get_instance()->create( sprintf( __( 'Protocol %1$s is not a "Protocol_Base" object.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'error', 2 );
+				if ( $log ) {
+					/* translators: %1$s will be replaced by a name. */
+					Log::get_instance()->create( sprintf( __( 'Protocol %1$s is not a "Protocol_Base" object.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'error', 2 );
+				}
 				continue;
 			}
 
@@ -122,15 +127,19 @@ class Protocols {
 
 			// bail if protocol could not be used.
 			if ( ! $obj->is_available() ) {
-				/* translators: %1$s will be replaced by a protocol name (like SFTP). */
-				Log::get_instance()->create( sprintf( __( 'The protocol %1$s is unusable in this hosting.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'info', 2 );
+				if ( $log ) {
+					/* translators: %1$s will be replaced by a protocol name (like SFTP). */
+					Log::get_instance()->create( sprintf( __( 'The protocol %1$s is unusable in this hosting.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'info', 2 );
+				}
 				continue;
 			}
 
 			// bail if URL is not compatible with this URL.
 			if ( ! $obj->is_url_compatible() ) {
-				/* translators: %1$s will be replaced by a protocol name (like SFTP). */
-				Log::get_instance()->create( sprintf( __( 'The given URL is not compatible with the protocol %1$s. Further tests for other protocols will follow.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'info', 2 );
+				if ( $log ) {
+					/* translators: %1$s will be replaced by a protocol name (like SFTP). */
+					Log::get_instance()->create( sprintf( __( 'The given URL is not compatible with the protocol %1$s. Further tests for other protocols will follow.', 'external-files-in-media-library' ), ' <code>' . esc_html( $protocol_name ) . '</code>' ), esc_html( $url ), 'info', 2 );
+				}
 				continue;
 			}
 
@@ -141,15 +150,19 @@ class Protocols {
 		// bail if no supported protocol could be found for this URL.
 		if ( ! $result ) {
 			// log this event.
-			Log::get_instance()->create( __( 'Specified URL is using a not supported TCP protocol. You will not be able to use this URL for external files in media library.', 'external-files-in-media-library' ), esc_html( $url ), 'error', 0, Import::get_instance()->get_identifier() );
+			if ( $log ) {
+				Log::get_instance()->create( __( 'Specified URL is using a not supported TCP protocol. You will not be able to use this URL for external files in media library.', 'external-files-in-media-library' ), esc_html( $url ), 'error', 0, Import::get_instance()->get_identifier() );
+			}
 
 			// return false in this case.
 			return false;
 		}
 
 		// log this event.
-		/* translators: %1$s will be replaced by a protocol name (like SFTP). */
-		Log::get_instance()->create( sprintf( __( 'Using protocol %1$s for this URL.', 'external-files-in-media-library' ), '<em>' . $result->get_title() . '</em>' ), esc_html( $url ), 'success', 0, Import::get_instance()->get_identifier() );
+		if ( $log ) {
+			/* translators: %1$s will be replaced by a protocol name (like SFTP). */
+			Log::get_instance()->create( sprintf( __( 'Using protocol %1$s for this URL.', 'external-files-in-media-library' ), '<em>' . $result->get_title() . '</em>' ), esc_html( $url ), 'success', 0, Import::get_instance()->get_identifier() );
+		}
 
 		// return the resulting value.
 		return $result;

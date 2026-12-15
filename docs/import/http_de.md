@@ -37,3 +37,7 @@ Gibt für den Import die URL des Verzeichnisses an, dessen Dateien du komplett i
 diesen Import ist, dass unter der URL das DirectoryListing aktiviert ist._ Sprich dazu ggfs. den Support des Hosters an.
 
 Beispiel: `https://example.com/directory-name/`
+
+### Dateien aus privaten Netzwerken
+
+Der Proxy, die Bildgrößen und der Dienst „WordPress REST API“ laden Dateien von Adressen in privaten oder reservierten Netzwerken (z. B. `192.168.x.x` oder `localhost`) nur, wenn das unter Einstellungen → „Erweitert“ → „Dateien“ → „Dateien aus privaten Netzwerken erlauben“ erlaubt ist. Adressen deiner eigenen Website sind immer erlaubt. WordPress prüft jede Adresse und jede Weiterleitung direkt vor der Anfrage. Die Option ist für Installationen von vor Version 6.2.0 aktiviert und für neue Installationen deaktiviert. Du kannst sie auch über den Hook `efml_allow_private_networks` ändern.

@@ -21,6 +21,13 @@ use WP_User;
  * Initialize the helper for this plugin.
  */
 class Helper {
+	/**
+	 * Name of the option, which allows requests to private or reserved networks.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const OPTION_PRIVATE_NETWORKS = 'efml_allow_private_networks';
+
 
 	/**
 	 * Return plugin dir of this plugin with trailing slash.
@@ -1383,6 +1390,43 @@ class Helper {
 
 		// return whether the path is the base or is located in it.
 		return $real_path === $base_real || str_starts_with( $real_path, $base_real . '/' );
+	}
+
+	/**
+	 * Remove the credentials from the given URL (e.g. "ftp://user:password@example.com/file.pdf" →
+	 * "ftp://example.com/file.pdf"), e.g. for outputs of the REST API and the abilities.
+	 *
+	 * @since 6.2.0 Available since 6.2.0 (before only in the abilities).
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return string
+	 */
+	public static function mask_credentials_in_url( string $url ): string {
+		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/@\s]+@#i', '$1', $url );
+	}
+
+	/**
+	 * Return whether requests for files to private or reserved networks are allowed.
+	 *
+	 * Installations from before version 6.2.0 keep the behavior of their version (allowed), new installations
+	 * have it disabled. Addresses of this website are always allowed by WordPress.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return bool
+	 */
+	public static function is_private_network_allowed(): bool {
+		$allowed = 1 === absint( get_option( self::OPTION_PRIVATE_NETWORKS, 1 ) );
+
+		/**
+		 * Filter whether requests for files to private or reserved networks are allowed.
+		 *
+		 * @since 6.2.0 Available since 6.2.0.
+		 *
+		 * @param bool $allowed True if they are allowed.
+		 */
+		return (bool) apply_filters( 'efml_allow_private_networks', $allowed );
 	}
 
 	/**

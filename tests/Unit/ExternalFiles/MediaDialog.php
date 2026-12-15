@@ -395,7 +395,7 @@ class MediaDialog extends externalFilesTests {
 		$this->assertStringContainsString( 'efml-service-icon efml-local', $card );
 		$this->assertStringContainsString( esc_html( $term->name ), $card );
 		$this->assertStringContainsString( esc_html( wp_strip_all_tags( $listing_obj->get_label() ) ), $card );
-		$this->assertSame( $card, wp_kses( $card, \ExternalFilesInMediaLibrary\Plugin\Helper::get_allowed_html_for_cards() ) );
+		$this->assertSame( $this->get_tags_with_attributes( $card ), $this->get_tags_with_attributes( wp_kses( $card, \ExternalFilesInMediaLibrary\Plugin\Helper::get_allowed_html_for_cards() ) ) );
 
 		// the logo of a service.
 		$this->assertSame( '<span class="efml-service-icon efml-dropbox" aria-hidden="true"></span>', \ExternalFilesInMediaLibrary\Plugin\Helper::get_service_icon( 'dropbox' ) );
@@ -504,5 +504,31 @@ class MediaDialog extends externalFilesTests {
 		// another origin is replaced by the origin of the administration.
 		$_GET['origin'] = 'https://attacker.example';
 		$this->assertSame( strtolower( $admin_origin ), Media_Dialog::get_instance()->get_requested_origin() );
+	}
+
+	/**
+	 * Return the tags of the given HTML with their attributes, independent of the order of the attributes.
+	 *
+	 * Since WordPress 7.2 wp_kses() sorts the attributes, so the HTML is compared by its tags and attributes.
+	 *
+	 * @param string $html The HTML.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function get_tags_with_attributes( string $html ): array {
+		$tags      = array();
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		while ( $processor->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+			$attributes = array();
+			foreach ( (array) $processor->get_attribute_names_with_prefix( '' ) as $name ) {
+				$attributes[ $name ] = $processor->get_attribute( $name );
+			}
+			ksort( $attributes );
+			$tags[] = array(
+				'tag'        => ( $processor->is_tag_closer() ? '/' : '' ) . $processor->get_tag(),
+				'attributes' => $attributes,
+			);
+		}
+		return $tags;
 	}
 }

@@ -42,14 +42,20 @@ class Sizes {
 	public const ORIGINAL = '_original';
 
 	/**
-	 * Name of the WP-Cron hook, which exports the sizes of an image again, if some of them could not be exported.
+	 * Name of the WP-Cron hook of older versions, which exports the sizes of a single image again (with its ID as
+	 * argument), if some of them could not be exported.
+	 *
+	 * Events of older versions are still processed. New events use the hook of Attachment_Tasks.
 	 *
 	 * @var string
 	 */
 	public const RETRY_HOOK = 'efml_retry_export_of_sizes';
 
 	/**
-	 * Name of the post meta with the number of attempts to export the sizes of an image again.
+	 * Name of the post meta with the attempts to export the sizes of an image again.
+	 *
+	 * Structure: array( 'attempts' => number of attempts, 'next' => time of the next attempt ). Older versions saved
+	 * only the number of attempts, it is still read (the next attempt is due then).
 	 *
 	 * @var string
 	 */
@@ -352,7 +358,7 @@ class Sizes {
 		$this->retry_planned[ $attachment_id ] = true;
 
 		// count this attempt.
-		$attempts = absint( get_post_meta( $attachment_id, self::RETRY_META, true ) ) + 1;
+		$attempts = $this->get_retry_attempts( $attachment_id ) + 1;
 
 		/**
 		 * Filter the maximum number of attempts to export the sizes of an image again.
@@ -370,11 +376,17 @@ class Sizes {
 			return;
 		}
 
-		// save the attempts and plan the next one.
-		update_post_meta( $attachment_id, self::RETRY_META, $attempts );
-		if ( ! wp_next_scheduled( self::RETRY_HOOK, array( $attachment_id ) ) ) {
-			wp_schedule_single_event( time() + 10 * MINUTE_IN_SECONDS, self::RETRY_HOOK, array( $attachment_id ) );
-		}
+		// save the attempts and plan the next one together with the other images.
+		$next = time() + 10 * MINUTE_IN_SECONDS;
+		update_post_meta(
+			$attachment_id,
+			self::RETRY_META,
+			array(
+				'attempts' => $attempts,
+				'next'     => $next,
+			)
+		);
+		Attachment_Tasks::get_instance()->schedule( Attachment_Tasks::SIZES, $next );
 
 		// log this event.
 		Log::get_instance()->create( __( 'Some sizes of the image could not be exported. They will be exported again in 10 minutes.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 1 );
@@ -394,7 +406,52 @@ class Sizes {
 	}
 
 	/**
-	 * Export the sizes of the given image again (via WP-Cron), as some of them could not be exported.
+	 * Return the number of attempts to export the sizes of the given image again (0 if none is planned).
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return int
+	 */
+	public function get_retry_attempts( int $attachment_id ): int {
+		// get the saved value.
+		$value = get_post_meta( $attachment_id, self::RETRY_META, true );
+
+		// return the number of attempts.
+		if ( is_array( $value ) ) {
+			return absint( $value['attempts'] ?? 0 );
+		}
+
+		// return the number of older versions.
+		return absint( $value );
+	}
+
+	/**
+	 * Return the time of the next attempt to export the sizes of an image again by the value of its post meta (0 if
+	 * none is planned).
+	 *
+	 * @param mixed $value The value of the post meta.
+	 *
+	 * @return int
+	 */
+	public function get_retry_due_time( mixed $value ): int {
+		// return the saved time.
+		if ( is_array( $value ) ) {
+			// bail if no attempt is planned.
+			if ( 0 === absint( $value['attempts'] ?? 0 ) ) {
+				return 0;
+			}
+
+			// return the time, at least 1 for a value without it.
+			return max( 1, absint( $value['next'] ?? 0 ) );
+		}
+
+		// the attempt of older versions is due (their event was planned 10 minutes after the error at most).
+		return absint( $value ) > 0 ? 1 : 0;
+	}
+
+	/**
+	 * Export the sizes of the given image again (via WP-Cron, see Attachment_Tasks, and via events of older
+	 * versions), as some of them could not be exported.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -402,7 +459,7 @@ class Sizes {
 	 */
 	public function retry_export( int $attachment_id ): void {
 		// bail if no attempt is planned (e.g. the image has been deleted).
-		if ( 0 === absint( get_post_meta( $attachment_id, self::RETRY_META, true ) ) ) {
+		if ( 0 === $this->get_retry_attempts( $attachment_id ) ) {
 			return;
 		}
 

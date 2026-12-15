@@ -223,6 +223,7 @@ class Plugins {
 
 		// forward user to the service page.
 		wp_safe_redirect( $service_obj->get_forward_url() );
+		exit;
 	}
 
 	/**

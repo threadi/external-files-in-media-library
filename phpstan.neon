@@ -24,6 +24,8 @@ parameters:
     - "#IN_SECONDS#"
     - "#pll_#"
     - "#EDLFW_HASH#"
+    # WordPress returns false for IDs below 1 itself (since the stubs 7.2.0 the IDs are typed as positive-int).
+    - "#of function delete_(post|term|user)_meta expects int<1, max>#"
   earlyTerminatingFunctionCalls:
     - wp_send_json
     - wp_send_json_error

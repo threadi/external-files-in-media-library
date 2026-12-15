@@ -104,12 +104,7 @@ class GitHub extends Plugin_Sources_Base {
 		$release_zip_path = download_url( $release_zip_url );
 
 		// bail if no URL could be downloaded.
-		if ( is_wp_error( $release_zip_url ) ) {
-			return '';
-		}
-
-		// bail if it is not a string.
-		if ( ! is_string( $release_zip_path ) ) {
+		if ( is_wp_error( $release_zip_path ) ) {
 			return '';
 		}
 

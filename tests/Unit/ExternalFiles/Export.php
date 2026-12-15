@@ -401,6 +401,62 @@ class Export extends externalFilesTests {
 	}
 
 	/**
+	 * Test that the filter, which a service adds for the export via the hook "efml_export_before_on_service" (like the
+	 * extension for WebDAV to allow requests to its server in private networks), is removed after the export, also if
+	 * it failed.
+	 *
+	 * @return void
+	 */
+	public function test_filter_of_service_is_removed_after_failed_export(): void {
+		$attachment_id = self::factory()->attachment->create_upload_object( \ExternalFilesInMediaLibrary\Plugin\Helper::get_plugin_path() . 'tests/Data/example.pdf' );
+		update_option( 'eml_export', 1 );
+		update_option( 'eml_export_do_not_delete_local_files', 1 );
+		update_option( 'eml_export_folders', 0 );
+		update_term_meta( $this->term_id, 'efml_export_url', 'https://example.com/export/' );
+
+		// a service, whose export fails, with the method of the extension for WebDAV.
+		$service  = new class() extends \ExternalFilesInMediaLibrary\Services\Service_Base {
+			/**
+			 * Return an export object, which could not export.
+			 *
+			 * @return \ExternalFilesInMediaLibrary\ExternalFiles\Export_Base|bool
+			 */
+			public function get_export_object(): \ExternalFilesInMediaLibrary\ExternalFiles\Export_Base|bool {
+				return new \ExternalFilesInMediaLibrary\ExternalFiles\Export_Base();
+			}
+
+			/**
+			 * Allow requests to private networks.
+			 *
+			 * @param array<string,mixed> $parsed_args The arguments of the request.
+			 *
+			 * @return array<string,mixed>
+			 */
+			public function disable_check_for_unsafe_urls( array $parsed_args ): array {
+				$parsed_args['reject_unsafe_urls'] = false;
+				return $parsed_args;
+			}
+		};
+		$use_service = static fn() => $service;
+		add_filter( 'efml_export_object', $use_service, 100 );
+
+		// add the filter like the extension for WebDAV.
+		$add_filter = static function ( object $listing_obj ): void {
+			add_filter( 'efml_http_header_args', array( $listing_obj, 'disable_check_for_unsafe_urls' ) );
+		};
+		add_action( 'efml_export_before_on_service', $add_filter );
+
+		$result = \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->export_file( $attachment_id );
+		remove_action( 'efml_export_before_on_service', $add_filter );
+		remove_filter( 'efml_export_object', $use_service, 100 );
+		$filter_left = has_filter( 'efml_http_header_args', array( $service, 'disable_check_for_unsafe_urls' ) );
+		remove_filter( 'efml_http_header_args', array( $service, 'disable_check_for_unsafe_urls' ) );
+
+		$this->assertFalse( $result );
+		$this->assertFalse( $filter_left );
+	}
+
+	/**
 	 * Test that only uploads are exported via the hook "wp_generate_attachment_metadata", not existing local files,
 	 * whose metadata are created again (e.g. by a plugin to regenerate their sizes).
 	 *

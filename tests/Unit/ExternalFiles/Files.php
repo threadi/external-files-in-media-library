@@ -123,6 +123,38 @@ class Files extends externalFilesTests {
 	}
 
 	/**
+	 * Test that a title, which several external files use, returns no file, and that the query loads only two IDs.
+	 *
+	 * @return void
+	 */
+	public function test_get_file_by_title_with_same_title(): void {
+		foreach ( array( 1, 2, 3 ) as $number ) {
+			$attachment_id = wp_insert_attachment(
+				array(
+					'post_title'     => 'same-title.pdf',
+					'post_mime_type' => 'application/pdf',
+					'post_status'    => 'inherit',
+				)
+			);
+			update_post_meta( $attachment_id, EFML_POST_META_URL, 'https://example.com/' . $number . '/same-title.pdf' );
+		}
+
+		// remember the query.
+		$requests = array();
+		$callback = static function ( string $request ) use ( &$requests ): string {
+			$requests[] = $request;
+			return $request;
+		};
+		add_filter( 'posts_request', $callback );
+		$file = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_file_by_title( 'same-title.pdf' );
+		remove_filter( 'posts_request', $callback );
+
+		$this->assertFalse( $file );
+		$this->assertCount( 1, $requests );
+		$this->assertMatchesRegularExpression( '/LIMIT 0,\s*2/', $requests[0] );
+	}
+
+	/**
 	 * Test if the returning variable is an array, which contains our test file.
 	 *
 	 * @return void
@@ -311,5 +343,23 @@ class Files extends externalFilesTests {
 		$files_obj     = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance();
 		$this->assertEquals( $sources, $files_obj->get_image_srcset( $sources, array( 300, 200 ), '', $image_meta, $attachment_id ) );
 		$this->assertEquals( $image_meta, $files_obj->check_srcset_meta( $image_meta, array( 300, 200 ), '', $attachment_id ) );
+	}
+
+	/**
+	 * Test that the list of post meta of external files contains the post meta of imports from lists of URLs and
+	 * of Instant Images, but not the post meta of the files of the lists themselves.
+	 *
+	 * @return void
+	 */
+	public function test_meta_keys_of_imports(): void {
+		$meta_keys = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_meta_keys();
+
+		// post meta of external files.
+		$this->assertContains( \ExternalFilesInMediaLibrary\Services\Url_List_Base::META_IMPORTED_FROM, $meta_keys );
+		$this->assertContains( \ExternalFilesInMediaLibrary\ThirdParty\InstantImages::META_PROVIDER, $meta_keys );
+
+		// post meta of the files of lists, which must be kept, if the file of a list is restored.
+		$this->assertNotContains( \ExternalFilesInMediaLibrary\Services\Url_List_Base::META_MAPPING, $meta_keys );
+		$this->assertNotContains( \ExternalFilesInMediaLibrary\Services\Url_List_Base::META_TEMPORARY, $meta_keys );
 	}
 }

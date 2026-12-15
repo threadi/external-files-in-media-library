@@ -125,6 +125,9 @@ class Files {
 		// initialize the delayed export of uploads.
 		Delayed_Uploads::get_instance()->init();
 
+		// initialize the events, which process the waiting tasks of attachments (e.g. delayed exports).
+		Attachment_Tasks::get_instance()->init();
+
 		// remove the planned events of deleted files.
 		\ExternalFilesInMediaLibrary\Plugin\Background_Events::get_instance()->init();
 
@@ -483,7 +486,13 @@ class Files {
 			Sizes::RETRY_META,
 			Working_Copies::META,
 			Proxy::VERSION_META,
+			\ExternalFilesInMediaLibrary\Services\Url_List_Base::META_IMPORTED_FROM,
+			\ExternalFilesInMediaLibrary\ThirdParty\InstantImages::META_PROVIDER,
 		);
+
+		// the other post meta of the lists of URLs (e.g. their mapping of the fields) belong to the file of the list
+		// itself, not to an external file: they are intentionally not part of this list, so they are kept, if the
+		// file of a list is restored or switched to local.
 
 		/**
 		 * Filter the list of post meta keys of this plugin, which are protected against manual changes.
@@ -522,7 +531,8 @@ class Files {
 					'compare' => 'EXISTS',
 				),
 			),
-			'posts_per_page' => -1,
+			'posts_per_page' => 2, // two are enough to know whether the title is unique.
+			'no_found_rows'  => true,
 			'fields'         => 'ids',
 		);
 		$result = new WP_Query( $query );
@@ -1184,9 +1194,10 @@ class Files {
 			);
 		}
 
-		// add the file entry, if it is missing.
+		// add the file entry, if it is missing: the URL, which this website uses for the file (not the URL on the
+		// external source, as the metadata is part of public outputs).
 		if ( ! isset( $image_data['file'] ) ) {
-			$image_data['file'] = get_attached_file( absint( $attachment_id ) );
+			$image_data['file'] = $external_file_obj->get_url();
 		}
 
 		// remove the path from the resized image data.
@@ -1349,6 +1360,10 @@ class Files {
 			return $data;
 		}
 
+		// use the URL of this website instead of the URL on the external source (e.g. for metadata, which has not
+		// been changed by the update to 6.2.0 yet).
+		$data = $this->replace_external_url_in_metadata( $data, absint( $attachment_id ) );
+
 		// bail if attachment pages are not disabled.
 		if ( 0 === absint( get_option( 'eml_disable_attachment_pages', 0 ) ) ) {
 			return $data;
@@ -1367,6 +1382,47 @@ class Files {
 
 		// return resulting data array.
 		return $data;
+	}
+
+	/**
+	 * Replace the URL of the external source in the entry "file" of the metadata of an external file by the URL,
+	 * which this website uses for it (e.g. the URL of the proxy).
+	 *
+	 * Versions before 6.2.0 saved the URL on the external source there. The metadata is part of public outputs (e.g.
+	 * "media_details" in the REST API), where this URL must not appear while the proxy is used for the file. Other
+	 * values (e.g. the relative path of a local or an exported file) are not changed.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<string,mixed> $metadata      The metadata.
+	 * @param int                 $attachment_id The attachment ID.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function replace_external_url_in_metadata( array $metadata, int $attachment_id ): array {
+		// bail if the entry is not a URL (checked first, as it needs no query).
+		if ( empty( $metadata['file'] ) || ! is_string( $metadata['file'] ) || ! str_contains( $metadata['file'], '://' ) ) {
+			return $metadata;
+		}
+
+		// bail if it is not the URL of this external file on its external source.
+		if ( get_post_meta( $attachment_id, EFML_POST_META_URL, true ) !== $metadata['file'] ) {
+			return $metadata;
+		}
+
+		// get the external file object.
+		$external_file_obj = $this->get_file( $attachment_id );
+
+		// bail if this is not an external file.
+		if ( ! $external_file_obj->is_valid() ) {
+			return $metadata;
+		}
+
+		// use the URL of this website for this file.
+		$metadata['file'] = $external_file_obj->get_url();
+
+		// return the resulting metadata.
+		return $metadata;
 	}
 
 	/**
@@ -1882,8 +1938,14 @@ class Files {
 		// add the credentials.
 		$import_obj->set_fields( $fields );
 
-		// run the import.
-		$import_obj->add_url( $url );
+		// run the import: this hook is used by code, which checks the permission itself, so the protocols do not
+		// check the capability of their service (as before version 6.2.0).
+		$import_obj->set_permission_checked_by_caller( true );
+		try {
+			$import_obj->add_url( $url );
+		} finally {
+			$import_obj->set_permission_checked_by_caller( false );
+		}
 
 		// get the external file object for the added URL.
 		$external_file_obj = $this->get_file_by_url( $url );

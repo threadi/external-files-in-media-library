@@ -351,6 +351,8 @@ class Sftp extends Protocol_Base {
 
 				// bail if results are empty.
 				if ( empty( $results ) ) {
+					/** This action is documented in app/ExternalFiles/Protocols/Http.php */
+					do_action( 'efml_listed_file_not_loaded', $file_url );
 					continue;
 				}
 
@@ -610,6 +612,17 @@ class Sftp extends Protocol_Base {
 
 		// return the connection object.
 		return $connection;
+	}
+
+	/**
+	 * Return the name of the service, whose capability is needed to import files with this protocol.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	protected function get_service_name_for_permission(): string {
+		return 'ftp';
 	}
 
 	/**

@@ -25,6 +25,32 @@ use WP_User;
  */
 class Export extends Export_Base {
 	/**
+	 * Size of the parts in which a file is transferred to DropBox (8 MB).
+	 */
+	private const CHUNK_SIZE = 8 * 1024 * 1024;
+
+	/**
+	 * Seconds to wait for the connection to DropBox.
+	 */
+	private const CURL_CONNECT_TIMEOUT = 10;
+
+	/**
+	 * Maximum seconds for one request. It transfers at most one part, so 300 seconds allow
+	 * 8 MB even with a slow upload of about 256 kbit/s.
+	 */
+	private const CURL_TIMEOUT = 300;
+
+	/**
+	 * A request is aborted, if it transfers fewer bytes per second than this …
+	 */
+	private const CURL_LOW_SPEED_LIMIT = 1024;
+
+	/**
+	 * … during this number of seconds (e.g. if DropBox does not answer anymore).
+	 */
+	private const CURL_LOW_SPEED_TIME = 30;
+
+	/**
 	 * Instance of actual object.
 	 *
 	 * @var Export|null
@@ -223,7 +249,7 @@ class Export extends Export_Base {
 		$dropbox_target = str_replace( 'DropBox', '', $target );
 
 		// define the chunk size for the transfer parts.
-		$chunk_size = 8 * 1024 * 1024;
+		$chunk_size = self::CHUNK_SIZE;
 
 		// open the file handle.
 		$handle = fopen( $file_path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
@@ -557,6 +583,29 @@ class Export extends Export_Base {
 	}
 
 	/**
+	 * Return the options for a cURL request to the DropBox API.
+	 *
+	 * Without time limits a request, which DropBox does not answer, would wait until PHP stops the whole process.
+	 *
+	 * @param array<int,mixed> $headers The headers to use.
+	 * @param string           $body The body to use.
+	 *
+	 * @return array<int,mixed>
+	 */
+	private function get_curl_options( array $headers, string $body ): array {
+		return array(
+			CURLOPT_POST            => true,
+			CURLOPT_HTTPHEADER      => $headers,
+			CURLOPT_POSTFIELDS      => $body,
+			CURLOPT_RETURNTRANSFER  => true,
+			CURLOPT_CONNECTTIMEOUT  => self::CURL_CONNECT_TIMEOUT,
+			CURLOPT_TIMEOUT         => self::CURL_TIMEOUT,
+			CURLOPT_LOW_SPEED_LIMIT => self::CURL_LOW_SPEED_LIMIT,
+			CURLOPT_LOW_SPEED_TIME  => self::CURL_LOW_SPEED_TIME,
+		);
+	}
+
+	/**
 	 * Send request to Dropbox API using curl.
 	 *
 	 * Hint: The usage of curl is not compatible with WCS, but we need to handle chunks here, that is impossible with "WP_Filesystem".
@@ -571,10 +620,7 @@ class Export extends Export_Base {
 		// create the request.
 		// phpcs:disable WordPress.WP.AlternativeFunctions.curl_curl_init, WordPress.WP.AlternativeFunctions.curl_curl_setopt, WordPress.WP.AlternativeFunctions.curl_curl_exec, WordPress.WP.AlternativeFunctions.curl_curl_error, WordPress.WP.AlternativeFunctions.curl_curl_getinfo
 		$ch = curl_init( $url );
-		curl_setopt( $ch, CURLOPT_POST, true );
-		curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
-		curl_setopt( $ch, CURLOPT_POSTFIELDS, $body );
-		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
+		curl_setopt_array( $ch, $this->get_curl_options( $headers, $body ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt_array
 
 		// send the request.
 		$response = curl_exec( $ch );

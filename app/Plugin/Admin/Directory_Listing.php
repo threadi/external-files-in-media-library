@@ -50,7 +50,7 @@ class Directory_Listing {
 	/**
 	 * The menu slug.
 	 *
-	 * @var string
+	 * @var non-falsy-string
 	 */
 	private string $menu_slug = 'efml_local_directories';
 
@@ -534,7 +534,7 @@ class Directory_Listing {
 	/**
 	 * Return the menu slug.
 	 *
-	 * @return string
+	 * @return non-falsy-string
 	 */
 	private function get_menu_slug(): string {
 		return $this->menu_slug;
@@ -969,7 +969,13 @@ class Directory_Listing {
 		}
 
 		// get the user_ids which saved this entry.
-		$user_ids = array_map( 'absint', get_term_meta( $term_id, 'user_id', false ) );
+		$user_ids = get_term_meta( $term_id, 'user_id', false );
+
+		// bail if they could not be loaded.
+		if ( ! is_array( $user_ids ) ) {
+			return false;
+		}
+		$user_ids = array_map( 'absint', $user_ids );
 
 		// return whether the actual user is one of them.
 		return in_array( get_current_user_id(), $user_ids, true );
@@ -1572,7 +1578,7 @@ class Directory_Listing {
 		if ( ! $listing_obj instanceof Directory_Listing_Base ) {
 			$result['status'] = 'recommended';
 			/* translators: %1$s will be replaced by a URL. */
-			$result['description'] = sprintf( __( '<strong>Could not load external source!</strong><br>Please check the configuration <a href="$1%s">for this external source</a>.', 'external-files-in-media-library' ), $url );
+			$result['description'] = sprintf( __( '<strong>Could not load external source!</strong><br>Please check the configuration <a href="%1$s">for this external source</a>.', 'external-files-in-media-library' ), $url );
 
 			// return this result.
 			return $result;

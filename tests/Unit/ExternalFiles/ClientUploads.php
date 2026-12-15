@@ -7,6 +7,7 @@
 
 namespace ExternalFilesInMediaLibrary\Tests\Unit\ExternalFiles;
 
+use ExternalFilesInMediaLibrary\ExternalFiles\Attachment_Tasks;
 use ExternalFilesInMediaLibrary\ExternalFiles\Client_Uploads as Client_Uploads_Object;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
@@ -196,7 +197,8 @@ class ClientUploads extends externalFilesTests {
 		// the file is not exported yet and waits for its sizes.
 		$this->assertFalse( Files::get_instance()->get_file( $attachment_id )->is_valid() );
 		$this->assertTrue( Client_Uploads_Object::get_instance()->is_waiting( $attachment_id ) );
-		$this->assertIsInt( wp_next_scheduled( Client_Uploads_Object::CRON_HOOK, array( $attachment_id ) ) );
+		$this->assertEqualsWithDelta( time() + HOUR_IN_SECONDS, wp_next_scheduled( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK ), 5 );
+		$this->assertFalse( wp_next_scheduled( Client_Uploads_Object::CRON_HOOK, array( $attachment_id ) ) );
 
 		// the marker is only valid for the upload request.
 		$this->assertFalse( Client_Uploads_Object::get_instance()->is_client_upload() );
@@ -259,6 +261,33 @@ class ClientUploads extends externalFilesTests {
 		$this->assertTrue( Files::get_instance()->get_file( $attachment_id )->is_valid() );
 		$this->assertFalse( Client_Uploads_Object::get_instance()->is_waiting( $attachment_id ) );
 		$this->assertArrayHasKey( 'medium', Sizes::get_instance()->get_sizes( $attachment_id ) );
+	}
+
+	/**
+	 * Test that the event of the task exports uploads, which have not been finalized within one hour, via WP-Cron.
+	 *
+	 * @return void
+	 */
+	public function test_unfinalized_upload_is_exported_via_task(): void {
+		$attachment_id = $this->upload();
+
+		// it is not due before one hour.
+		wp_clear_scheduled_hook( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK );
+		do_action( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK );
+		$this->assertFalse( Files::get_instance()->get_file( $attachment_id )->is_valid() );
+		$this->assertEqualsWithDelta( time() + HOUR_IN_SECONDS, wp_next_scheduled( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK ), 5 );
+
+		// it is exported after one hour via WP-Cron without user.
+		update_post_meta( $attachment_id, Client_Uploads_Object::META, time() - 2 * HOUR_IN_SECONDS );
+		wp_set_current_user( 0 );
+		add_filter( 'wp_doing_cron', '__return_true' );
+		wp_clear_scheduled_hook( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK );
+		do_action( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK );
+		remove_filter( 'wp_doing_cron', '__return_true' );
+		$this->assertTrue( Files::get_instance()->get_file( $attachment_id )->is_valid() );
+		$this->assertFalse( Client_Uploads_Object::get_instance()->is_waiting( $attachment_id ) );
+		$this->assertArrayHasKey( 'medium', Sizes::get_instance()->get_sizes( $attachment_id ) );
+		$this->assertFalse( wp_next_scheduled( Attachment_Tasks::UNFINALIZED_UPLOADS_HOOK ) );
 	}
 
 	/**

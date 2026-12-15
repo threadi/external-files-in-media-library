@@ -65,4 +65,43 @@ class Local extends externalFilesTests {
 		// the result of other filters is kept.
 		$this->assertTrue( $obj->hide_generic_directories( true, $base . 'images', $base ) );
 	}
+
+	/**
+	 * Test that files and directories outside the allowed base directory are hidden in the listing of local
+	 * directories, also for users with the capability of the service.
+	 *
+	 * @return void
+	 */
+	public function test_hide_files_outside_base_directory(): void {
+		// create a base directory with a file and a directory outside of it.
+		$root    = trailingslashit( get_temp_dir() ) . 'efml-local-base-' . wp_generate_password( 8, false ) . '/';
+		$base    = $root . 'base/';
+		$outside = $root . 'outside/';
+		wp_mkdir_p( $base . 'images' );
+		wp_mkdir_p( $outside );
+		file_put_contents( $base . 'images/example.jpg', 'x' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $outside . 'secret.jpg', 'x' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		add_filter( 'efml_file_base', static fn() => $base );
+
+		$obj = \ExternalFilesInMediaLibrary\Services\Local::get_instance();
+
+		// the filter is registered for every request.
+		$obj->init();
+		$this->assertEquals( 5, has_filter( 'efml_service_local_hide_file', array( $obj, 'hide_files_outside_base_directory' ) ) );
+
+		// entries inside the base directory are shown.
+		$this->assertFalse( $obj->hide_files_outside_base_directory( false, 'file://' . $base . 'images' ) );
+		$this->assertFalse( $obj->hide_files_outside_base_directory( false, 'file://' . $base . 'images/example.jpg' ) );
+
+		// entries outside of it are hidden.
+		$this->assertTrue( $obj->hide_files_outside_base_directory( false, 'file://' . $outside ) );
+		$this->assertTrue( $obj->hide_files_outside_base_directory( false, 'file://' . $outside . 'secret.jpg' ) );
+		$this->assertTrue( $obj->hide_files_outside_base_directory( false, 'file:///etc/' ) );
+
+		// entries hidden by others stay hidden.
+		$this->assertTrue( $obj->hide_files_outside_base_directory( true, 'file://' . $base . 'images' ) );
+
+		// cleanup.
+		\ExternalFilesInMediaLibrary\Plugin\Helper::get_wp_filesystem()->delete( $root, true );
+	}
 }

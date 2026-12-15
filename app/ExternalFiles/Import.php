@@ -44,6 +44,13 @@ class Import extends Directory_Listing_Base {
 	private float $start_time = 0.0;
 
 	/**
+	 * List of URLs, whose import has been prevented on purpose in this request (e.g. by the limits of the file size).
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $prevented_urls = array();
+
+	/**
 	 * The import identifier.
 	 *
 	 * @var string
@@ -56,6 +63,13 @@ class Import extends Directory_Listing_Base {
 	 * @var int
 	 */
 	private int $term_id = 0;
+
+	/**
+	 * Whether the calling code has checked the permission for the actual import itself.
+	 *
+	 * @var bool
+	 */
+	private bool $permission_checked_by_caller = false;
 
 	/**
 	 * Marker whether the files of an import are actually loaded.
@@ -361,6 +375,9 @@ class Import extends Directory_Listing_Base {
 			 * @param string $url The used URL.
 			 */
 			if ( apply_filters( 'efml_prevent_file_import', $false, $file_data, $url ) ) {
+				// remember that this file has been prevented on purpose.
+				$this->prevented_urls[ (string) ( $file_data['url'] ?? $url ) ] = true;
+
 				// create the error entry.
 				$error_obj = new Url_Result();
 				/* translators: %1$s will be replaced by a URL. */
@@ -370,6 +387,9 @@ class Import extends Directory_Listing_Base {
 
 				// add the error object to the list of errors.
 				Results::get_instance()->add( $error_obj );
+
+				// delete the temporary file of this file, as it will not be used.
+				$this->delete_temp_file( $file_data );
 
 				// show progress.
 				$progress ? $progress->tick() : '';
@@ -385,9 +405,7 @@ class Import extends Directory_Listing_Base {
 				$this->add_file_import_error( $error, (string) ( $file_data['url'] ?? $url ) );
 
 				// delete the temporary file of this file, as it will not be used.
-				if ( ! empty( $file_data['tmp-file'] ) && is_string( $file_data['tmp-file'] ) && file_exists( $file_data['tmp-file'] ) ) {
-					Helper::get_wp_filesystem()->delete( $file_data['tmp-file'] );
-				}
+				$this->delete_temp_file( $file_data );
 
 				// show progress.
 				$progress ? $progress->tick() : '';
@@ -743,8 +761,44 @@ class Import extends Directory_Listing_Base {
 		// show the error.
 		$this->add_file_import_error( $error, $url );
 
+		// remember that this file has been prevented on purpose.
+		$this->prevented_urls[ $url ] = true;
+
 		// prevent the loading.
 		return true;
+	}
+
+	/**
+	 * Delete the temporary file of the given file data, which will not be imported.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<string,mixed> $file_data The file data.
+	 *
+	 * @return void
+	 */
+	private function delete_temp_file( array $file_data ): void {
+		// bail if no temporary file is given or it does not exist anymore.
+		if ( empty( $file_data['tmp-file'] ) || ! is_string( $file_data['tmp-file'] ) || ! file_exists( $file_data['tmp-file'] ) ) {
+			return;
+		}
+
+		// delete it.
+		Helper::get_wp_filesystem()->delete( $file_data['tmp-file'] );
+	}
+
+	/**
+	 * Return whether the import of the given URL has been prevented on purpose in this request (e.g. by the limits
+	 * of the file size or of the file types), and not by an error.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return bool
+	 */
+	public function is_file_prevented( string $url ): bool {
+		return isset( $this->prevented_urls[ $url ] );
 	}
 
 	/**
@@ -892,6 +946,34 @@ class Import extends Directory_Listing_Base {
 
 		// return resulting list of file data.
 		return $title;
+	}
+
+	/**
+	 * Mark whether the calling code has checked the permission for the following imports itself.
+	 *
+	 * Used by code, which imports URLs on behalf of its own checks (e.g. the hook "efml_add_url" or the product
+	 * import of WooCommerce), so the protocols do not check the capability of their service again. Reset it after
+	 * the import.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param bool $checked True if the permission has been checked by the caller.
+	 *
+	 * @return void
+	 */
+	public function set_permission_checked_by_caller( bool $checked ): void {
+		$this->permission_checked_by_caller = $checked;
+	}
+
+	/**
+	 * Return whether the calling code has checked the permission for the actual import itself.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return bool
+	 */
+	public function is_permission_checked_by_caller(): bool {
+		return $this->permission_checked_by_caller;
 	}
 
 	/**

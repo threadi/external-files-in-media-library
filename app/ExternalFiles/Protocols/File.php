@@ -185,6 +185,9 @@ class File extends Protocol_Base {
 
 				// bail if results are empty.
 				if ( empty( $results ) ) {
+					/** This action is documented in app/ExternalFiles/Protocols/Http.php */
+					do_action( 'efml_listed_file_not_loaded', $file_path );
+
 					// bail to next file.
 					continue;
 				}
@@ -427,10 +430,15 @@ class File extends Protocol_Base {
 
 		if ( is_string( $content ) ) {
 			// set the file as tmp-file for import.
-			$results['tmp-file'] = wp_tempnam();
+			$tmp_file_name = wp_tempnam();
 
 			// set the file as tmp-file for import with appropriate file extension.
-			$results['tmp-file'] = str_replace( '.tmp', '', $results['tmp-file'] . '.' . $mime_type['ext'] );
+			$results['tmp-file'] = str_replace( '.tmp', '', $tmp_file_name . '.' . $mime_type['ext'] );
+
+			// remove the empty file created by wp_tempnam(), as another name is used.
+			if ( $tmp_file_name !== $results['tmp-file'] ) {
+				$wp_filesystem->delete( $tmp_file_name );
+			}
 
 			// and save the file there.
 			try {
@@ -472,6 +480,17 @@ class File extends Protocol_Base {
 		 * @param array<string,mixed> $response_headers The response header.
 		 */
 		return apply_filters( 'efml_external_file_infos', $results, $file_path, $response_headers );
+	}
+
+	/**
+	 * Return the name of the service, whose capability is needed to import files with this protocol.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	protected function get_service_name_for_permission(): string {
+		return 'local';
 	}
 
 	/**
@@ -638,6 +657,19 @@ class File extends Protocol_Base {
 
 		// return the path to the tmp file.
 		return $tmp_file;
+	}
+
+	/**
+	 * Return whether the local path of this URL is located in the allowed base directory for local files.
+	 *
+	 * Uses the same check as the import of the file in the actual request.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return bool
+	 */
+	public function is_path_allowed(): bool {
+		return '' !== $this->sanitize_local_path( $this->get_url() );
 	}
 
 	/**

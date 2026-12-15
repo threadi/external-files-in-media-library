@@ -218,7 +218,7 @@ class WpOffloadMedia extends Migration_Base {
 
 			// add the prefix for private files of older versions.
 			if ( $private ) {
-				$extra_info = maybe_unserialize( (string) $result['extra_info'] );
+				$extra_info = is_serialized( (string) $result['extra_info'] ) ? unserialize( (string) $result['extra_info'], array( 'allowed_classes' => false ) ) : false; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Only arrays are read, objects are not allowed.
 				if ( is_array( $extra_info ) && ! empty( $extra_info['private_prefix'] ) && is_string( $extra_info['private_prefix'] ) ) {
 					$key = trailingslashit( $extra_info['private_prefix'] ) . $key;
 				}

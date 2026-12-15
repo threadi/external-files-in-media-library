@@ -190,4 +190,118 @@ class Synchronization extends externalFilesTests {
 		$this->assertSame( $fields, $import->get_fields() );
 		$import->set_fields( array() );
 	}
+
+	/**
+	 * Add a synchronized external file of a new external source and return its attachment ID.
+	 *
+	 * @return int
+	 */
+	private function add_synced_file(): int {
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_title'     => 'synced',
+				'post_mime_type' => 'application/pdf',
+				'post_status'    => 'inherit',
+			)
+		);
+		$this->assertIsInt( $attachment_id );
+		update_post_meta( $attachment_id, EFML_POST_META_URL, 'https://example.com/synced.pdf' );
+		update_post_meta( $attachment_id, 'eml_synced_time', time() );
+		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'http', 'https://example.com/', array() );
+		wp_set_object_terms( $attachment_id, $term_id, \easyDirectoryListingForWordPress\Taxonomy::get_instance()->get_name() );
+		return $attachment_id;
+	}
+
+	/**
+	 * Return the output of the synchronization info in the media library for the given file.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return string
+	 */
+	private function get_sync_info( int $attachment_id ): string {
+		ob_start();
+		\ExternalFilesInMediaLibrary\ExternalFiles\Synchronization::get_instance()->show_sync_info_in_table( $attachment_id );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Test that a synchronized file, whose deletion is prevented, is marked in the media library, so its checkbox for
+	 * the bulk actions is hidden via CSS, and only then.
+	 *
+	 * @return void
+	 */
+	public function test_marker_for_protected_synced_file(): void {
+		update_option( 'eml_sync_delete_file_on_archive_deletion', 1 );
+		$attachment_id = $this->add_synced_file();
+		$this->assertStringContainsString( 'efml-sync-protected', $this->get_sync_info( $attachment_id ) );
+		$this->assertTrue( \ExternalFilesInMediaLibrary\ExternalFiles\Synchronization::get_instance()->is_protected_from_deletion( $attachment_id ) );
+
+		// not marked, if the deletion is allowed via the filter.
+		add_filter( 'efml_sync_prevent_deletion', '__return_false' );
+		$this->assertStringNotContainsString( 'efml-sync-protected', $this->get_sync_info( $attachment_id ) );
+		remove_filter( 'efml_sync_prevent_deletion', '__return_false' );
+
+		// not marked, if the setting is disabled.
+		update_option( 'eml_sync_delete_file_on_archive_deletion', 0 );
+		$this->assertStringNotContainsString( 'efml-sync-protected', $this->get_sync_info( $attachment_id ) );
+		$this->assertStringContainsString( 'dashicons-clock', $this->get_sync_info( $attachment_id ) );
+	}
+
+	/**
+	 * Test that the deletion of a protected synchronized file is still prevented.
+	 *
+	 * @return void
+	 */
+	public function test_protected_synced_file_could_not_be_deleted(): void {
+		$this->enable_synchronization();
+		$attachment_id = $this->add_synced_file();
+
+		$this->assertFalse( wp_delete_attachment( $attachment_id, true ) );
+		$this->assertInstanceOf( \WP_Post::class, get_post( $attachment_id ) );
+	}
+
+	/**
+	 * Test that the media library does not load all external files to hide the checkboxes of synchronized files.
+	 *
+	 * @return void
+	 */
+	public function test_media_library_does_not_load_all_files(): void {
+		$this->enable_synchronization();
+		$this->add_synced_file();
+
+		// count the loading of all external files.
+		$count    = 0;
+		$callback = static function ( array $query ) use ( &$count ): array {
+			++$count;
+			return $query;
+		};
+		add_filter( 'efml_files_query', $callback );
+
+		// run the callbacks of this plugin for the head of the media library (the ones of WordPress need a complete
+		// request).
+		$GLOBALS['pagenow'] = 'upload.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		ob_start();
+		foreach ( $GLOBALS['wp_filter']['admin_head']->callbacks ?? array() as $callbacks ) {
+			foreach ( $callbacks as $entry ) {
+				if ( is_array( $entry['function'] ) && is_object( $entry['function'][0] ) && str_starts_with( get_class( $entry['function'][0] ), 'ExternalFilesInMediaLibrary\\' ) ) {
+					call_user_func( $entry['function'] );
+				}
+			}
+		}
+		ob_end_clean();
+		remove_filter( 'efml_files_query', $callback );
+
+		$this->assertSame( 0, $count );
+	}
+
+	/**
+	 * Test that the style hides the checkbox in the rows with the marker.
+	 *
+	 * @return void
+	 */
+	public function test_style_hides_checkbox_of_marked_rows(): void {
+		$css = (string) file_get_contents( \ExternalFilesInMediaLibrary\Plugin\Helper::get_plugin_dir() . 'admin/style.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringContainsString( '#the-list tr:has(.efml-sync-protected) > .check-column input { display: none }', $css );
+	}
 }

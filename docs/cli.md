@@ -34,6 +34,18 @@ Deletes the given URLs from media library.
 
 `wp eml check`
 
+## Switch hosting to local
+
+Saves external files locally in the media library, so they are delivered from your website. Without URLs, all external files are switched. Files with credentials and files of services, which do not support it, keep their hosting.
+
+`wp eml switch_to_local [<URLs>]`
+
+## Switch hosting to external
+
+Delivers external files, which are saved locally, from their external source again. Without URLs, all external files are switched. Files of services, which do not support it, stay saved locally.
+
+`wp eml switch_to_external [<URLs>]`
+
 ## Reset plugin
 
 The following command first executes the commands for deleting the plugin. An installation is then carried out.
@@ -60,6 +72,24 @@ Parameter:
 Parameter
 * <Names> - The names of the external sources to delete.
 
+## Synchronize external sources
+
+Runs the synchronization of the given external sources directly. The synchronization must be enabled in the settings.
+
+`wp eml sync <Names>`
+
+Parameter:
+* <Names> - The names of the external sources, as used for adding them (e.g. the URL of the directory).
+
+## Delete synchronized files
+
+Removes the files, which have been synchronized from the given external sources, from the media library. The files on the external sources stay unchanged. The synchronization must be enabled in the settings.
+
+`wp eml delete_synced_files <Names>`
+
+Parameter:
+* <Names> - The names of the external sources, as used for adding them.
+
 ## Change export state
 
 `wp eml change_export_state <Names> [--enable] [--disable]`
@@ -68,6 +98,12 @@ Parameter:
 * <Names> - List of names of external sources to change.
 * [--enable] - Marker to enable the given names for export.
 * [--disable] - Marker to disable the given names for export.
+
+## Process queue
+
+Imports the URLs waiting in the queue directly, e.g. if WP-Cron is disabled. URLs of imports running in the background are processed by their imports.
+
+`wp eml process_queue`
 
 ## Cleanup queue
 

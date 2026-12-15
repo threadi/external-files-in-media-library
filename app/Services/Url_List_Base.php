@@ -202,6 +202,8 @@ abstract class Url_List_Base extends Service_Base implements Service {
 		add_action( 'add_meta_boxes_attachment', array( $this, 'add_cleanup_meta_box' ), 20 );
 		add_filter( 'upload_mimes', array( $this, 'allow_upload' ) );
 		add_filter( 'wp_check_filetype_and_ext', array( $this, 'check_upload' ), 10, 3 );
+		add_filter( 'wp_handle_upload_prefilter', array( $this, 'check_uploaded_file' ) );
+		add_filter( 'wp_handle_sideload_prefilter', array( $this, 'check_uploaded_file' ) );
 	}
 
 	/**
@@ -2207,6 +2209,9 @@ abstract class Url_List_Base extends Service_Base implements Service {
 			// bail if no infos could be loaded.
 			if ( empty( $file_info ) ) {
 				$this->add_result_for_failed_url( $file_url );
+
+				/** This action is documented in app/ExternalFiles/Protocols/Http.php */
+				do_action( 'efml_listed_file_not_loaded', $file_url );
 				continue;
 			}
 
@@ -2858,5 +2863,110 @@ abstract class Url_List_Base extends Service_Base implements Service {
 
 		// return the resulting data.
 		return $data;
+	}
+
+	/**
+	 * Check the content of an uploaded file of this format, which is only allowed by this service.
+	 *
+	 * Uploaded files are delivered by the web server from the uploads directory. Files of this format could contain
+	 * content, which browsers execute (e.g. XML with HTML or SVG elements), so they are only accepted, if their
+	 * content is safe. Files of this format, which are allowed by WordPress or other plugins anyway, are not checked.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<string,mixed> $file The data of the uploaded file.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function check_uploaded_file( array $file ): array {
+		// bail if the upload has an error already.
+		if ( ! empty( $file['error'] ) ) {
+			return $file;
+		}
+
+		// bail if the file extension does not match this format.
+		$extension = strtolower( pathinfo( (string) ( $file['name'] ?? '' ), PATHINFO_EXTENSION ) );
+		if ( ! in_array( $extension, $this->get_extensions(), true ) ) {
+			return $file;
+		}
+
+		// bail if this extension is allowed without this service.
+		if ( $this->is_extension_allowed_without_service( $extension ) ) {
+			return $file;
+		}
+
+		// bail if the file could not be read.
+		$tmp_file = (string) ( $file['tmp_name'] ?? '' );
+		if ( '' === $tmp_file || ! is_readable( $tmp_file ) ) {
+			return $file;
+		}
+
+		// bail if the content is safe.
+		if ( $this->is_upload_content_safe( $tmp_file ) ) {
+			return $file;
+		}
+
+		// prevent the upload.
+		$file['error'] = __( 'This file could not be uploaded, as it contains content which browsers could execute (e.g. HTML or SVG elements, a stylesheet or a DOCTYPE). Lists of URLs do not need such content.', 'external-files-in-media-library' );
+
+		// log this event.
+		Log::get_instance()->create( __( 'The upload of a list of URLs has been prevented, as it contains content which browsers could execute.', 'external-files-in-media-library' ), esc_html( (string) ( $file['name'] ?? '' ) ), 'error' );
+
+		// return the resulting data.
+		return $file;
+	}
+
+	/**
+	 * Return whether the given extension is allowed for uploads without this service.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $extension The file extension.
+	 *
+	 * @return bool
+	 */
+	private function is_extension_allowed_without_service( string $extension ): bool {
+		// get the allowed mime types without the additions of this service.
+		$priority_allow = has_filter( 'upload_mimes', array( $this, 'allow_upload' ) );
+		$priority_add   = has_filter( 'upload_mimes', array( $this, 'add_mime_types' ) );
+		if ( false !== $priority_allow ) {
+			remove_filter( 'upload_mimes', array( $this, 'allow_upload' ), $priority_allow );
+		}
+		if ( false !== $priority_add ) {
+			remove_filter( 'upload_mimes', array( $this, 'add_mime_types' ), $priority_add );
+		}
+		$mime_types = get_allowed_mime_types();
+		if ( false !== $priority_allow ) {
+			add_filter( 'upload_mimes', array( $this, 'allow_upload' ), $priority_allow );
+		}
+		if ( false !== $priority_add ) {
+			add_filter( 'upload_mimes', array( $this, 'add_mime_types' ), $priority_add );
+		}
+
+		// return whether the extension is part of this list.
+		foreach ( array_keys( $mime_types ) as $extensions ) {
+			if ( in_array( $extension, explode( '|', (string) $extensions ), true ) ) {
+				return true;
+			}
+		}
+
+		// return false as it is not allowed.
+		return false;
+	}
+
+	/**
+	 * Return whether the content of the given uploaded file is safe to be delivered by the web server.
+	 *
+	 * Formats which browsers could execute override this method.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $file The path to the file.
+	 *
+	 * @return bool
+	 * @noinspection PhpUnusedParameterInspection
+	 */
+	protected function is_upload_content_safe( string $file ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+		return true;
 	}
 }

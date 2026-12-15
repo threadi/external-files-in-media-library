@@ -191,8 +191,10 @@ class Settings {
 			// save the default value, if it is missing and set.
 			if ( $missing === $value ) {
 				if ( $setting->is_default_set() ) {
-					add_option( $setting->get_name(), $setting->get_default(), '', true );
-					$this->set_tool_capabilities( $setting->get_name(), $setting->get_default() );
+					// use the value for this website for requests to private networks (e.g. disabled for a new website).
+					$default = Helper::OPTION_PRIVATE_NETWORKS === $setting->get_name() ? Install::get_instance()->get_private_networks_default() : $setting->get_default();
+					add_option( $setting->get_name(), $default, '', true );
+					$this->set_tool_capabilities( $setting->get_name(), $default );
 				}
 				continue;
 			}
@@ -205,6 +207,17 @@ class Settings {
 
 		// save the list of checked settings.
 		update_option( self::DEFAULTS_OPTION, $checked, true );
+	}
+
+	/**
+	 * Return the hint about the files during the uninstallation of this plugin.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	private function get_uninstallation_hint(): string {
+		return __( 'Exported files are always restored as local files at their original path during the uninstallation, their copies on the external sources are kept. If not all files could be restored or switched in the available time, the plugin is not deleted: delete it again to continue, or delete it nevertheless.', 'external-files-in-media-library' );
 	}
 
 	/**
@@ -791,7 +804,7 @@ class Settings {
 
 		// add setting.
 		$setting     = $this->get_settings_obj()->add_setting( 'eml_delete_on_deinstallation' );
-		$description = __( 'If this option is enabled all URL-files will be deleted during deinstallation of this plugin. Files of your media library, which have been exported or taken over from another offload plugin, are never deleted.', 'external-files-in-media-library' );
+		$description = __( 'If this option is enabled all URL-files will be deleted during deinstallation of this plugin. Files of your media library, which have been exported or taken over from another offload plugin, are never deleted.', 'external-files-in-media-library' ) . ' ' . $this->get_uninstallation_hint();
 		$setting->set_section( $advanced_plugin );
 		$setting->set_field(
 			array(
@@ -810,7 +823,7 @@ class Settings {
 			array(
 				'type'        => 'Checkbox',
 				'title'       => __( 'Switch external files to local hosting during uninstallation', 'external-files-in-media-library' ),
-				'description' => __( 'If this option is enabled all external files will be saved local during uninstallation of this plugin.', 'external-files-in-media-library' ),
+				'description' => __( 'If this option is enabled all external files will be saved local during uninstallation of this plugin.', 'external-files-in-media-library' ) . ' ' . $this->get_uninstallation_hint(),
 			)
 		);
 		$setting->set_default( 0 );
@@ -925,6 +938,17 @@ class Settings {
 				'description' => __( 'Sets the maximum timeout for all external requests for files.', 'external-files-in-media-library' ),
 			)
 		);
+		$setting->set_help( '<p>' . __( 'Sets the maximum timeout for all external requests for files.', 'external-files-in-media-library' ) . '</p>' );
+
+		// add setting.
+		$setting = $this->get_settings_obj()->add_setting( Helper::OPTION_PRIVATE_NETWORKS );
+		$setting->set_section( $advanced_files );
+		$setting->set_type( 'integer' );
+		$setting->set_default( 1 );
+		$field = new Checkbox( $this->get_settings_obj() );
+		$field->set_title( __( 'Allow files from private networks', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'If enabled, the proxy, the image sizes and the REST API of other WordPress websites could load files from addresses in private or reserved networks (e.g. 192.168.x.x or localhost). Enable it only if your external sources are located in such a network. Addresses of this website are always allowed. New installations have this option disabled.', 'external-files-in-media-library' ) );
+		$setting->set_field( $field );
 		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
 
 		// add setting.
@@ -1296,6 +1320,9 @@ class Settings {
 
 		// initialize this settings object.
 		$this->get_settings_obj()->init();
+
+		// the library adds the scripts for dialogs on every page in the backend: we add them only where they are used.
+		remove_action( 'admin_enqueue_scripts', array( $this->get_settings_obj(), 'add_dialog' ) );
 	}
 
 	/**

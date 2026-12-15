@@ -399,7 +399,7 @@ class Roles {
 		if ( defined( 'EFML_ACTIVATION_RUNNING' ) || 'eml_settings' === filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
 			foreach ( get_users() as $user ) {
 				// bail if user is not a "WP_User" object.
-				if ( ! $user instanceof WP_User ) {
+				if ( ! $user instanceof WP_User ) { // @phpstan-ignore instanceof.alwaysTrue
 					continue;
 				}
 

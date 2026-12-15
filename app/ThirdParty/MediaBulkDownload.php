@@ -257,8 +257,11 @@ class MediaBulkDownload extends ThirdParty_Base implements ThirdParty {
 		// load the file as temporary file.
 		$protocol_handler_obj->set_fields( $external_file_obj->get_fields() );
 		add_filter( 'efml_http_header_args', array( $external_file_obj, 'disable_check_for_unsafe_urls' ) );
-		$tmp_file = $protocol_handler_obj->get_temp_file( $external_file_obj->get_url( true ), Helper::get_wp_filesystem() );
-		remove_filter( 'efml_http_header_args', array( $external_file_obj, 'disable_check_for_unsafe_urls' ) );
+		try {
+			$tmp_file = $protocol_handler_obj->get_temp_file( $external_file_obj->get_url( true ), Helper::get_wp_filesystem() );
+		} finally {
+			remove_filter( 'efml_http_header_args', array( $external_file_obj, 'disable_check_for_unsafe_urls' ) );
+		}
 
 		// bail if it could not be loaded.
 		if ( ! is_string( $tmp_file ) || ! file_exists( $tmp_file ) ) {

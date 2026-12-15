@@ -477,8 +477,8 @@ class InstantImages extends ThirdParty_Base implements ThirdParty {
 		// ("original_image" is set by WordPress for scaled images, but missing in the array shape of the stubs).
 		$meta_data = array_diff_key( $meta_data, array_flip( array( 'sizes', 'original_image' ) ) );
 
-		// use the external URL as file.
-		$meta_data['file'] = $external_file_obj->get_url( true );
+		// use the URL, which this website uses for the file, as file.
+		$meta_data['file'] = $external_file_obj->get_url();
 
 		// save the metadata.
 		wp_update_attachment_metadata( $external_file_obj->get_id(), $meta_data );

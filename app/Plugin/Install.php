@@ -64,6 +64,9 @@ class Install {
 		// mark that activation is running.
 		define( 'EFML_ACTIVATION_RUNNING', 1 );
 
+		// disable requests to private networks for new installations (installations of older versions keep them).
+		$this->disable_private_networks_for_new_installation();
+
 		// add option for the version of this plugin.
 		add_option( 'efmlVersion', '', '', true );
 
@@ -183,5 +186,79 @@ class Install {
 
 		// remove the single events (e.g. delayed exports), their tasks are planned again after the activation.
 		Background_Events::get_instance()->remove_all();
+	}
+
+	/**
+	 * Disable requests to private networks for new installations.
+	 *
+	 * Installations of older versions (with a saved version of the plugin) keep the former behavior: the option
+	 * stays missing, which means "allowed". Must be run before the version of the plugin is saved.
+	 *
+	 * Also for each website of a multisite, on which this plugin runs for the first time (e.g. after its activation
+	 * for the network or for a new website): it uses the setting of the main website (see
+	 * get_private_networks_default_for_new_site()).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return void
+	 */
+	public function disable_private_networks_for_new_installation(): void {
+		// bail if this is not a new installation or the option exists (with an explicit default, as the settings would
+		// return the default value of the setting for a missing option).
+		if ( ! empty( get_option( 'efmlVersion', '' ) ) || null !== get_option( Helper::OPTION_PRIVATE_NETWORKS, null ) ) {
+			return;
+		}
+
+		// save the setting for the new installation (via add_option(), as update_option() would not save the value
+		// of the default of the setting for a missing option).
+		add_option( Helper::OPTION_PRIVATE_NETWORKS, $this->get_private_networks_default_for_new_site(), '', true );
+	}
+
+	/**
+	 * Return the value for the missing setting for requests to private networks of the actual website.
+	 *
+	 * Websites with a saved version of the plugin are installations of older versions: they keep the former behavior
+	 * (allowed). Other websites are new installations.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return int
+	 */
+	public function get_private_networks_default(): int {
+		// installations of older versions allow them.
+		if ( ! empty( get_option( 'efmlVersion', '' ) ) ) {
+			return 1;
+		}
+
+		// return the value for new installations.
+		return $this->get_private_networks_default_for_new_site();
+	}
+
+	/**
+	 * Return the setting for requests to private networks for a website, on which this plugin runs for the first time.
+	 *
+	 * New installations have them disabled. A website of a multisite, which is not the main website, uses the setting
+	 * of the main website: in a network, in which this plugin has been used before version 6.2.0, all websites keep
+	 * the former behavior (also new websites), in a newer network they are disabled for all websites.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return int
+	 */
+	public function get_private_networks_default_for_new_site(): int {
+		// disable them for a single website and for the main website of a multisite.
+		if ( ! is_multisite() || is_main_site() ) {
+			return 0;
+		}
+
+		// use the saved setting of the main website.
+		$main_site_id = get_main_site_id();
+		$value        = get_blog_option( $main_site_id, Helper::OPTION_PRIVATE_NETWORKS, null );
+		if ( null !== $value ) {
+			return 1 === absint( $value ) ? 1 : 0;
+		}
+
+		// without a saved setting, the main website allows them, if it is an installation of an older version.
+		return ! empty( get_blog_option( $main_site_id, 'efmlVersion', '' ) ) ? 1 : 0;
 	}
 }

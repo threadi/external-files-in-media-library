@@ -17,6 +17,7 @@ use easySettingsForWordPress\Fields\MultiSelect;
 use easySettingsForWordPress\Fields\Select;
 use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Section;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Intervals;
@@ -142,7 +143,6 @@ class Synchronization extends Tools_Base {
 		add_filter( 'pre_delete_attachment', array( $this, 'prevent_deletion' ), 10, 2 );
 		add_action( 'pre_delete_term', array( $this, 'delete_synced_files_on_term_deletion' ), 10, 2 );
 		add_action( 'pre_delete_term', array( $this, 'delete_schedule' ), 10, 2 );
-		add_action( 'admin_head', array( $this, 'add_style' ) );
 		add_action( 'init', array( $this, 'recreate_schedules' ), 20 );
 	}
 
@@ -274,7 +274,7 @@ class Synchronization extends Tools_Base {
 	 * @return void
 	 */
 	public function add_styles_and_js_admin( string $hook ): void {
-		if ( 'edit-tags.php' !== $hook ) {
+		if ( 'edit-tags.php' !== $hook || ! Admin::get_instance()->is_external_sources_page() ) {
 			return;
 		}
 
@@ -643,8 +643,10 @@ class Synchronization extends Tools_Base {
 		// mark the external source as actually synchronized (e.g. for the import runs).
 		$this->running_term_id = $term_id;
 
-		// and run the import of this directory.
+		// and run the import of this directory: only a run of this import counts for it, not one of a previous
+		// synchronization in this request (e.g. of another external source via WP-Cron).
 		$import_runs = Import_Runs::get_instance();
+		$import_runs->reset_started_run_id();
 		try {
 			$import_result = $import->add_url( $url );
 			$run_id        = $import_runs->get_started_run_id();
@@ -1371,6 +1373,9 @@ class Synchronization extends Tools_Base {
 
 			// remember subdirectories, which could not be read, so their files are not deleted.
 			array( 'efml_subdirectory_skipped', array( $this, 'add_skipped_directory' ), 10, 1 ),
+
+			// keep files, which are listed on the external source, but could not be loaded.
+			array( 'efml_listed_file_not_loaded', array( $this, 'keep_file_not_loaded' ), 10, 1 ),
 		);
 	}
 
@@ -1423,6 +1428,46 @@ class Synchronization extends Tools_Base {
 	public function mark_as_synced( File $external_file_obj ): void {
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced', 1 );
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced_time', time() );
+	}
+
+	/**
+	 * Keep the existing file of the given URL, which is listed on the external source, but could not be loaded during
+	 * this synchronization (e.g. as its server answers with an error for a moment).
+	 *
+	 * It is marked as synchronized, so it is not deleted after the synchronization as if it would not exist anymore.
+	 * Files, whose import has been prevented on purpose (e.g. by the limits of the file size or of the file types),
+	 * are not kept: they are not part of the synchronization anymore.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $url The URL of the file.
+	 *
+	 * @return void
+	 */
+	public function keep_file_not_loaded( string $url ): void {
+		// bail if the import of this file has been prevented on purpose.
+		if ( Import::get_instance()->is_file_prevented( $url ) ) {
+			return;
+		}
+
+		// get the existing file of this URL.
+		$external_file_obj = Files::get_instance()->get_file_by_url( $url );
+
+		// bail if it does not exist.
+		if ( ! $external_file_obj instanceof File || ! $external_file_obj->is_valid() ) {
+			return;
+		}
+
+		// bail if it does not belong to the synchronized external source.
+		if ( $this->hooks_term_id <= 0 || ! has_term( $this->hooks_term_id, Taxonomy::get_instance()->get_name(), $external_file_obj->get_id() ) ) {
+			return;
+		}
+
+		// mark it as synchronized (without the time of the synchronization, as it has not been updated).
+		update_post_meta( $external_file_obj->get_id(), 'eml_synced', 1 );
+
+		// log this event.
+		Log::get_instance()->create( __( 'The file could not be loaded during the synchronization. It is kept, as it is still listed on the external source.', 'external-files-in-media-library' ), $url, 'info', 1 );
 	}
 
 	/**
@@ -1535,9 +1580,16 @@ class Synchronization extends Tools_Base {
 		/* translators: %1$s will be replaced by a date-time, %2$s by a URL. */
 		$title = sprintf( __( 'Last synchronized at %1$s from %2$s', 'external-files-in-media-library' ), Helper::get_format_date_time( gmdate( 'Y-m-d H:i', $sync_marker ) ), $term->name );
 
+		// mark the file, if its deletion is prevented: the checkbox for the bulk actions in its row is hidden via CSS
+		// (see admin/style.css).
+		$classes = 'dashicons dashicons-clock';
+		if ( $this->is_protected_from_deletion( $attachment_id ) ) {
+			$classes .= ' efml-sync-protected';
+		}
+
 		// show info about sync time.
 		?>
-		<a class="dashicons dashicons-clock" href="<?php echo esc_url( $url ); ?>" title="<?php echo esc_attr( $title ); ?>"></a>
+		<a class="<?php echo esc_attr( $classes ); ?>" href="<?php echo esc_url( $url ); ?>" title="<?php echo esc_attr( $title ); ?>"></a>
 		<?php
 	}
 
@@ -1632,26 +1684,13 @@ class Synchronization extends Tools_Base {
 			return $delete;
 		}
 
-		// bail if setting is disabled.
-		if ( 1 !== absint( get_option( 'eml_sync_delete_file_on_archive_deletion' ) ) ) {
-			return $delete;
-		}
-
 		// bail if this is running during an archive term deletion.
 		if ( ! is_null( filter_input( INPUT_POST, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) ) || ! is_null( filter_input( INPUT_GET, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) ) ) {
 			return $delete;
 		}
 
-		// get sync marker.
-		$sync_marker = absint( get_post_meta( $post->ID, 'eml_synced_time', true ) );
-
-		// bail if marker ist not set.
-		if ( 0 === $sync_marker ) {
-			return $delete;
-		}
-
-		// bail if the deletion of this synchronized file is allowed.
-		if ( ! $this->is_deletion_prevented( $post ) ) {
+		// bail if this file is not protected.
+		if ( ! $this->is_protected_from_deletion( $post->ID ) ) {
 			return $delete;
 		}
 
@@ -1660,9 +1699,41 @@ class Synchronization extends Tools_Base {
 	}
 
 	/**
-	 * Return whether the deletion of the given synchronized file is prevented.
+	 * Return whether the deletion of the given file in the media library is prevented, as it is a synchronized file.
 	 *
-	 * @param WP_Post $post The post object of the file.
+	 * Used for the deletion and for the marker in the media library, so the hidden checkbox matches the protection.
+	 *
+	 * @param int $attachment_id The ID of the attachment.
+	 *
+	 * @return bool
+	 */
+	public function is_protected_from_deletion( int $attachment_id ): bool {
+		// bail if setting is disabled.
+		if ( 1 !== absint( get_option( 'eml_sync_delete_file_on_archive_deletion' ) ) ) {
+			return false;
+		}
+
+		// bail if the sync marker is not set.
+		if ( 0 === absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) ) ) {
+			return false;
+		}
+
+		// get the post.
+		$post = get_post( $attachment_id );
+
+		// bail if it could not be loaded.
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+
+		// return whether the deletion of this synchronized file is prevented.
+		return $this->is_deletion_prevented( $post );
+	}
+
+	/**
+	 * Return whether the deletion of a synchronized file is prevented via the filter "efml_sync_prevent_deletion".
+	 *
+	 * @param WP_Post $post The attachment.
 	 *
 	 * @return bool
 	 */
@@ -1893,46 +1964,6 @@ class Synchronization extends Tools_Base {
 	}
 
 	/**
-	 * Hide checkbox if file in media library is a synced file.
-	 *
-	 * @return void
-	 */
-	public function add_style(): void {
-		global $pagenow;
-
-		// bail if called page is not the media library.
-		if ( 'upload.php' !== $pagenow ) {
-			return;
-		}
-
-		// bail if setting is disabled.
-		if ( 1 !== absint( get_option( 'eml_sync_delete_file_on_archive_deletion' ) ) ) {
-			return;
-		}
-
-		// get external files as list.
-		$external_files = Files::get_instance()->get_files();
-
-		// output the custom CSS.
-		echo '<style>';
-		foreach ( $external_files as $extern_file_obj ) {
-			// get sync marker.
-			$sync_marker = absint( get_post_meta( $extern_file_obj->get_id(), 'eml_synced_time', true ) );
-
-			// bail if marker ist not set.
-			if ( 0 === $sync_marker ) {
-				continue;
-			}
-
-			// hide the column of this plugin in the table.
-			?>
-			#post-<?php echo absint( $extern_file_obj->get_id() ); ?> .check-column > input { display: none; }
-			<?php
-		}
-		echo '</style>';
-	}
-
-	/**
 	 * Run after new external directory has been added.
 	 *
 	 * @param int $term_id The ID of the newly created term.
@@ -2102,6 +2133,7 @@ class Synchronization extends Tools_Base {
 
 		// return the user.
 		wp_safe_redirect( $referer );
+		exit;
 	}
 
 	/**

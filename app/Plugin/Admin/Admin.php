@@ -23,6 +23,7 @@ use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Configurations;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WP_Error;
+use WP_Screen;
 
 /**
  * Initialize the admin tasks for this plugin.
@@ -98,7 +99,7 @@ class Admin {
 		Site_Health::get_instance()->init();
 
 		// add admin hooks.
-		add_action( 'admin_enqueue_scripts', array( $this, 'add_dialog_scripts' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'add_dialog_scripts_where_needed' ) );
 		add_action( 'admin_init', array( $this, 'trigger_mime_warning' ) );
 		add_action( 'admin_init', array( $this, 'check_php' ) );
 		add_action( 'admin_init', array( $this, 'check_gprd' ) );
@@ -109,7 +110,9 @@ class Admin {
 		add_action( 'admin_action_efml_log_export_csv', array( $this, 'export_log_csv' ) );
 		add_action( 'admin_action_efml_hide_welcome', array( $this, 'hide_welcome_by_request' ) );
 		add_action( 'init', array( $this, 'configure_transients' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'add_styles_and_js_admin' ), 10, 0 );
+		add_action( 'admin_enqueue_scripts', array( $this, 'add_styles_and_js_admin' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'add_scripts_for_hints' ) );
+		add_action( 'admin_notices', array( $this, 'add_scripts_for_hints' ), 1 );
 		add_action( 'admin_init', array( $this, 'get_settings_errors' ), 20 );
 
 		// misc.
@@ -151,9 +154,139 @@ class Admin {
 	}
 
 	/**
+	 * Return the hooks of the pages in the backend, which show the forms, lists and settings of this plugin.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_plugin_page_hooks(): array {
+		return array( 'plugins_page_efml_service_plugins', 'upload.php', 'media-new.php', 'edit-tags.php', 'post.php', 'settings_page_eml_settings', 'options-general.php', 'media_page_efml_local_directories', 'term.php', 'profile.php', 'site-health.php' );
+	}
+
+	/**
+	 * Return whether the given hook is one of a page in the backend, which shows the forms, lists and settings of
+	 * this plugin.
+	 *
+	 * @param string $hook The hook of the page.
+	 *
+	 * @return bool
+	 */
+	public function is_plugin_page( string $hook ): bool {
+		// the list and the edit page of terms are only used for the external sources of this plugin.
+		if ( in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) ) {
+			return $this->is_external_sources_page();
+		}
+
+		return in_array( $hook, $this->get_plugin_page_hooks(), true );
+	}
+
+	/**
+	 * Return whether the actual page shows the list or the edit page of the external sources.
+	 *
+	 * The hooks "edit-tags.php" and "term.php" are used for all taxonomies (e.g. categories of posts).
+	 *
+	 * @return bool
+	 */
+	public function is_external_sources_page(): bool {
+		// get the actual screen.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		// bail if no screen is set.
+		if ( ! $screen instanceof WP_Screen ) {
+			return false;
+		}
+
+		// return whether it shows the taxonomy of the external sources.
+		return in_array( $screen->base, array( 'edit-tags', 'term' ), true ) && Taxonomy::get_instance()->get_name() === $screen->taxonomy;
+	}
+
+	/**
+	 * Return the hints of this plugin, which are shown to the actual user on the actual page.
+	 *
+	 * @return array<int|string,mixed>
+	 */
+	private function get_visible_hints(): array {
+		// bail if the user does not see the hints.
+		if ( ! current_user_can( $this->get_capability_for_hints() ) ) {
+			return array();
+		}
+
+		// return the hints with a text, which are not dismissed.
+		return Transients::get_instance()->get_transients( true );
+	}
+
+	/**
+	 * Return whether a visible hint of this plugin uses a dialog (e.g. the migration of Exmage).
+	 *
+	 * @return bool
+	 */
+	private function has_visible_hint_with_dialog(): bool {
+		foreach ( $this->get_visible_hints() as $transient_obj ) {
+			if ( is_object( $transient_obj ) && method_exists( $transient_obj, 'get_message' ) && str_contains( (string) $transient_obj->get_message(), 'easy-dialog-for-wordpress' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Add the scripts and styles for the dialogs on the pages of this plugin.
+	 *
+	 * Other places add them via add_dialog_scripts(), if they use a dialog: e.g. hints of this plugin and the dialog
+	 * before the deactivation in the list of plugins.
+	 *
+	 * @param string $hook The hook of the actual page.
+	 *
+	 * @return void
+	 */
+	public function add_dialog_scripts_where_needed( string $hook ): void {
+		// bail if this is not a page of this plugin.
+		if ( ! $this->is_plugin_page( $hook ) ) {
+			return;
+		}
+
+		// add them.
+		$this->add_dialog_scripts();
+	}
+
+	/**
+	 * Add the scripts and styles for the hints of this plugin, if hints are shown on the actual page.
+	 *
+	 * Runs before the output of the page and again before the output of the hints, if a hint has been added in
+	 * between. Scripts and styles, which are added then, are output in the footer.
+	 *
+	 * @return void
+	 */
+	public function add_scripts_for_hints(): void {
+		// bail if no hints are shown.
+		if ( empty( $this->get_visible_hints() ) ) {
+			return;
+		}
+
+		// add the scripts of the library for the hints (e.g. to dismiss them).
+		Transients::get_instance()->add_scripts();
+
+		// add our styles for the hints.
+		$this->add_public_styles();
+
+		// add the scripts for dialogs, if a hint uses one.
+		if ( $this->has_visible_hint_with_dialog() ) {
+			$this->add_dialog_scripts();
+		}
+	}
+
+	/**
 	 * Add Easy Dialog for WP scripts in wp-admin.
+	 *
+	 * Could also be used during the output of the page: the scripts and styles are then added in the footer.
+	 *
+	 * @return void
 	 */
 	public function add_dialog_scripts(): void {
+		// bail if they are added already.
+		if ( wp_script_is( 'easy-dialog-for-wordpress', 'enqueued' ) ) {
+			return;
+		}
+
 		// define paths: adjust if necessary.
 		$path = trailingslashit( plugin_dir_path( EFML_PLUGIN ) ) . 'vendor/threadi/easy-dialog-for-wordpress/';
 		$url  = trailingslashit( plugin_dir_url( EFML_PLUGIN ) ) . 'vendor/threadi/easy-dialog-for-wordpress/';
@@ -465,7 +598,7 @@ class Admin {
 			$transient_obj = Transients::get_instance()->add();
 			$transient_obj->set_type( 'error' );
 			$transient_obj->set_name( 'eml_fs_method_faulty' );
-			$transient_obj->set_message( '<strong>' . __( 'Your website is using an incorrect file system setting!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_CHMOD_FILE</em> is set to <em>ftpext</em>. At the same time, the constant <em>FS_CHMOD_FILE</em> is missing. This means that you will not be able to save files to your media library with the plugin <i>External Files in Media Library</i>.<br><br>Correct this by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
+			$transient_obj->set_message( '<strong>' . __( 'Your website is using an incorrect file system setting!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_METHOD</em> is set to <em>ftpext</em>. At the same time, the constant <em>FS_CHMOD_FILE</em> is missing. This means that you will not be able to save files to your media library with the plugin <i>External Files in Media Library</i>.<br><br>Correct this by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
 			$transient_obj->save();
 			return;
 		}
@@ -477,7 +610,7 @@ class Admin {
 			$transient_obj->set_dismissible_days( 30 );
 			$transient_obj->set_type( 'hint' );
 			$transient_obj->set_name( 'eml_fs_method_faulty' );
-			$transient_obj->set_message( '<strong>' . __( 'Your website is running in possible faulty file system mode!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_CHMOD_FILE</em> is set. This could lead to unexpected behaviors during the usage of the plugin <i>External Files in Media Library</i>.<br><br>Remove this mode by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
+			$transient_obj->set_message( '<strong>' . __( 'Your website is running in possible faulty file system mode!', 'external-files-in-media-library' ) . '</strong><br><br>' . __( 'The constant <em>FS_METHOD</em> is set. This could lead to unexpected behaviors during the usage of the plugin <i>External Files in Media Library</i>.<br><br>Remove this mode by editing the file <em>wp-config.php</em> of your WordPress project. If you have any questions, please contact your web administrator, or your hosts support team.', 'external-files-in-media-library' ) );
 			$transient_obj->save();
 		}
 	}
@@ -552,6 +685,15 @@ class Admin {
 	}
 
 	/**
+	 * Return the capability, which a user needs to see the hints of this plugin.
+	 *
+	 * @return string
+	 */
+	public function get_capability_for_hints(): string {
+		return 'manage_options';
+	}
+
+	/**
 	 * Set base configuration for each transient.
 	 *
 	 * @return void
@@ -561,7 +703,7 @@ class Admin {
 		$transients_obj->set_slug( 'efml' );
 		$transients_obj->set_url( Helper::get_plugin_url() . 'app/Dependencies/easyTransientsForWordPress/' );
 		$transients_obj->set_path( Helper::get_plugin_path() . 'app/Dependencies/easyTransientsForWordPress/' );
-		$transients_obj->set_capability( 'manage_options' );
+		$transients_obj->set_capability( $this->get_capability_for_hints() );
 		$transients_obj->set_template( 'grouped.php' );
 		$transients_obj->set_display_method( 'grouped' );
 		$transients_obj->set_vendor_path( Helper::get_plugin_path() . 'vendor/' );
@@ -573,6 +715,9 @@ class Admin {
 			)
 		);
 		$transients_obj->init();
+
+		// add the scripts of the library only, if hints are shown (see add_scripts_for_hints()).
+		remove_action( 'admin_enqueue_scripts', array( $transients_obj, 'add_scripts' ) );
 
 		// save the markers for not dismissed hints, which the library reads in every request.
 		Helper::save_missing_dismiss_markers();
@@ -604,6 +749,7 @@ class Admin {
 
 		// redirect the user.
 		wp_safe_redirect( (string) $url );
+		exit;
 	}
 
 	/**
@@ -656,12 +802,28 @@ class Admin {
 	}
 
 	/**
-	 * Add CSS- and JS-files for plugin listing in the backend.
+	 * Add the styles for the pages of this plugin, the list of plugins and its hints in the backend.
+	 *
+	 * @param string $hook The hook of the actual page.
 	 *
 	 * @return void
 	 */
-	public function add_styles_and_js_admin(): void {
-		// admin-specific styles.
+	public function add_styles_and_js_admin( string $hook = '' ): void {
+		// bail if this is not a page of this plugin or the list of plugins (links of this plugin).
+		if ( ! $this->is_plugin_page( $hook ) && 'plugins.php' !== $hook ) {
+			return;
+		}
+
+		// add the styles.
+		$this->add_public_styles();
+	}
+
+	/**
+	 * Add the styles for the links and hints of this plugin, which are also shown outside its pages.
+	 *
+	 * @return void
+	 */
+	private function add_public_styles(): void {
 		wp_enqueue_style(
 			'eml-public-admin',
 			Helper::get_plugin_url() . 'admin/public.css',

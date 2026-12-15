@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\ExternalFiles;
 defined( 'ABSPATH' ) || exit;
 
 use easyDirectoryListingForWordPress\Taxonomy;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use WP_Post;
@@ -136,6 +137,9 @@ class Restore {
 
 		// replace the URL of the link by the dialog.
 		$links['deactivate'] = (string) preg_replace( '/href="[^"]+"/', 'href="#" class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '"', $links['deactivate'], 1 );
+
+		// add the scripts for the dialog, as the list of plugins does not load them otherwise.
+		Admin::get_instance()->add_dialog_scripts();
 
 		// return the list of links.
 		return $links;

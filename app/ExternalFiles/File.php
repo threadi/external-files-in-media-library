@@ -628,9 +628,26 @@ class File {
 			return;
 		}
 
-		// disable the check for unsafe URLs during the download of them for the proxy.
+		// disable the check for unsafe URLs during the download of them for the proxy: the filter is removed in any
+		// case, also on errors.
 		add_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
+		try {
+			$this->save_in_proxy_cache();
+		} finally {
+			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
+		}
+	}
 
+	/**
+	 * Save the file in the cache of the proxy.
+	 *
+	 * Runs with the filter, which disables the check for unsafe URLs, if requests to private networks are allowed.
+	 *
+	 * @since 6.2.0 Available since 6.2.0 (before part of add_to_proxy()).
+	 *
+	 * @return void
+	 */
+	private function save_in_proxy_cache(): void {
 		// get the handler for this URL depending on its protocol.
 		$protocol_handler_obj = $this->get_protocol_handler_obj();
 
@@ -638,9 +655,6 @@ class File {
 		if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
 			// add log entry.
 			Log::get_instance()->create( __( 'Protocol handler for the given URL could not be found!', 'external-files-in-media-library' ), $this->get_url( true ), 'error' );
-
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
 
 			// do nothing more.
 			return;
@@ -657,9 +671,6 @@ class File {
 			// add log entry.
 			Log::get_instance()->create( __( 'Mime type for the file is not set!', 'external-files-in-media-library' ), $this->get_url( true ), 'error' );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-
 			// do nothing more.
 			return;
 		}
@@ -675,9 +686,6 @@ class File {
 			// add log entry.
 			Log::get_instance()->create( __( 'Temp file could not be saved during adding this file for proxy! Uses protocol handler:', 'external-files-in-media-library' ) . ' <em>' . $protocol_handler_obj->get_title() . '</em>', $this->get_url( true ), 'error' );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-
 			// do nothing more.
 			return;
 		}
@@ -689,9 +697,6 @@ class File {
 
 			// delete the temporary file.
 			$protocol_handler_obj->cleanup_temp_file( $tmp_file );
-
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
 
 			// do nothing more.
 			return;
@@ -707,9 +712,6 @@ class File {
 
 			// delete the temporary file.
 			$protocol_handler_obj->cleanup_temp_file( $tmp_file );
-
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
 
 			// do nothing more.
 			return;
@@ -746,9 +748,6 @@ class File {
 			// delete the temporary file.
 			$protocol_handler_obj->cleanup_temp_file( $tmp_file );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-
 			// do nothing more.
 			return;
 		}
@@ -758,18 +757,12 @@ class File {
 			/* translators: %1$s will be replaced by the path. */
 			Log::get_instance()->create( sprintf( __( 'File could not be saved in the proxy cache %1$s.', 'external-files-in-media-library' ), '<code>' . esc_html( $path ) . '</code>' ), $this->get_url( true ), 'error' );
 
-			// remove our filter.
-			remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
-
 			// do nothing more.
 			return;
 		}
 
 		// add log entry.
 		Log::get_instance()->create( __( 'File has been added to proxy cache.', 'external-files-in-media-library' ), $this->get_url( true ), 'info', 2 );
-
-		// remove our filter.
-		remove_filter( 'efml_http_header_args', array( $this, 'disable_check_for_unsafe_urls' ) );
 
 		// save that file has been cached.
 		update_post_meta( $this->get_id(), 'eml_proxied', time() );
@@ -949,6 +942,12 @@ class File {
 	 * @return bool
 	 */
 	public function switch_to_local(): bool {
+		// embed the files of WordPress for media_handle_sideload(): they are only loaded in the backend, not in REST,
+		// cron or WP CLI requests.
+		require_once ABSPATH . 'wp-admin/includes/image.php'; // @phpstan-ignore requireOnce.fileNotFound
+		require_once ABSPATH . 'wp-admin/includes/file.php'; // @phpstan-ignore requireOnce.fileNotFound
+		require_once ABSPATH . 'wp-admin/includes/media.php'; // @phpstan-ignore requireOnce.fileNotFound
+
 		// get WP Filesystem-handler.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
@@ -1048,6 +1047,9 @@ class File {
 			return false;
 		}
 
+		// remember the URL in the attachment-setting, to restore it if the file could not be saved.
+		$attached_file = get_post_meta( $this->get_id(), '_wp_attached_file', true );
+
 		// remove URL from attachment-setting to prevent new file names by WP.
 		delete_post_meta( $this->get_id(), '_wp_attached_file' );
 
@@ -1055,12 +1057,26 @@ class File {
 		$file_array['tmp_name'] = $tmp_file;
 
 		// save the temporary file in media library and get its attachment ID.
-		$temp_attachment_id = media_handle_sideload( $file_array, 0, null, $post_array );
+		try {
+			$temp_attachment_id = media_handle_sideload( $file_array, 0, null, $post_array );
+		} catch ( \Throwable $e ) {
+			$temp_attachment_id = new \WP_Error( 'efml_switch_to_local_sideload', $e->getMessage() );
+		}
 
 		// bail on error.
 		if ( is_wp_error( $temp_attachment_id ) ) {
+			// restore the URL in the attachment-setting, so the file stays usable as external file.
+			if ( ! empty( $attached_file ) ) {
+				update_post_meta( $this->get_id(), '_wp_attached_file', $attached_file );
+			}
+
+			// remove the temporary file, if it still exists.
+			if ( $wp_filesystem->exists( $tmp_file ) ) {
+				$wp_filesystem->delete( $tmp_file );
+			}
+
 			// log this event.
-			Log::get_instance()->create( __( 'Inserting temporary file resulted in error:', 'external-files-in-media-library' ) . ' <code>' . wp_json_encode( $temp_attachment_id ) . '</code>', $this->get_url( true ), 'error' );
+			Log::get_instance()->create( __( 'Inserting temporary file resulted in error:', 'external-files-in-media-library' ) . ' <code>' . esc_html( (string) wp_json_encode( $temp_attachment_id->get_error_messages() ) ) . '</code>', $this->get_url( true ), 'error' );
 
 			/**
 			 * Run additional tasks if the switch to local hosting of an external file failed.
@@ -1455,9 +1471,9 @@ class File {
 			$protocol_handler_name = $protocol_handler_obj->get_title();
 		}
 
-		// return the debug array of this file.
+		// return the debug array of this file (without credentials in the URL, e.g. if the proxy is not used).
 		return array(
-			'url'         => $this->get_url(),
+			'url'         => Helper::mask_credentials_in_url( $this->get_url() ),
 			'post_id'     => $this->get_id(),
 			'title'       => $this->get_title(),
 			'date'        => $this->get_date(),
@@ -1470,13 +1486,24 @@ class File {
 	}
 
 	/**
-	 * Disable the check for unsafe URLs.
+	 * Disable the check for unsafe URLs, if requests to private networks are allowed.
+	 *
+	 * Otherwise, WordPress checks each URL (also each redirect) directly before its request: addresses in private or
+	 * reserved networks are rejected, addresses of this website are allowed.
+	 *
+	 * @since 6.2.0 Only if requests to private networks are allowed (see Helper::is_private_network_allowed()).
 	 *
 	 * @param array<string,mixed> $parsed_args List of args for URL request.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public function disable_check_for_unsafe_urls( array $parsed_args ): array {
+		// bail if requests to private networks are not allowed.
+		if ( ! Helper::is_private_network_allowed() ) {
+			return $parsed_args;
+		}
+
+		// disable the check.
 		$parsed_args['reject_unsafe_urls'] = false;
 		return $parsed_args;
 	}

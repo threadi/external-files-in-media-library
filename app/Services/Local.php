@@ -103,6 +103,10 @@ class Local extends Service_Base implements Service {
 		// like all other services; it only assigns the object, the capabilities are checked elsewhere.
 		add_filter( 'efml_export_object', array( $this, 'change_export_object' ) );
 
+		// hide all files and directories outside the allowed base directory in the listing of local directories, like
+		// their import does it: for every user, as it does not show anything more.
+		add_filter( 'efml_service_local_hide_file', array( $this, 'hide_files_outside_base_directory' ), 5, 2 );
+
 		// bail if user has no capability for this service.
 		if ( ! current_user_can( 'efml_cap_' . $this->get_name() ) ) {
 			return;
@@ -342,6 +346,29 @@ class Local extends Service_Base implements Service {
 		if ( ! Export::get_instance()->delete_exported_file( $url, array(), 0 ) ) {
 			throw new Exception( esc_html__( 'The test file could not be deleted.', 'external-files-in-media-library' ) );
 		}
+	}
+
+	/**
+	 * Hide files and directories outside the allowed base directory for local files in the listing.
+	 *
+	 * The import of local files only allows files in this directory (see the hook "efml_file_base"), so the listing
+	 * of local directories shows only them, too.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param bool   $result The result - should be true to prevent the usage.
+	 * @param string $path   The path of the file or directory.
+	 *
+	 * @return bool Return true to prevent.
+	 */
+	public function hide_files_outside_base_directory( bool $result, string $path ): bool {
+		// bail if it is hidden already.
+		if ( $result ) {
+			return true;
+		}
+
+		// return true to hide it, if it is not located in the allowed base directory.
+		return ! Helper::is_local_path_allowed( $path );
 	}
 
 	/**

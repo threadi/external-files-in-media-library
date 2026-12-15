@@ -24,7 +24,8 @@ use WP_REST_Request;
  * The export of such an upload must wait until the sizes have been finalized, otherwise only the original image would
  * be exported and the sizes would be saved beside the URL of the exported file, i.e. not in the uploads directory.
  * The export is therefore started by the finalization. If the browser does not finalize the upload (e.g. if it has
- * been closed), the export starts after one hour via WP-Cron.
+ * been closed), the export starts after one hour via WP-Cron. WP-Cron holds only one event for all waiting uploads,
+ * which exports the due ones (see Attachment_Tasks).
  *
  * Sizes for files which are already external files are rejected, as WordPress would save them in a directory named
  * like the URL of the external file.
@@ -38,7 +39,9 @@ class Client_Uploads {
 	public const META = 'efml_export_after_finalize';
 
 	/**
-	 * Name of the WP-Cron hook which exports not finalized uploads.
+	 * Name of the WP-Cron hook of older versions which exports a single not finalized upload (with its ID as argument).
+	 *
+	 * Events of older versions are still processed. New events use the hook of Attachment_Tasks.
 	 *
 	 * @var string
 	 */
@@ -49,7 +52,7 @@ class Client_Uploads {
 	 *
 	 * @var int
 	 */
-	private const WAIT = HOUR_IN_SECONDS;
+	public const WAIT = HOUR_IN_SECONDS;
 
 	/**
 	 * Marker whether the actual request uploads a file whose sizes are created in the browser.
@@ -197,10 +200,8 @@ class Client_Uploads {
 		// save the marker.
 		update_post_meta( $attachment_id, self::META, time() );
 
-		// plan the export, if the upload is not finalized.
-		if ( ! wp_next_scheduled( self::CRON_HOOK, array( $attachment_id ) ) ) {
-			wp_schedule_single_event( time() + self::WAIT, self::CRON_HOOK, array( $attachment_id ) );
-		}
+		// plan the export together with the other waiting uploads, if the upload is not finalized.
+		Attachment_Tasks::get_instance()->schedule( Attachment_Tasks::UNFINALIZED_UPLOADS, time() + self::WAIT );
 
 		// log this event.
 		Log::get_instance()->create( __( 'The export of the uploaded file waits until its sizes have been created in the browser.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 2 );
@@ -234,12 +235,31 @@ class Client_Uploads {
 		// remove the marker.
 		delete_post_meta( $attachment_id, self::META );
 
-		// remove the planned export.
+		// remove a planned export of an older version.
 		wp_clear_scheduled_hook( self::CRON_HOOK, array( $attachment_id ) );
 	}
 
 	/**
-	 * Export an upload which has not been finalized in the browser (via WP-Cron).
+	 * Return the time, when the export of an upload without finalization is due, by the given time, since when it
+	 * waits (0 if it does not wait).
+	 *
+	 * @param int $since The time, since when the upload waits (the value of the post meta).
+	 *
+	 * @return int
+	 */
+	public function get_due_time_of_upload( int $since ): int {
+		// bail if it does not wait.
+		if ( 0 === $since ) {
+			return 0;
+		}
+
+		// return the time after the wait.
+		return $since + self::WAIT;
+	}
+
+	/**
+	 * Export an upload which has not been finalized in the browser (via WP-Cron, see Attachment_Tasks, and via events
+	 * of older versions).
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *

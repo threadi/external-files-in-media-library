@@ -15,12 +15,12 @@ The development instructions are in `AGENTS.md` in the root of the repository. R
 2. For each topic, read the named files **completely**, then follow every call into other files as far as it is needed to answer the questions. Search for further places with the given search terms (`grep`), as new code often lands outside the named files.
 3. Answer each question with "ok", "finding" or "not applicable", and for each "ok" name the place in the code which shows it.
 4. Report a finding only after you have checked it: name the file and line, the concrete situation (input, settings, state) and what goes wrong. Separate certain findings from suspicions.
-5. Check every finding against the two principles of the plugin (below). A change which fixes a finding must keep both.
+5. Check every finding against the three principles of the plugin (below). A change which fixes a finding must keep all of them.
 6. At the end, list the findings by severity: data loss or security, broken function, wrong behaviour in rare cases, code quality.
 
 Use a WordPress test site with the plugin and its tests (`composer test`) where possible, and reproduce a finding before you report it as certain.
 
-## The two principles
+## The three principles
 
 **Principle 1 – updates never break anything.** Nothing changed in the plugin may cause errors for any user after an update. For every change check:
 
@@ -35,6 +35,15 @@ Use a WordPress test site with the plugin and its tests (`composer test`) where 
 - When hundreds of files are uploaded, all of their files must be exportable (no file lost by time limits, rate limits or parallel requests; failures are repeated).
 - Optimizations by other plugins (compressed files, WebP/AVIF) are taken into account.
 - Renaming files by other plugins is possible.
+
+**Principle 3 – users profit without changing how they work in WordPress.** The plugin fits into the backend as if it were part of WordPress (principle 7 in `AGENTS.md`):
+
+- functions sit in the places WordPress already has (media library, upload screen, media modal, settings, Site Health); own pages only where no such place fits, below the matching menu of WordPress,
+- external files behave like local files,
+- the interface uses markup, components, icons and colors of WordPress, without own design or advertising on pages of WordPress,
+- notices, scripts and styles appear only where they are needed.
+
+The author keeps some exceptions on purpose (review request, name of the plugin in the footer of the media library, hint "Supported by …" in the list of plugins, hint about an old PHP version on every page of the backend). They are listed under "Intended exceptions" in principle 7 of `AGENTS.md`: do not report them as findings.
 
 ## Topics
 
@@ -267,6 +276,20 @@ Files: `tests/`, `phpstan.neon`, `phpcs.xml.dist`.
 - Do tests clean up (`tear_down()`, files, options, `File_Types` cache) and work in a full run, not only alone? Tests which depend on constants defined by other tests run in separate processes.
 - Do tests create the conditions of a real request (settings of a new installation, hooks registered via `init()`, AJAX in the backend, cron without user) instead of the conditions of the command line? Do synchronization tests use `tests/SynchronizationTrait.php` and synchronize at least twice with a change of the external source?
 - `composer test`, `vendor/bin/phpstan analyse`, `vendor/bin/phpcs .` without new findings.
+
+### 25. Fit into the WordPress backend (principle 3)
+
+Files: `app/Plugin/Admin/*`, `app/Plugin/Settings.php`, `app/Plugin/Setup.php`, `app/Plugin/Intro.php`, `app/Plugin/Commands.php`, `app/ExternalFiles/Forms.php`, `app/ExternalFiles/Media_Dialog.php`, `app/ExternalFiles/Tables.php`, every class with an `admin_enqueue_scripts` hook, `admin/*.css`, `admin/*.js`, `src/`, `blocks/`.
+
+Search: `add_menu_page`, `add_submenu_page`, `admin_notices`, `Transients::get_instance()->add`, `admin_enqueue_scripts`, `wp_enqueue_media`, `admin_footer_text`, `admin_bar_menu`, `admin_body_class`, `remove_` in `*_row_actions` filters, fixed colors in CSS and inline styles (`#[0-9a-fA-F]{3,6}`).
+
+- Can the user reach every new function from the place where they would look for it in WordPress (media library, upload screen, media modal, block editor, settings), without learning a new screen? Is an own page really needed, and does it sit below the matching menu of WordPress?
+- Does an external file offer the same actions and give the same results as a local file? Where a function of WordPress is removed or disabled for a file (row action, bulk action, button in the media modal), does the user learn why at that place?
+- Does the interface use markup, classes and components of WordPress? Do colors follow the admin color scheme (`var(--wp-admin-theme-color)`) instead of a fixed blue or an own accent color? Is anything shown on pages of WordPress (footer, notices, admin bar) which names or advertises the plugin without need (apart from the intended exceptions in principle 7 of `AGENTS.md`)?
+- Does a new feature work with its defaults, and do users who do not use it see nothing new? Do existing users keep the visible behaviour after an update?
+- Is every notice shown only on the pages where it matters, dismissible and removed when its reason is gone? Would a check of the environment fit better into Site Health (`app/Plugin/Admin/Site_Health.php`)?
+- Are scripts and styles (also dialogs, the intro and `wp-components`) loaded only on the screens which use them? Check a page of WordPress without relation to media (e.g. "Posts") in the network panel of the browser.
+- Do labels use the terms of WordPress and describe the result instead of the technique, in English and German?
 
 ## Known problems that came back before
 

@@ -416,4 +416,18 @@ class Helper extends externalFilesTests {
 		$this->assertFalse( \ExternalFilesInMediaLibrary\Plugin\Helper::download_from_remote_filesystem( $filesystem, 'missing.jpg', $local ) );
 		$this->assertFileDoesNotExist( $local );
 	}
+
+	/**
+	 * Test the removal of credentials from URLs.
+	 *
+	 * @return void
+	 */
+	public function test_mask_credentials_in_url(): void {
+		$helper = \ExternalFilesInMediaLibrary\Plugin\Helper::class;
+		$this->assertSame( 'ftp://example.com/file.pdf', $helper::mask_credentials_in_url( 'ftp://user:secret@example.com/file.pdf' ) );
+		$this->assertSame( 'https://example.com/file.pdf', $helper::mask_credentials_in_url( 'https://user@example.com/file.pdf' ) );
+		$this->assertSame( 'https://example.com/file.pdf', $helper::mask_credentials_in_url( 'https://example.com/file.pdf' ) );
+		$this->assertSame( 'https://example.com/a@b.pdf', $helper::mask_credentials_in_url( 'https://example.com/a@b.pdf' ) );
+		$this->assertSame( '', $helper::mask_credentials_in_url( '' ) );
+	}
 }

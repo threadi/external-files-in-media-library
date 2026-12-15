@@ -19,6 +19,9 @@ use ExternalFilesInMediaLibrary\Plugin\Log;
  * request a delay via the hook "efml_export_upload_delay", as they work with the local files after the upload, often
  * in the background. The export then runs via WP-Cron after the delay. Via the hook "efml_export_upload_ready" they
  * could postpone it further, until they are finished (one hour at most).
+ *
+ * The time of the upload is saved as post meta. WP-Cron holds only one event for all waiting uploads, which exports
+ * the due ones (see Attachment_Tasks).
  */
 class Delayed_Uploads {
 	/**
@@ -29,7 +32,9 @@ class Delayed_Uploads {
 	public const META = 'efml_export_delayed';
 
 	/**
-	 * Name of the WP-Cron hook, which exports the upload.
+	 * Name of the WP-Cron hook of older versions, which exports a single upload (with its ID as argument).
+	 *
+	 * Events of older versions are still processed. New events use the hook of Attachment_Tasks.
 	 *
 	 * @var string
 	 */
@@ -137,9 +142,8 @@ class Delayed_Uploads {
 			update_post_meta( $attachment_id, self::META, time() );
 		}
 
-		// plan the export.
-		wp_clear_scheduled_hook( self::CRON_HOOK, array( $attachment_id ) );
-		wp_schedule_single_event( time() + $delay, self::CRON_HOOK, array( $attachment_id ) );
+		// plan the export together with the other waiting uploads, at the time after the given delay.
+		Attachment_Tasks::get_instance()->schedule( Attachment_Tasks::DELAYED_UPLOADS, absint( get_post_meta( $attachment_id, self::META, true ) ) + max( MINUTE_IN_SECONDS, $delay ) );
 
 		// log this event.
 		/* translators: %1$d will be replaced by a number. */
@@ -204,7 +208,7 @@ class Delayed_Uploads {
 			return;
 		}
 
-		// remove the planned event.
+		// remove a planned event of an older version.
 		wp_clear_scheduled_hook( self::CRON_HOOK, array( $attachment_id ) );
 
 		// export it now in this request (e.g. the background processing of the optimizer): an event planned now
@@ -235,9 +239,19 @@ class Delayed_Uploads {
 	 * @return int
 	 */
 	public function get_due_time( int $attachment_id ): int {
-		// get the time of the upload.
-		$uploaded = absint( get_post_meta( $attachment_id, self::META, true ) );
+		return $this->get_due_time_of_upload( $attachment_id, absint( get_post_meta( $attachment_id, self::META, true ) ) );
+	}
 
+	/**
+	 * Return the time, when the delayed export of the given upload is due, by the given time of its upload (0 if it
+	 * does not wait).
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 * @param int $uploaded      The time of the upload (the value of the post meta).
+	 *
+	 * @return int
+	 */
+	public function get_due_time_of_upload( int $attachment_id, int $uploaded ): int {
 		// bail if it does not wait.
 		if ( 0 === $uploaded ) {
 			return 0;
@@ -248,7 +262,7 @@ class Delayed_Uploads {
 	}
 
 	/**
-	 * Export the given upload after its delay (via WP-Cron).
+	 * Export the given upload after its delay (via WP-Cron, see Attachment_Tasks, and via events of older versions).
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -274,7 +288,7 @@ class Delayed_Uploads {
 		 */
 		$ready = (bool) apply_filters( 'efml_export_upload_ready', ! $this->is_busy( $attachment_id ), $attachment_id );
 		if ( ! $ready && time() - $uploaded < HOUR_IN_SECONDS ) {
-			wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::CRON_HOOK, array( $attachment_id ) );
+			Attachment_Tasks::get_instance()->schedule( Attachment_Tasks::DELAYED_UPLOADS, time() + 5 * MINUTE_IN_SECONDS );
 			return;
 		}
 

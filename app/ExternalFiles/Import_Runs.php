@@ -409,6 +409,20 @@ class Import_Runs {
 	}
 
 	/**
+	 * Forget the run, which has been started or resumed by the last call of start() in this request.
+	 *
+	 * A synchronization calls it before its import: otherwise it would use the run of a previous synchronization in
+	 * the same request (e.g. of another external source via WP-Cron), if its own import does not start a run.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return void
+	 */
+	public function reset_started_run_id(): void {
+		$this->started_run_id = 0;
+	}
+
+	/**
 	 * Start the export of the local files in the media library to the external sources.
 	 *
 	 * The files are listed page by page and added as entries of the run to the queue. They are exported one by
@@ -1768,8 +1782,9 @@ class Import_Runs {
 	/**
 	 * Return whether the given URL is already used by an external file in the media library.
 	 *
-	 * The URLs of all external files are loaded once per request. The check could be disabled via the hook
-	 * "efml_duplicate_check" like the check of each file during the import.
+	 * Uses the index of the URLs (see Url_Index). Until all files are indexed, the URLs of all external files are
+	 * loaded once per request. The check could be disabled via the hook "efml_duplicate_check" like the check of
+	 * each file during the import.
 	 *
 	 * @param string $url The URL.
 	 *
@@ -1795,7 +1810,14 @@ class Import_Runs {
 			return false;
 		}
 
-		// load the URLs, if not done yet.
+		// use the index of the URLs, if all files are indexed: it needs one fast query per URL instead of a list of the
+		// URLs of all external files in the memory (new files of this request are indexed, when they are saved).
+		if ( Url_Index::get_instance()->is_complete() ) {
+			return Url_Index::get_instance()->find( $url ) > 0;
+		}
+
+		// otherwise load the URLs once, as the search for files, which are not indexed yet, would need a slow query on
+		// the value of the post meta for each URL.
 		if ( is_null( $this->existing_urls ) ) {
 			$urls                = $wpdb->get_col( $wpdb->prepare( 'SELECT `meta_value` FROM %i WHERE `meta_key` = %s', array( $wpdb->postmeta, EFML_POST_META_URL ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$this->existing_urls = array_fill_keys( array_map( 'strval', $urls ), true );
@@ -1984,6 +2006,9 @@ class Import_Runs {
 		} else {
 			$wpdb->update( $this->get_queue_table_name(), array( 'state' => 'error' ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET `errors` = `errors` + 1 WHERE `id` = %d', array( $this->get_table_name(), absint( $run['id'] ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			/** This action is documented in app/ExternalFiles/Protocols/Http.php */
+			do_action( 'efml_listed_file_not_loaded', $url );
 		}
 
 		// update the progress for the dialogs.
