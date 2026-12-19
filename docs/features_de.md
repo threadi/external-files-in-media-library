@@ -16,7 +16,7 @@ Füge Dateien über ihre URL hinzu oder wähle einen Dienst, z. B. FTP, Dropbox,
 
 ### … Verzeichnisse automatisch abgleichen
 
-Speichere ein Verzeichnis als externe Quelle und lass neue, geänderte und gelöschte Dateien in einem Intervall deiner Wahl abgleichen. Große Verzeichnisse mit tausenden Dateien werden im Hintergrund importiert. Optional werden auch die Dateien von Unterverzeichnissen abgeglichen.
+Speichere ein Verzeichnis als externe Quelle und lass neue, geänderte und gelöschte Dateien in einem Intervall deiner Wahl abgleichen. Große Verzeichnisse mit tausenden Dateien werden im Hintergrund importiert. Optional werden auch die Dateien von Unterverzeichnissen abgeglichen. Solange die Synchronisierung einer externen Quelle läuft, wird sie nicht erneut gestartet (z. B. durch ihr Intervall oder durch „Jetzt“): Die laufende Synchronisierung wird abgeschlossen.
 
 * Im Backend: Medien → „Deine externen Quellen“, Einstellungen → „Synchronisierung“
 * Dokumentation: [Verzeichnisse](import/directories_de.md)

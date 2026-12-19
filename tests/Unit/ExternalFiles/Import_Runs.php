@@ -252,7 +252,7 @@ class Import_Runs extends externalFilesTests {
 
 			$this->assert_imported( $urls );
 			$this->assertCount( 1, $this->get_runs() );
-			$this->assertSame( '1', get_option( 'efml_import_runs_db_version' ) );
+			$this->assertSame( '2', get_option( 'efml_import_runs_db_version' ) );
 		} finally {
 			// remove the table, which has been created by the test (as temporary table), and restore the original.
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . $table ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

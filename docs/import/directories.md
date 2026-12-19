@@ -41,6 +41,11 @@ the external source), no files are deleted.
 Large synchronizations are continued in the background. The hook `efml_after_sync` runs after each part of it, the new
 hook `efml_sync_completed` only after the end of the synchronization.
 
+With the setting "Synchronize without background processing" (settings → "Synchronization") each synchronization imports
+all files of its external source in one request instead. Use it only for external sources with few files or if the time
+limit of your hosting is high enough: otherwise the request is stopped and the synchronization stays incomplete. Via
+WP CLI synchronizations have no time limit.
+
 ## Subdirectories during the synchronization
 
 Each service has its own default, whether the files of subdirectories are synchronized:

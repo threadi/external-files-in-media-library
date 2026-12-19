@@ -70,6 +70,23 @@ class Synchronization extends Tools_Base {
 	public const SKIPPED_DIRECTORIES_META = 'efml_sync_skipped_directories';
 
 	/**
+	 * Name of the term meta with the time (with microseconds), when the actual or last synchronization of the external
+	 * source started.
+	 *
+	 * Files, which have not been synchronized since then, are deleted at its end (if enabled).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const STARTED_META = 'efml_sync_started';
+
+	/**
+	 * Prefix of the option, which locks the start of a synchronization of an external source (with its ID).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const LOCK_OPTION = 'efml_sync_lock_';
+
+	/**
 	 * Constructor, not used as this a Singleton object.
 	 */
 	private function __construct() {}
@@ -104,6 +121,9 @@ class Synchronization extends Tools_Base {
 		add_action( 'init', array( $this, 'add_settings' ), 20 );
 		add_filter( 'efml_directory_listing_columns', array( $this, 'add_column_for_hint' ) );
 		add_filter( 'efml_directory_listing_column', array( $this, 'add_column_hint_content' ), 10, 3 );
+
+		// save the marker of synchronized files always with the time (also if another plugin saves it as "1").
+		add_filter( 'sanitize_post_meta_eml_synced', array( $this, 'sanitize_sync_marker' ) );
 
 		// bail if synchronization support is not enabled.
 		if ( 1 !== absint( get_option( 'eml_sync' ) ) ) {
@@ -237,6 +257,16 @@ class Synchronization extends Tools_Base {
 		$field = new Checkbox( $settings_obj );
 		$field->set_title( __( 'Delete unused files', 'external-files-in-media-library' ) );
 		$field->set_description( __( 'Delete files in the media library that are no longer in the external source after each synchronization.', 'external-files-in-media-library' ) );
+		$field->add_depend( $sync_settings_setting, 1 );
+		$setting->set_field( $field );
+
+		// add setting to synchronize without processing in the background.
+		$setting = $settings_obj->add_setting( 'eml_sync_without_background' );
+		$setting->set_section( $sync_settings_section );
+		$setting->set_default( 0 );
+		$field = new Checkbox( $settings_obj );
+		$field->set_title( __( 'Synchronize without background processing', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'If enabled, each synchronization imports all files of its external source in one request, instead of continuing large synchronizations in the background. The request could be stopped by the time limit of your hosting for external sources with many files: use WP CLI for them.', 'external-files-in-media-library' ) );
 		$field->add_depend( $sync_settings_setting, 1 );
 		$setting->set_field( $field );
 
@@ -606,10 +636,50 @@ class Synchronization extends Tools_Base {
 			return;
 		}
 
-		// remove the update marker on all existing synced files of this external source.
-		foreach ( $this->get_files_of_source( $term_id ) as $post_id ) {
-			delete_post_meta( $post_id, 'eml_synced' );
+		// bail if a synchronization of this external source is already starting in another request.
+		if ( ! $this->lock( $term_id ) ) {
+			Log::get_instance()->create( $this->get_running_text(), $url, 'info', 1 );
+			return;
 		}
+
+		// synchronize the external source, while no other request could start its synchronization.
+		try {
+			// bail if the synchronization of this external source is still running in the background.
+			$run = Import_Runs::get_instance()->get_active_sync_run( $term_id );
+			if ( ! empty( $run ) && ! Import_Runs::get_instance()->is_stale( $run ) ) {
+				Log::get_instance()->create( $this->get_running_text(), $url, 'info', 1 );
+				return;
+			}
+
+			// log a run, which is cancelled as it has not been processed for a long time.
+			if ( ! empty( $run ) ) {
+				Log::get_instance()->create( __( 'The former synchronization of this external source has not been continued for a long time. It is cancelled and the synchronization starts again.', 'external-files-in-media-library' ), $url, 'info', 1 );
+			}
+
+			// run the synchronization.
+			$this->sync_locked( $url, $term_data, $term_id );
+		} finally {
+			$this->unlock( $term_id );
+		}
+	}
+
+	/**
+	 * Run the synchronization of the given external source, while its start is locked for other requests.
+	 *
+	 * @since 6.2.0 Available since 6.2.0 (before part of sync()).
+	 *
+	 * @param string              $url       The URL to sync.
+	 * @param array<string,mixed> $term_data The term data.
+	 * @param int                 $term_id   The used term ID.
+	 *
+	 * @return void
+	 */
+	private function sync_locked( string $url, array $term_data, int $term_id ): void {
+		// save the start of this synchronization: files, which are not synchronized since then, are deleted at its end
+		// (the markers of the files are not reset, so a synchronization running in parallel could not delete files,
+		// which this synchronization has marked).
+		$started = microtime( true );
+		update_term_meta( $term_id, self::STARTED_META, sprintf( '%.6F', $started ) );
 
 		// forget the subdirectories, which have been skipped during the last synchronization.
 		delete_term_meta( $term_id, self::SKIPPED_DIRECTORIES_META );
@@ -675,7 +745,7 @@ class Synchronization extends Tools_Base {
 			}
 
 			// complete the synchronization.
-			$this->complete( $url, $term_id, $import_runs->is_listing_complete( $run ), $term_data );
+			$this->complete( $url, $term_id, $import_runs->is_listing_complete( $run ), $term_data, $started );
 			return;
 		}
 
@@ -693,7 +763,7 @@ class Synchronization extends Tools_Base {
 		$is_complete = (bool) apply_filters( 'efml_sync_listing_complete', $import_result, $url, $term_id );
 
 		// complete the synchronization.
-		$this->complete( $url, $term_id, $is_complete, $term_data );
+		$this->complete( $url, $term_id, $is_complete, $term_data, $started );
 	}
 
 	/**
@@ -703,6 +773,170 @@ class Synchronization extends Tools_Base {
 	 */
 	public function get_running_term_id(): int {
 		return $this->running_term_id;
+	}
+
+	/**
+	 * Return the time with microseconds, when the actual or last synchronization of the given external source
+	 * started (0, if it is unknown, e.g. for synchronizations of versions before 6.2.0).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return float
+	 */
+	public function get_started( int $term_id ): float {
+		$started = get_term_meta( $term_id, self::STARTED_META, true );
+		return is_numeric( $started ) ? (float) $started : 0.0;
+	}
+
+	/**
+	 * Return the reason, why the given external source could not be synchronized now, as its synchronization is
+	 * running (empty string, if it could be synchronized).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return string
+	 */
+	public function get_running_problem( int $term_id ): string {
+		// bail if another request starts its synchronization at the moment.
+		if ( $this->is_locked( $term_id ) ) {
+			return $this->get_running_text();
+		}
+
+		// bail if its synchronization runs in the background.
+		$run = Import_Runs::get_instance()->get_active_sync_run( $term_id );
+		if ( ! empty( $run ) && ! Import_Runs::get_instance()->is_stale( $run ) ) {
+			return $this->get_running_text();
+		}
+
+		// return an empty string as it could be synchronized.
+		return '';
+	}
+
+	/**
+	 * Return the text for a synchronization, which is not started, as the synchronization of the external source is
+	 * running.
+	 *
+	 * @return string
+	 */
+	private function get_running_text(): string {
+		return __( 'The synchronization of this external source is already running. It is not started again, the running synchronization is continued.', 'external-files-in-media-library' );
+	}
+
+	/**
+	 * Lock the start of a synchronization of the given external source for other requests.
+	 *
+	 * The lock is an option, which is added with a single INSERT: the database allows it only once, so only one
+	 * request gets the lock (add_option() does not guarantee this, as it updates an existing option). An expired lock
+	 * (e.g. after a timeout of its request) is taken over.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool True, if this request got the lock.
+	 */
+	private function lock( int $term_id ): bool {
+		global $wpdb;
+
+		// get the name of the option.
+		$option = self::LOCK_OPTION . $term_id;
+
+		// add the lock: this fails, if the option exists already.
+		$suppress = $wpdb->suppress_errors();
+		$inserted = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->options,
+			array(
+				'option_name'  => $option,
+				'option_value' => (string) time(),
+				'autoload'     => 'off',
+			)
+		);
+		$wpdb->suppress_errors( $suppress );
+		if ( 1 === $inserted ) {
+			return true;
+		}
+
+		// bail if the existing lock is valid.
+		$locked_at = $this->get_lock_time( $term_id );
+		if ( ! $this->is_lock_expired( $locked_at, $term_id ) ) {
+			return false;
+		}
+
+		// take over the expired lock, if no other request has taken it over in the meantime.
+		return 1 === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET `option_value` = %s WHERE `option_name` = %s AND `option_value` = %s', array( $wpdb->options, (string) time(), $option, (string) $locked_at ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Remove the lock of the start of a synchronization of the given external source.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return void
+	 */
+	private function unlock( int $term_id ): void {
+		global $wpdb;
+		$wpdb->delete( $wpdb->options, array( 'option_name' => self::LOCK_OPTION . $term_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Return whether the start of a synchronization of the given external source is locked by another request.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	private function is_locked( int $term_id ): bool {
+		$locked_at = $this->get_lock_time( $term_id );
+		return $locked_at > 0 && ! $this->is_lock_expired( $locked_at, $term_id );
+	}
+
+	/**
+	 * Return the time of the lock of the given external source (0, if it is not locked).
+	 *
+	 * The option is read from the database, not from the cache, as it is changed by other requests.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return int
+	 */
+	private function get_lock_time( int $term_id ): int {
+		global $wpdb;
+		return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT `option_value` FROM %i WHERE `option_name` = %s', array( $wpdb->options, self::LOCK_OPTION . $term_id ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Return whether the lock with the given time has expired (e.g. as its request has been stopped by a timeout).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $locked_at The time of the lock.
+	 * @param int $term_id   The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	private function is_lock_expired( int $locked_at, int $term_id ): bool {
+		/**
+		 * Filter the time in seconds, after which the lock of the start of a synchronization expires (e.g. after a
+		 * timeout of its request). Synchronizations without import run (e.g. via HTTP) hold it until their end.
+		 *
+		 * @since 6.2.0 Available since 6.2.0.
+		 * @param int $timeout The time in seconds.
+		 * @param int $term_id The ID of the external source.
+		 */
+		$timeout = absint( apply_filters( 'efml_sync_lock_timeout', HOUR_IN_SECONDS, $term_id ) );
+
+		// return whether it has expired.
+		return $locked_at < time() - $timeout;
 	}
 
 	/**
@@ -753,10 +987,11 @@ class Synchronization extends Tools_Base {
 	 * @param int                       $term_id The ID of the external source.
 	 * @param bool                      $is_complete Whether the files of the external source could be read completely.
 	 * @param array<string,mixed>|false $term_data The term data (loaded if not given).
+	 * @param float                     $started The time with microseconds, when this synchronization started (0 for the saved start of the last synchronization of the external source).
 	 *
 	 * @return void
 	 */
-	public function complete( string $url, int $term_id, bool $is_complete, array|false $term_data = false ): void {
+	public function complete( string $url, int $term_id, bool $is_complete, array|false $term_data = false, float $started = 0.0 ): void {
 		// get the term data.
 		if ( false === $term_data ) {
 			$term_data = $this->get_term_data( $term_id );
@@ -779,7 +1014,7 @@ class Synchronization extends Tools_Base {
 
 		// delete unused files, if enabled and the external source could be read.
 		if ( $is_complete && 1 === absint( get_option( 'eml_sync_delete_unused_files_after_sync' ) ) ) {
-			$this->delete_unused_files( $url, $term_id );
+			$this->delete_unused_files( $url, $term_id, $started > 0 ? $started : $this->get_started( $term_id ) );
 		}
 
 		/**
@@ -824,10 +1059,31 @@ class Synchronization extends Tools_Base {
 	 *
 	 * @param string $url The URL of the external source.
 	 * @param int    $term_id The ID of the external source.
+	 * @param float  $started The time with microseconds, when this synchronization started (0 if unknown).
 	 *
 	 * @return void
 	 */
-	private function delete_unused_files( string $url, int $term_id ): void {
+	private function delete_unused_files( string $url, int $term_id, float $started ): void {
+		// get the files, which have not been synchronized during this synchronization: their marker is older than its
+		// start or they have none. Without a start (a synchronization started before version 6.2.0, which reset the
+		// markers), only files without marker are used.
+		$marker_filter = array(
+			'key'     => 'eml_synced',
+			'compare' => 'NOT EXISTS',
+		);
+		if ( $started > 0 ) {
+			$marker_filter = array(
+				'relation' => 'OR',
+				$marker_filter,
+				array(
+					'key'     => 'eml_synced',
+					'value'   => sprintf( '%.6F', $started ),
+					'compare' => '<',
+					'type'    => 'DECIMAL(20,6)',
+				),
+			);
+		}
+
 		// get again all files from given external source, which does not have the update marker.
 		// use the term ID, as the name of the term is not always the used URL (e.g. for YouTube channels).
 		$query  = array(
@@ -839,10 +1095,7 @@ class Synchronization extends Tools_Base {
 					'key'     => EFML_POST_META_URL,
 					'compare' => 'EXISTS',
 				),
-				array(
-					'key'     => 'eml_synced',
-					'compare' => 'NOT EXISTS',
-				),
+				$marker_filter,
 				array(
 					'key'     => 'eml_exported_file',
 					'compare' => 'NOT EXISTS',
@@ -1136,6 +1389,22 @@ class Synchronization extends Tools_Base {
 		// get the URL.
 		$url = $directory_listing_obj->get_url( $term_data['directory'] );
 
+		// bail if the synchronization of this external source is already running: the dialog tells it.
+		$problem = $this->get_running_problem( $term_id );
+		if ( '' !== $problem ) {
+			wp_send_json_error(
+				array(
+					'dialog' => $this->get_result_dialog(
+						__( 'Synchronization is already running', 'external-files-in-media-library' ),
+						array(
+							'<p><strong>' . esc_html( $problem ) . '</strong></p>',
+							'<p>' . __( 'The files appear one by one in your media library. You can leave this page.', 'external-files-in-media-library' ) . '</p>',
+						)
+					),
+				)
+			);
+		}
+
 		// mark sync as running.
 		update_option( 'eml_sync_running', time() );
 
@@ -1152,8 +1421,55 @@ class Synchronization extends Tools_Base {
 		// mark sync as not running.
 		delete_option( 'eml_sync_running' );
 
+		// tell about a synchronization, which continues in the background.
+		if ( ! empty( Import_Runs::get_instance()->get_active_sync_run( $term_id ) ) ) {
+			wp_send_json_success(
+				array(
+					'dialog' => $this->get_result_dialog(
+						__( 'Synchronization continues in the background', 'external-files-in-media-library' ),
+						array(
+							'<p><strong>' . __( 'This external source contains many files. Their synchronization continues in the background.', 'external-files-in-media-library' ) . '</strong></p>',
+							'<p>' . __( 'The files appear one by one in your media library. You can leave this page.', 'external-files-in-media-library' ) . '</p>',
+						)
+					),
+				)
+			);
+		}
+
 		// send success.
 		wp_send_json_success();
+	}
+
+	/**
+	 * Return the dialog with the result of a synchronization, which has been started in the backend.
+	 *
+	 * @since 6.2.0 Available since 6.2.0 (before part of sync_info()).
+	 *
+	 * @param string            $title The title.
+	 * @param array<int,string> $texts The texts.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_result_dialog( string $title, array $texts ): array {
+		return array(
+			'detail' => array(
+				'className' => 'efml',
+				'title'     => $title,
+				'texts'     => $texts,
+				'buttons'   => array(
+					array(
+						'action'  => 'location.reload();',
+						'variant' => 'primary',
+						'text'    => __( 'OK', 'external-files-in-media-library' ),
+					),
+					array(
+						'action'  => 'location.href="' . Helper::get_media_library_url() . '";',
+						'variant' => 'secondary',
+						'text'    => __( 'Go to media library', 'external-files-in-media-library' ),
+					),
+				),
+			),
+		);
 	}
 
 	/**
@@ -1174,27 +1490,12 @@ class Synchronization extends Tools_Base {
 		$running = absint( get_option( 'eml_sync_running', 0 ) );
 
 		// create the dialog.
-		$dialog = array(
-			'detail' => array(
-				'className' => 'efml',
-				'title'     => __( 'Synchronization has been executed', 'external-files-in-media-library' ),
-				'texts'     => array(
-					'<p><strong>' . __( 'The files in this external source are now synchronized in your media library.', 'external-files-in-media-library' ) . '</strong></p>',
-					'<p>' . __( 'When new files have been synchronized, you can now use them on your website.', 'external-files-in-media-library' ) . '</p>',
-				),
-				'buttons'   => array(
-					array(
-						'action'  => 'location.reload();',
-						'variant' => 'primary',
-						'text'    => __( 'OK', 'external-files-in-media-library' ),
-					),
-					array(
-						'action'  => 'location.href="' . Helper::get_media_library_url() . '";',
-						'variant' => 'secondary',
-						'text'    => __( 'Go to media library', 'external-files-in-media-library' ),
-					),
-				),
-			),
+		$dialog = $this->get_result_dialog(
+			__( 'Synchronization has been executed', 'external-files-in-media-library' ),
+			array(
+				'<p><strong>' . __( 'The files in this external source are now synchronized in your media library.', 'external-files-in-media-library' ) . '</strong></p>',
+				'<p>' . __( 'When new files have been synchronized, you can now use them on your website.', 'external-files-in-media-library' ) . '</p>',
+			)
 		);
 
 		// return sync info.
@@ -1426,8 +1727,33 @@ class Synchronization extends Tools_Base {
 	 * @noinspection PhpUnusedParameterInspection
 	 */
 	public function mark_as_synced( File $external_file_obj ): void {
-		update_post_meta( $external_file_obj->get_id(), 'eml_synced', 1 );
+		// save the time as marker: files with a marker older than the start of the synchronization are deleted at its
+		// end (with microseconds, so a synchronization started in the same second as the last one works).
+		update_post_meta( $external_file_obj->get_id(), 'eml_synced', sprintf( '%.6F', microtime( true ) ) );
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced_time', time() );
+	}
+
+	/**
+	 * Save the marker of a synchronized file with the actual time, if it is saved as "1" (e.g. by an extension of a
+	 * service, which marks unchanged files, that it skips, as synchronized like versions before 6.2.0 did it).
+	 *
+	 * Files with a marker older than the start of the synchronization are deleted at its end, so a marker "1" saved
+	 * during the synchronization would delete the file.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param mixed $value The value of the marker.
+	 *
+	 * @return mixed
+	 */
+	public function sanitize_sync_marker( mixed $value ): mixed {
+		// bail if this is not the marker of older versions.
+		if ( ! in_array( $value, array( 1, '1', true ), true ) ) {
+			return $value;
+		}
+
+		// return the actual time.
+		return sprintf( '%.6F', microtime( true ) );
 	}
 
 	/**
@@ -1440,11 +1766,12 @@ class Synchronization extends Tools_Base {
 	 *
 	 * @since 6.2.0 Available since 6.2.0.
 	 *
-	 * @param string $url The URL of the file.
+	 * @param string $url     The URL of the file.
+	 * @param int    $term_id The ID of the synchronized external source (0 for the one of the actual synchronization).
 	 *
 	 * @return void
 	 */
-	public function keep_file_not_loaded( string $url ): void {
+	public function keep_file_not_loaded( string $url, int $term_id = 0 ): void {
 		// bail if the import of this file has been prevented on purpose.
 		if ( Import::get_instance()->is_file_prevented( $url ) ) {
 			return;
@@ -1459,12 +1786,13 @@ class Synchronization extends Tools_Base {
 		}
 
 		// bail if it does not belong to the synchronized external source.
-		if ( $this->hooks_term_id <= 0 || ! has_term( $this->hooks_term_id, Taxonomy::get_instance()->get_name(), $external_file_obj->get_id() ) ) {
+		$term_id = $term_id > 0 ? $term_id : $this->hooks_term_id;
+		if ( $term_id <= 0 || ! has_term( $term_id, Taxonomy::get_instance()->get_name(), $external_file_obj->get_id() ) ) {
 			return;
 		}
 
 		// mark it as synchronized (without the time of the synchronization, as it has not been updated).
-		update_post_meta( $external_file_obj->get_id(), 'eml_synced', 1 );
+		update_post_meta( $external_file_obj->get_id(), 'eml_synced', sprintf( '%.6F', microtime( true ) ) );
 
 		// log this event.
 		Log::get_instance()->create( __( 'The file could not be loaded during the synchronization. It is kept, as it is still listed on the external source.', 'external-files-in-media-library' ), $url, 'info', 1 );
@@ -1684,10 +2012,8 @@ class Synchronization extends Tools_Base {
 			return $delete;
 		}
 
-		// bail if this is running during an archive term deletion.
-		if ( ! is_null( filter_input( INPUT_POST, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) ) || ! is_null( filter_input( INPUT_GET, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) ) ) {
-			return $delete;
-		}
+		// the deletion of the synchronized files together with their external source removes this filter during the
+		// deletion (see delete_synced_files()): no parameter of the request allows it, as any request could contain it.
 
 		// bail if this file is not protected.
 		if ( ! $this->is_protected_from_deletion( $post->ID ) ) {
@@ -1918,49 +2244,6 @@ class Synchronization extends Tools_Base {
 
 		// return false if no schedule object has been found.
 		return false;
-	}
-
-	/**
-	 * Return list of external files of the given external source.
-	 *
-	 * @param int $term_id The term ID of the external source.
-	 *
-	 * @return array<int,int>
-	 */
-	private function get_files_of_source( int $term_id ): array {
-		// get all files from given external source, which are already in media library.
-		$query  = array(
-			'post_type'      => 'attachment',
-			'post_status'    => array( 'inherit', 'trash' ),
-			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filter for additional data.
-				'relation' => 'AND',
-				array(
-					'key'     => EFML_POST_META_URL,
-					'compare' => 'EXISTS',
-				),
-			),
-			'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Filter for term.
-				array(
-					'taxonomy' => Taxonomy::get_instance()->get_name(),
-					'field'    => 'term_id',
-					'terms'    => $term_id,
-				),
-			),
-			'posts_per_page' => -1,
-			'fields'         => 'ids',
-		);
-		$result = new WP_Query( $query );
-
-		if ( 0 === $result->found_posts ) {
-			return array();
-		}
-
-		// get list of IDs.
-		$list = array();
-		foreach ( $result->get_posts() as $post_id ) {
-			$list[] = absint( $post_id );
-		}
-		return $list;
 	}
 
 	/**

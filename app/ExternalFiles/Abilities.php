@@ -2567,6 +2567,12 @@ class Abilities {
 		};
 		add_action( 'efml_after_file_save', $collector, 100 );
 
+		// bail if the synchronization of this external source is already running.
+		$problem = Synchronization::get_instance()->get_running_problem( $term->term_id );
+		if ( '' !== $problem ) {
+			return $this->get_error( 'efml_sync_running', $problem, 409 );
+		}
+
 		// mark sync as running and reset its counter.
 		update_option( 'eml_sync_running', time() );
 		update_option( 'eml_sync_url_count', 0 );

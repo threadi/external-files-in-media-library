@@ -427,6 +427,9 @@ class Uninstall {
 			delete_option( $option );
 		}
 
+		// delete the locks of the synchronizations (one per external source).
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE `option_name` LIKE %s', $wpdb->options, $wpdb->esc_like( \ExternalFilesInMediaLibrary\ExternalFiles\Synchronization::LOCK_OPTION ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
 		// delete the cached statistics.
 		Statistics::get_instance()->clear_sizes_per_service_cache();
 

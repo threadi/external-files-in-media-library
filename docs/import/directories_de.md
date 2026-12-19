@@ -43,6 +43,11 @@ geladen werden (z. B. durch einen Fehler der externen Quelle), wird nichts gelö
 Große Synchronisierungen werden im Hintergrund fortgesetzt. Der Hook `efml_after_sync` läuft nach jedem Teil davon, der
 neue Hook `efml_sync_completed` erst nach dem Ende der Synchronisierung.
 
+Mit der Einstellung „Synchronize without background processing“ (Einstellungen → „Synchronisierung“) importiert jede
+Synchronisierung stattdessen alle Dateien ihrer externen Quelle in einem Request. Nutze sie nur für externe Quellen mit
+wenigen Dateien oder wenn das Zeitlimit deines Hostings hoch genug ist: sonst wird der Request abgebrochen und die
+Synchronisierung bleibt unvollständig. Per WP CLI haben Synchronisierungen kein Zeitlimit.
+
 ## Unterverzeichnisse bei der Synchronisierung
 
 Jeder Dienst hat einen eigenen Standard, ob die Dateien von Unterverzeichnissen synchronisiert werden:

@@ -5,7 +5,8 @@
 ### Added
 
 - Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
-- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size`, `efml_listed_file_not_loaded` and `efml_statistics_batch_size`
+- Added option to synchronize external sources without processing in the background: each synchronization imports all files in one request (disabled by default)
+- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size`, `efml_listed_file_not_loaded`, `efml_statistics_batch_size`, `efml_sync_run_timeout`, `efml_sync_lock_timeout` and `efml_import_run_max_attempts`
 
 ### Changed
 
@@ -64,6 +65,11 @@
 - Fixed search of the files exported to an external source, which found also files of other external sources
 - Fixed sizes of exported images, whose files could not be loaded from the external source for the proxy (e.g. if it was not reachable): they are created from the original image, instead of answering with 404
 - Fixed path in the log entry for files, which do not exist in the cache of the proxy
+- Fixed synchronizations of the same external source at the same time, which could delete files still existing on the external source and import them again with new IDs: a synchronization is not started again, while it is running (also via "Now", the ability "sync-source" and WP-CLI, which tell it), and its files are deleted by the time of their last synchronization instead of markers, which each start reset
+- Fixed synchronizations of large external sources, which were never completed, as each further start (e.g. by the interval) cancelled the running synchronization and started from the beginning: a synchronization is only cancelled, if it has not been processed for a day
+- Fixed import runs, which were never finished, if the processing of a file was aborted again and again (e.g. by a timeout): the file is skipped after 3 attempts, an existing file of a synchronization is kept
+- Fixed protection of synchronized files against their deletion, which could be bypassed by the parameter "tag_ID" in any request
+- Fixed dialog after "Now" in the list of external sources, which said "Synchronization has been executed", also if the synchronization continues in the background, is already running, or its progress has been requested before the synchronization started
 
 ## [6.1.0] - 05.12.2026
 

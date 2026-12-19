@@ -680,6 +680,13 @@ class Cli {
 			// get the term data.
 			$term_data = $taxonomy_obj->get_entry( $term_id );
 
+			// bail if the synchronisation of this external source is already running.
+			$problem = $sync_obj->get_running_problem( $term_id );
+			if ( '' !== $problem ) {
+				\WP_CLI::warning( $name . ': ' . $problem );
+				continue;
+			}
+
 			// run the synchronisation for this external source.
 			$sync_obj->sync( $name, $term_data, $term_id );
 		}

@@ -83,6 +83,8 @@ Runs the synchronization of the given external sources directly. The synchroniza
 Parameter:
 * <Names> - The names of the external sources, as used for adding them (e.g. the URL of the directory).
 
+External sources, whose synchronization is already running, are skipped with a warning.
+
 ## Delete synchronized files
 
 Removes the files, which have been synchronized from the given external sources, from the media library. The files on the external sources stay unchanged. The synchronization must be enabled in the settings.

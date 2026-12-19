@@ -83,6 +83,8 @@ Führt die Synchronisation der angegebenen externen Quellen direkt aus. Die Sync
 Parameter:
 * <Namen> – Die Namen der externen Quellen, wie sie beim Hinzufügen verwendet wurden (z. B. die URL des Verzeichnisses).
 
+Externe Quellen, deren Synchronisation bereits läuft, werden mit einer Warnung übersprungen.
+
 ## Synchronisierte Dateien löschen
 
 Entfernt die Dateien, die aus den angegebenen externen Quellen synchronisiert wurden, aus der Mediathek. Die Dateien in den externen Quellen bleiben unverändert. Die Synchronisation muss in den Einstellungen aktiviert sein.
