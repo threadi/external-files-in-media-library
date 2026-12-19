@@ -247,4 +247,33 @@ class Deletion extends externalFilesTests {
 		$this->assertEquals( 0, absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE `type` = %s AND `attachment_id` = %d', $wpdb->prefix . 'eml_queue', 'delete', $attachment_id ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$this->assertEmpty( get_post_meta( $attachment_id ) );
 	}
+
+	/**
+	 * Test that files, which have already been deleted on the external source, are treated as deleted: no entry in
+	 * the queue is created for them, and the other files are deleted.
+	 *
+	 * @return void
+	 */
+	public function test_files_already_deleted_on_source(): void {
+		global $wpdb;
+
+		$attachment_id = $this->create_exported_image();
+		$files         = $this->get_exported_files_of( $attachment_id );
+		$this->assertGreaterThan( 1, count( $files ) );
+
+		// delete the file and one of its sizes in the directory of the external source (e.g. by hand).
+		$main_file = $this->export_directory . (string) get_post_meta( $attachment_id, 'efml_export_filename', true );
+		$this->assertFileExists( $main_file );
+		wp_delete_file( $main_file );
+		$size_files = array_values( array_diff( $files, array( $main_file ) ) );
+		wp_delete_file( $size_files[0] );
+
+		wp_delete_attachment( $attachment_id, true );
+
+		// all files are deleted and nothing is left in the queue.
+		foreach ( $files as $file ) {
+			$this->assertFileDoesNotExist( $file );
+		}
+		$this->assertEquals( 0, absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE `type` = %s AND `attachment_id` = %d', $wpdb->prefix . 'eml_queue', 'delete', $attachment_id ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
 }

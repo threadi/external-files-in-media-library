@@ -319,13 +319,11 @@ class Export extends Export_Base {
 			return false;
 		}
 
-		// bail if file does not exist.
+		// return true, if the file does not exist anymore (e.g. it has been deleted on the server): the aim of the
+		// deletion is reached, so it must not be tried again (the connection works, as it has been checked above).
 		if ( ! $ftp_connection->exists( $parse_url['path'] ) ) {
-			// log this event.
-			Log::get_instance()->create( __( 'File to delete does not exist in FTP directory.', 'external-files-in-media-library' ), $url, 'error' );
-
-			// do nothing more.
-			return false;
+			Log::get_instance()->create( __( 'The file to delete does not exist anymore in the FTP directory. It is treated as deleted.', 'external-files-in-media-library' ), $url, 'info', 1 );
+			return true;
 		}
 
 		// delete the file.

@@ -170,13 +170,9 @@ class Export extends Export_Base {
 		// remove protocol from the URL.
 		$local_file = Helper::get_local_path_from_url( $url );
 
-		// bail if file does not exist or is not a file.
-		if ( ! $wp_filesystem->exists( $local_file ) || ! $wp_filesystem->is_file( $local_file ) ) {
-			return false;
-		}
-
-		// bail if the file is not located in the allowed base directory for local files.
-		if ( ! Helper::is_local_path_allowed( $local_file ) ) {
+		// bail if the file is not located in the allowed base directory for local files (checked via its nearest
+		// existing folder, as the file or its folder could have been deleted already).
+		if ( ! $this->is_target_allowed( $local_file ) || ( $wp_filesystem->exists( $local_file ) && ! Helper::is_local_path_allowed( $local_file ) ) ) {
 			/* translators: %1$s will be replaced by a path. */
 			Log::get_instance()->create( sprintf( __( 'The file %1$s is not located in the allowed directory for local files and has not been deleted.', 'external-files-in-media-library' ), '<em>' . esc_html( $local_file ) . '</em>' ), $url, 'error' );
 
@@ -184,11 +180,20 @@ class Export extends Export_Base {
 			return false;
 		}
 
-		// delete the file.
-		$wp_filesystem->delete( $local_file );
+		// return true, if the file does not exist anymore (e.g. it has been deleted in the directory): the aim of the
+		// deletion is reached, so it must not be tried again.
+		if ( ! $wp_filesystem->exists( $local_file ) ) {
+			Log::get_instance()->create( __( 'The file to delete does not exist anymore in the local directory. It is treated as deleted.', 'external-files-in-media-library' ), $url, 'info', 1 );
+			return true;
+		}
 
-		// return true as file has been deleted.
-		return true;
+		// bail if this is not a file (e.g. a directory with the name of the file).
+		if ( ! $wp_filesystem->is_file( $local_file ) ) {
+			return false;
+		}
+
+		// delete the file and return the result.
+		return $wp_filesystem->delete( $local_file );
 	}
 
 	/**

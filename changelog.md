@@ -70,6 +70,8 @@
 - Fixed import runs, which were never finished, if the processing of a file was aborted again and again (e.g. by a timeout): the file is skipped after 3 attempts, an existing file of a synchronization is kept
 - Fixed protection of synchronized files against their deletion, which could be bypassed by the parameter "tag_ID" in any request
 - Fixed dialog after "Now" in the list of external sources, which said "Synchronization has been executed", also if the synchronization continues in the background, is already running, or its progress has been requested before the synchronization started
+- Fixed deletion of exported files, which did not exist anymore on the external source (in a local directory, on an FTP server or in DropBox): they are treated as deleted, instead of being tried again via the queue until it asked for their deletion by hand
+- Fixed switch of external files to local hosting, which could lose the local file without notice (e.g. if its copy in the temporary directory failed): the temporary attachment is deleted without the files, and the switch fails with the file staying external, if the local file is missing at its end
 
 ## [6.1.0] - 05.12.2026
 
