@@ -934,7 +934,7 @@ class Abilities {
 			),
 			'delete-source'       => array(
 				'label'               => __( 'Delete an external source', 'external-files-in-media-library' ),
-				'description'         => __( 'Deletes a saved external source with its credentials and its synchronization schedule. Depending on the plugin settings the synchronized files of this source are also deleted from the media library. The files on the external source stay untouched.', 'external-files-in-media-library' ),
+				'description'         => __( 'Deletes a saved external source with its credentials and its synchronization schedule. Depending on the plugin settings the synchronized files of this source are also deleted from the media library. The files on the external source stay untouched. An external source, to which files of the media library have been exported, could not be deleted.', 'external-files-in-media-library' ),
 				'input_schema'        => $source_input,
 				'output_schema'       => array(
 					'type'        => 'boolean',
@@ -2366,6 +2366,12 @@ class Abilities {
 		// bail if the external source could not be used.
 		if ( is_wp_error( $term ) ) {
 			return $term;
+		}
+
+		// bail if files have been exported to this external source.
+		$problem = Export::get_instance()->get_source_deletion_problem( $term->term_id );
+		if ( '' !== $problem ) {
+			return $this->get_error( 'efml_source_has_exported_files', $problem, 409 );
 		}
 
 		// bail if the external source could not be deleted.

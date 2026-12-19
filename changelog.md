@@ -24,6 +24,7 @@
 - The search of a file by its title (e.g. in the proxy) loads at most two files
 - Marks, icons, the help tab in the settings, the switches in the list of external sources and focus outlines use the color of the admin color scheme; states use the colors of WordPress
 - Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
+- The list of external sources loads the files exported to an external source only once per request
 
 ### Fixed
 
@@ -57,6 +58,12 @@
 - Fixed errors during imports and synchronizations from DropBox, if DropBox is not reachable or answers with a server error: they are logged and the import in the background continues
 - Fixed errors during the download of single files from DropBox (e.g. for the proxy), if a file does not exist anymore or DropBox is not reachable
 - Fixed link to the log for errors during the import of a DropBox file and the error message in its log entry
+- Fixed export to several external sources, which reached only the first one: the file is exported to all of them, the main external source for exports first (if the export to it fails, the file stays local), and assigned to the main external source
+- Fixed loss of the original image of a scaled image, whose export failed: it is kept locally and exported again with the sizes
+- Fixed deletion of external sources with exported files, which was possible via the bulk action in the list of external sources, AJAX, the REST API, WP-CLI and the ability "delete-source", and if the export was not enabled anymore
+- Fixed search of the files exported to an external source, which found also files of other external sources
+- Fixed sizes of exported images, whose files could not be loaded from the external source for the proxy (e.g. if it was not reachable): they are created from the original image, instead of answering with 404
+- Fixed path in the log entry for files, which do not exist in the cache of the proxy
 
 ## [6.1.0] - 05.12.2026
 

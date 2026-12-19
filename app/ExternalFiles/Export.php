@@ -41,6 +41,20 @@ use WP_Term_Query;
  */
 class Export extends Tools_Base {
 	/**
+	 * Result of the export to an external source: the export has been prevented (e.g. by the file size limit of it).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	private const EXPORT_PREVENTED = 'prevented';
+
+	/**
+	 * Result of the export to an external source: the export has failed.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	private const EXPORT_FAILED = 'failed';
+
+	/**
 	 * Name of this object.
 	 *
 	 * @var string
@@ -82,6 +96,13 @@ class Export extends Tools_Base {
 	 * @var array<int,bool>
 	 */
 	private array $uploads = array();
+
+	/**
+	 * The exported files per external source (term ID => attachment IDs), loaded once per request.
+	 *
+	 * @var array<int,array<int,int>>
+	 */
+	private array $exported_files_by_term = array();
 
 	/**
 	 * Instance of actual object.
@@ -142,6 +163,11 @@ class Export extends Tools_Base {
 		// remember the uploads of this request, as only they are exported with their metadata.
 		add_action( 'add_attachment', array( $this, 'mark_as_upload' ) );
 
+		// prevent the deletion of external sources with exported files, also if the export is not enabled anymore.
+		add_filter( 'efml_directory_listing_item_actions', array( $this, 'remove_listing_delete_action' ), 10, 2 );
+		add_filter( 'map_meta_cap', array( $this, 'prevent_deletion_of_source_by_capability' ), 10, 4 );
+		add_action( 'pre_delete_term', array( $this, 'prevent_deletion_of_source' ), 1, 2 );
+
 		// bail if not enabled.
 		if ( ! $this->is_enabled() ) {
 			return;
@@ -156,7 +182,6 @@ class Export extends Tools_Base {
 		add_action( 'efml_before_deleting_synced_files', array( $this, 'add_sync_filter_during_deletion' ) );
 		add_action( 'efml_after_deleting_synced_files', array( $this, 'remove_sync_filter' ), 10, 0 );
 		add_filter( 'efml_directory_listing_item_actions', array( $this, 'add_export_in_directory_listing' ), 10, 2 );
-		add_filter( 'efml_directory_listing_item_actions', array( $this, 'remove_listing_delete_action' ), 10, 2 );
 		add_action( 'efml_show_file_info', array( $this, 'add_info_about_export' ) );
 		add_action( 'efml_real_import_local', array( $this, 'delete_exported_file_during_import' ) );
 		add_action( 'efml_switch_to_local_before', array( $this, 'prevent_export_checks_on_local_switch' ), 10, 0 );
@@ -729,17 +754,59 @@ class Export extends Tools_Base {
 	}
 
 	/**
-	 * Return list of all files, which are assigned to a given term.
+	 * Return whether files have been exported to the given external source.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	public function has_exported_files( int $term_id ): bool {
+		return ! empty( $this->get_exported_files_by_term( $term_id ) );
+	}
+
+	/**
+	 * Return list of all files, which have been exported to the given external source.
+	 *
+	 * The list is loaded once per request (e.g. for the column and the actions in the list of external sources).
 	 *
 	 * @param int $term_id The term to filter.
 	 *
 	 * @return array<int,int>
 	 */
 	private function get_exported_files_by_term( int $term_id ): array {
-		// get all files, which are assigned to this term_id.
+		// use the list, if it has been loaded in this request.
+		if ( isset( $this->exported_files_by_term[ $term_id ] ) ) {
+			return $this->exported_files_by_term[ $term_id ];
+		}
+
+		// get the candidates: the files, whose serialized list of external sources contains the ID. The search finds
+		// also lists, which contain the ID only as index of an entry (e.g. "i:1;" in "a:2:{i:0;i:5;i:1;i:7;}"), so the
+		// lists are checked.
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT `post_id`, `meta_value` FROM %i WHERE `meta_key` = %s AND `meta_value` LIKE %s', $wpdb->postmeta, 'efml_export_sources', '%' . $wpdb->esc_like( ':' . $term_id . ';' ) . '%' ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// collect the files, whose list contains the ID as entry.
+		$candidates = array();
+		foreach ( (array) $rows as $row ) {
+			$sources = maybe_unserialize( (string) $row['meta_value'] );
+			if ( is_array( $sources ) && in_array( $term_id, array_map( 'absint', $sources ), true ) ) {
+				$candidates[] = absint( $row['post_id'] );
+			}
+		}
+
+		// bail if no file has been exported to this external source.
+		if ( empty( $candidates ) ) {
+			$this->exported_files_by_term[ $term_id ] = array();
+			return array();
+		}
+
+		// get the exported files under them.
 		$query  = array(
 			'post_type'      => 'attachment',
 			'post_status'    => array( 'inherit', 'trash' ),
+			'post__in'       => $candidates,
 			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filter for meta.
 				'relation' => 'AND',
 				array(
@@ -750,30 +817,22 @@ class Export extends Tools_Base {
 					'key'     => 'eml_exported_file',
 					'compare' => 'EXISTS',
 				),
-				array(
-					'key'     => 'efml_export_sources',
-					'value'   => ':' . $term_id . ';',
-					'compare' => 'LIKE',
-				),
 			),
 			'posts_per_page' => -1,
 			'fields'         => 'ids',
+			'orderby'        => 'ID',
+			'order'          => 'ASC',
 		);
 		$result = new WP_Query( $query );
-
-		// bail on no results.
-		if ( 0 === $result->found_posts ) {
-			return array();
-		}
 
 		// fill the list.
 		$list = array();
 		foreach ( $result->get_posts() as $post_id ) {
-			$post_id = absint( $post_id );
-
-			// add to the list.
-			$list[] = $post_id;
+			$list[] = absint( $post_id );
 		}
+
+		// remember the list for this request.
+		$this->exported_files_by_term[ $term_id ] = $list;
 
 		// return the resulting list of files.
 		return $list;
@@ -1544,12 +1603,14 @@ class Export extends Tools_Base {
 		// log this event.
 		Log::get_instance()->create( __( 'Check, which service could be used to export the given file.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2 );
 
-		// get the term IDs of all export sources.
-		$export_source_terms_list = $this->get_usable_export_terms( true );
-
-		// move the main export source on last place in an array to assign the resulting file to this external source.
+		// get the term IDs of all usable export sources, with the main export source first: its export decides
+		// whether the file is exported, and the file is assigned to it.
+		$export_source_terms_list   = $this->get_usable_export_terms( true );
+		$main_export_source_term_id = $this->get_main_export_source();
 		$export_source_terms        = array();
-		$main_export_source_term_id = absint( get_option( 'eml_export_main_source' ) );
+		if ( $main_export_source_term_id > 0 && in_array( $main_export_source_term_id, $export_source_terms_list, true ) ) {
+			$export_source_terms[] = $main_export_source_term_id;
+		}
 		foreach ( $export_source_terms_list as $term_id ) {
 			// bail if this is the main export source.
 			if ( $main_export_source_term_id === $term_id ) {
@@ -1557,162 +1618,209 @@ class Export extends Tools_Base {
 			}
 			$export_source_terms[] = $term_id;
 		}
-		// add the main export source, if it is usable.
-		if ( $main_export_source_term_id > 0 && in_array( $main_export_source_term_id, $export_source_terms_list, true ) ) {
-			$export_source_terms[] = $main_export_source_term_id;
-		}
-
-		// create result marker.
-		$successfully_exported = false;
 
 		// get the time of this export (the same for all external sources).
 		$export_time = time();
 
-		// export the file to each external source.
+		// export the file to each external source: the local files are kept until the file has been exported to all
+		// of them, as each export needs them.
+		$exports = array();
 		foreach ( $export_source_terms as $term_id ) {
-			// get the term name for logging.
-			$term_name = get_term_field( 'name', $term_id, Taxonomy::get_instance()->get_name() );
+			// export the file to this external source.
+			$result = $this->export_file_to_source( $external_file_obj, $file, $term_id, $export_time );
 
-			// bail if term name could not be loaded.
-			if ( ! is_string( $term_name ) ) {
+			// remember a successful export.
+			if ( is_array( $result ) ) {
+				$exports[ $term_id ] = $result;
 				continue;
 			}
 
-			// log this event.
-			/* translators: %1$s will be replaced by the service title. */
-			Log::get_instance()->create( sprintf( __( 'Checking external source %1$s.', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $external_file_obj->get_url( true ), 'info', 2 );
-
-			// get the listings object (which also checks if the term exists).
-			$listing_obj = $this->get_service_object_by_type( (string) get_term_meta( $term_id, 'type', true ) );
-
-			// bail if no object could be found.
-			if ( ! $listing_obj instanceof Service_Base || ! $listing_obj->get_export_object() instanceof Export_Base ) {
-				continue;
+			// bail if the file could not be exported to the main export source: it stays local and is not exported to
+			// the other external sources (the export is tried again as usual, e.g. via the queue).
+			if ( self::EXPORT_FAILED === $result && $main_export_source_term_id === $term_id ) {
+				Log::get_instance()->create( __( 'The file could not be exported to the main external source for exports. It stays local and is not exported to the other external sources.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'error' );
+				return false;
 			}
-
-			$false = false;
-			/**
-			 * Filter whether the given file should be exported.
-			 *
-			 * @since 5.0.0 Available since 5.0.0.
-			 * @param bool $false True for prevent the export.
-			 * @param File $external_file_obj The external file object to use.
-			 * @param int $term_id The ID of the external source.
-			 */
-			if ( apply_filters( 'efml_prevent_export_on_service', $false, $external_file_obj, $term_id ) ) {
-				// log this event, with its reason, if it is known.
-				$reason = $this->get_prevent_reason( $external_file_obj, $term_id );
-				if ( '' !== $reason ) {
-					/* translators: %1$s will be replaced by the name of an external source, %2$s by the reason. */
-					Log::get_instance()->create( sprintf( __( 'The file has not been exported to %1$s: %2$s', 'external-files-in-media-library' ), $term_name, $reason ), (string) wp_get_attachment_url( $attachment_id ), 'info' );
-				} else {
-					/* translators: %1$s will be replaced by a title. */
-					Log::get_instance()->create( sprintf( __( 'Export of file via %1$s has been prevented.', 'external-files-in-media-library' ), $term_name ), $external_file_obj->get_url( true ), 'info', 2 );
-				}
-
-				// do nothing more.
-				continue;
-			}
-
-			/**
-			 * Run additional tasks before we export a given file to a specific external source.
-			 *
-			 * @since 5.0.0 Available since 5.0.0.
-			 * @param Service_Base $listing_obj The used service object.
-			 * @param int $term_id The used term.
-			 * @param int $attachment_id The attachment ID.
-			 * @param string $file The absolute path to the file.
-			 */
-			do_action( 'efml_export_before_on_service', $listing_obj, $term_id, $attachment_id, $file );
-
-			// get the export object.
-			$export_obj = $listing_obj->get_export_object();
-
-			// bail if export object could not be loaded.
-			if ( ! $export_obj instanceof Export_Base ) {
-				$this->remove_filters_of_service( $listing_obj );
-				continue;
-			}
-
-			// check the configured URL, if required for the export object.
-			if ( $export_obj->is_url_required() ) {
-				$base_url = get_term_meta( $term_id, 'efml_export_url', true );
-
-				// bail if no URL is given.
-				if ( empty( $base_url ) ) {
-					$this->remove_filters_of_service( $listing_obj );
-					continue;
-				}
-			}
-
-			// get the base URL for each file on this external source.
-			$term_url = get_term_meta( $term_id, 'path', true );
-
-			// get the folder for this file on this external source (empty, if not supported or not enabled).
-			$folder = $export_obj->supports_folders() ? $this->get_export_folder( $attachment_id, $export_time ) : '';
-
-			// create the export path of this file.
-			$export_path = trailingslashit( $term_url ) . ( '' !== $folder ? trailingslashit( $folder ) : '' ) . basename( $file );
-
-			// get credentials, with the ID of the external source (e.g. to use the connection of its owner).
-			$credentials            = Taxonomy::get_instance()->get_entry( $term_id );
-			$credentials['term_id'] = $term_id;
-
-			// get whether the file should be saved privately on this external source.
-			$private_file = $this->is_private_export( $term_id, $export_obj );
-
-			// tell the export object, whether the file should be saved privately.
-			$credentials['private'] = $private_file;
-
-			// log this event.
-			/* translators: %1$s will be replaced by the service title. */
-			Log::get_instance()->create( sprintf( __( 'Exporting file to external source %1$s.', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $export_path, 'info', 2 );
-
-			// export the file via the given export object and get its external public URL if it was successfully.
-			$url = $export_obj->export_file( $attachment_id, $export_path, $credentials );
-
-			// remove the filters, which the service has added for the export, also if it failed.
-			$this->remove_filters_of_service( $listing_obj );
-
-			if ( ! is_string( $url ) ) {
-				// log this event.
-				/* translators: %1$s will be replaced by the service title. */
-				Log::get_instance()->create( sprintf( __( 'File could not be exported to external source %1$s.', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $export_path, 'error' );
-
-				// do nothing more.
-				continue;
-			}
-
-			// mark export as successfully.
-			$successfully_exported = true;
-
-			// get fields.
-			$fields = array();
-			if ( ! empty( $credentials['fields'] ) ) {
-				$fields = $credentials['fields'];
-				if ( ! is_array( $fields ) ) { // @phpstan-ignore function.impossibleType
-					$fields = array();
-				}
-			}
-
-			// export the sizes and the original image of an image (before its local files are deleted).
-			Sizes::get_instance()->export_sizes( $attachment_id, $export_obj, $term_id, $export_path, $credentials );
-
-			// save the attachment as exported external file.
-			$this->save_as_exported( $external_file_obj, $url, $listing_obj->get_name(), basename( $file ), $private_file, $fields, $term_id, $folder );
-
-			// log this event.
-			/* translators: %1$s will be replaced by the external source title. */
-			Log::get_instance()->create( sprintf( __( 'File has been exported to the external source %1$s', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $url, 'success' );
 		}
+
+		// bail if the file could not be exported to any external source.
+		if ( empty( $exports ) ) {
+			return false;
+		}
+
+		// save the further external sources of this file.
+		foreach ( $exports as $term_id => $export ) {
+			$this->add_export_source( $attachment_id, $term_id, $export['folder'] );
+		}
+
+		// save the attachment as exported external file of the first external source (the main export source, if it
+		// has been used) - this removes the local files.
+		$term_id = (int) array_key_first( $exports );
+		$export  = $exports[ $term_id ];
+		$this->save_as_exported( $external_file_obj, $export['url'], $export['service'], basename( $file ), $export['private'], $export['fields'], $term_id, $export['folder'] );
 
 		// reset the cached statistics, as this file is now an external hosted file.
-		if ( $successfully_exported ) {
-			\ExternalFilesInMediaLibrary\Plugin\Statistics::get_instance()->clear_sizes_per_service_cache();
-		}
+		\ExternalFilesInMediaLibrary\Plugin\Statistics::get_instance()->clear_sizes_per_service_cache();
 
 		// return the result.
-		return $successfully_exported;
+		return true;
+	}
+
+	/**
+	 * Export the given local file with its sizes to the given external source.
+	 *
+	 * The attachment is not changed, so its local files could be exported to further external sources.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param File   $external_file_obj The external file object of the attachment.
+	 * @param string $file              The absolute path to the local file.
+	 * @param int    $term_id           The ID of the external source.
+	 * @param int    $export_time       The time of this export (for the folder of the file).
+	 *
+	 * @return array{url: string, service: string, private: bool, fields: array<string,mixed>, folder: string}|string The data of the export or self::EXPORT_PREVENTED or self::EXPORT_FAILED.
+	 */
+	private function export_file_to_source( File $external_file_obj, string $file, int $term_id, int $export_time ): array|string {
+		// get the attachment ID.
+		$attachment_id = $external_file_obj->get_id();
+
+		// get the term name for logging.
+		$term_name = get_term_field( 'name', $term_id, Taxonomy::get_instance()->get_name() );
+
+		// bail if term name could not be loaded.
+		if ( ! is_string( $term_name ) ) {
+			return self::EXPORT_FAILED;
+		}
+
+		// log this event.
+		/* translators: %1$s will be replaced by the service title. */
+		Log::get_instance()->create( sprintf( __( 'Checking external source %1$s.', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $external_file_obj->get_url( true ), 'info', 2 );
+
+		// get the listings object (which also checks if the term exists).
+		$listing_obj = $this->get_service_object_by_type( (string) get_term_meta( $term_id, 'type', true ) );
+
+		// bail if no object could be found.
+		if ( ! $listing_obj instanceof Service_Base || ! $listing_obj->get_export_object() instanceof Export_Base ) {
+			return self::EXPORT_FAILED;
+		}
+
+		$false = false;
+		/**
+		 * Filter whether the given file should be exported.
+		 *
+		 * @since 5.0.0 Available since 5.0.0.
+		 * @param bool $false True for prevent the export.
+		 * @param File $external_file_obj The external file object to use.
+		 * @param int $term_id The ID of the external source.
+		 */
+		if ( apply_filters( 'efml_prevent_export_on_service', $false, $external_file_obj, $term_id ) ) {
+			// log this event, with its reason, if it is known.
+			$reason = $this->get_prevent_reason( $external_file_obj, $term_id );
+			if ( '' !== $reason ) {
+				/* translators: %1$s will be replaced by the name of an external source, %2$s by the reason. */
+				Log::get_instance()->create( sprintf( __( 'The file has not been exported to %1$s: %2$s', 'external-files-in-media-library' ), $term_name, $reason ), (string) wp_get_attachment_url( $attachment_id ), 'info' );
+			} else {
+				/* translators: %1$s will be replaced by a title. */
+				Log::get_instance()->create( sprintf( __( 'Export of file via %1$s has been prevented.', 'external-files-in-media-library' ), $term_name ), $external_file_obj->get_url( true ), 'info', 2 );
+			}
+
+			// do nothing more.
+			return self::EXPORT_PREVENTED;
+		}
+
+		/**
+		 * Run additional tasks before we export a given file to a specific external source.
+		 *
+		 * @since 5.0.0 Available since 5.0.0.
+		 * @param Service_Base $listing_obj The used service object.
+		 * @param int $term_id The used term.
+		 * @param int $attachment_id The attachment ID.
+		 * @param string $file The absolute path to the file.
+		 */
+		do_action( 'efml_export_before_on_service', $listing_obj, $term_id, $attachment_id, $file );
+
+		// get the export object.
+		$export_obj = $listing_obj->get_export_object();
+
+		// bail if export object could not be loaded.
+		if ( ! $export_obj instanceof Export_Base ) {
+			$this->remove_filters_of_service( $listing_obj );
+			return self::EXPORT_FAILED;
+		}
+
+		// check the configured URL, if required for the export object.
+		if ( $export_obj->is_url_required() ) {
+			$base_url = get_term_meta( $term_id, 'efml_export_url', true );
+
+			// bail if no URL is given.
+			if ( empty( $base_url ) ) {
+				$this->remove_filters_of_service( $listing_obj );
+				return self::EXPORT_FAILED;
+			}
+		}
+
+		// get the base URL for each file on this external source.
+		$term_url = get_term_meta( $term_id, 'path', true );
+
+		// get the folder for this file on this external source (empty, if not supported or not enabled).
+		$folder = $export_obj->supports_folders() ? $this->get_export_folder( $attachment_id, $export_time ) : '';
+
+		// create the export path of this file.
+		$export_path = trailingslashit( $term_url ) . ( '' !== $folder ? trailingslashit( $folder ) : '' ) . basename( $file );
+
+		// get credentials, with the ID of the external source (e.g. to use the connection of its owner).
+		$credentials            = Taxonomy::get_instance()->get_entry( $term_id );
+		$credentials['term_id'] = $term_id;
+
+		// get whether the file should be saved privately on this external source.
+		$private_file = $this->is_private_export( $term_id, $export_obj );
+
+		// tell the export object, whether the file should be saved privately.
+		$credentials['private'] = $private_file;
+
+		// log this event.
+		/* translators: %1$s will be replaced by the service title. */
+		Log::get_instance()->create( sprintf( __( 'Exporting file to external source %1$s.', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $export_path, 'info', 2 );
+
+		// export the file via the given export object and get its external public URL if it was successfully.
+		$url = $export_obj->export_file( $attachment_id, $export_path, $credentials );
+
+		// remove the filters, which the service has added for the export, also if it failed.
+		$this->remove_filters_of_service( $listing_obj );
+
+		if ( ! is_string( $url ) ) {
+			// log this event.
+			/* translators: %1$s will be replaced by the service title. */
+			Log::get_instance()->create( sprintf( __( 'File could not be exported to external source %1$s.', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $export_path, 'error' );
+
+			// do nothing more.
+			return self::EXPORT_FAILED;
+		}
+
+		// get fields.
+		$fields = array();
+		if ( ! empty( $credentials['fields'] ) ) {
+			$fields = $credentials['fields'];
+			if ( ! is_array( $fields ) ) { // @phpstan-ignore function.impossibleType
+				$fields = array();
+			}
+		}
+
+		// export the sizes and the original image of an image (before its local files are deleted).
+		Sizes::get_instance()->export_sizes( $attachment_id, $export_obj, $term_id, $export_path, $credentials );
+
+		// log this event.
+		/* translators: %1$s will be replaced by the external source title. */
+		Log::get_instance()->create( sprintf( __( 'File has been exported to the external source %1$s', 'external-files-in-media-library' ), '<em>' . $term_name . '</em>' ), $url, 'success' );
+
+		// return the data of this export.
+		return array(
+			'url'     => $url,
+			'service' => $listing_obj->get_name(),
+			'private' => $private_file,
+			'fields'  => $fields,
+			'folder'  => $folder,
+		);
 	}
 
 	/**
@@ -1762,6 +1870,10 @@ class Export extends Tools_Base {
 		// assign the file to this term.
 		wp_set_object_terms( $external_file_obj->get_id(), $term_id, Taxonomy::get_instance()->get_name() );
 
+		// use the sizes of this external source, as the file is delivered from it (they could have been exported to
+		// further external sources after it).
+		Sizes::get_instance()->set_main( $external_file_obj->get_id(), $term_id );
+
 		// mark as exported file.
 		update_post_meta( $external_file_obj->get_id(), 'eml_exported_file', time() );
 
@@ -1793,22 +1905,43 @@ class Export extends Tools_Base {
 		update_post_meta( $external_file_obj->get_id(), '_wp_attached_file', $url );
 
 		// add this term to the list of export sources of this file.
-		$export_sources = get_post_meta( $external_file_obj->get_id(), 'efml_export_sources', true );
+		$this->add_export_source( $external_file_obj->get_id(), $term_id, $folder );
+	}
+
+	/**
+	 * Add the given external source to the external sources of the given exported file.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int    $attachment_id The attachment ID.
+	 * @param int    $term_id       The ID of the external source.
+	 * @param string $folder        The folder of the file on the external source (empty for none).
+	 *
+	 * @return void
+	 */
+	private function add_export_source( int $attachment_id, int $term_id, string $folder ): void {
+		// add this term to the list of export sources of this file, if it is not in it already.
+		$export_sources = get_post_meta( $attachment_id, 'efml_export_sources', true );
 		if ( ! is_array( $export_sources ) ) {
 			$export_sources = array();
 		}
-		$export_sources[] = $term_id;
-		update_post_meta( $external_file_obj->get_id(), 'efml_export_sources', $export_sources );
+		if ( ! in_array( $term_id, array_map( 'absint', $export_sources ), true ) ) {
+			$export_sources[] = $term_id;
+			update_post_meta( $attachment_id, 'efml_export_sources', $export_sources );
+		}
 
 		// save the used folder on this external source, so the file could be deleted there later.
 		if ( '' !== $folder ) {
-			$folders = get_post_meta( $external_file_obj->get_id(), 'efml_export_folders', true );
+			$folders = get_post_meta( $attachment_id, 'efml_export_folders', true );
 			if ( ! is_array( $folders ) ) {
 				$folders = array();
 			}
 			$folders[ $term_id ] = $folder;
-			update_post_meta( $external_file_obj->get_id(), 'efml_export_folders', $folders );
+			update_post_meta( $attachment_id, 'efml_export_folders', $folders );
 		}
+
+		// forget the cached files of the external sources.
+		$this->exported_files_by_term = array();
 	}
 
 	/**
@@ -1819,6 +1952,9 @@ class Export extends Tools_Base {
 	 * @return void
 	 */
 	public function delete_exported_file( int $attachment_id ): void {
+		// forget the cached files of the external sources.
+		$this->exported_files_by_term = array();
+
 		// bail if sync is running.
 		if ( $this->is_sync_running() ) {
 			return;
@@ -2417,8 +2553,8 @@ class Export extends Tools_Base {
 			return $actions;
 		}
 
-		// bail if no files are synced.
-		if ( 0 === count( $this->get_exported_files_by_term( $term->term_id ) ) ) {
+		// bail if no files have been exported to this external source.
+		if ( ! $this->has_exported_files( $term->term_id ) ) {
 			return $actions;
 		}
 
@@ -2427,6 +2563,111 @@ class Export extends Tools_Base {
 
 		// return the list of actions.
 		return $actions;
+	}
+
+	/**
+	 * Return the reason, why the given external source could not be deleted (empty string, if it could be deleted).
+	 *
+	 * An external source, to which files have been exported, could not be deleted: their files would stay on it,
+	 * and the files in the media library could not be deleted there anymore.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return string
+	 */
+	public function get_source_deletion_problem( int $term_id ): string {
+		// bail if no files have been exported to this external source.
+		if ( ! $this->has_exported_files( $term_id ) ) {
+			return '';
+		}
+
+		// return the reason.
+		return __( 'Files of your media library have been exported to this external source. Save them locally or delete them first, before you delete the external source.', 'external-files-in-media-library' );
+	}
+
+	/**
+	 * Prevent the deletion of an external source with exported files via the capabilities of the actual user.
+	 *
+	 * This hides the delete link in the list of external sources of WordPress and prevents the deletion via AJAX and
+	 * the REST API of WordPress, which check the capability "delete_term" for each term.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<int,string> $caps    The capabilities, which are required.
+	 * @param string            $cap     The requested capability.
+	 * @param int               $user_id The ID of the user.
+	 * @param array<int,mixed>  $args    The arguments (the term ID for "delete_term").
+	 *
+	 * @return array<int,string>
+	 */
+	public function prevent_deletion_of_source_by_capability( array $caps, string $cap, int $user_id, array $args ): array {
+		// bail if this is not the capability to delete a term.
+		if ( 'delete_term' !== $cap || empty( $args[0] ) || ! is_numeric( $args[0] ) ) {
+			return $caps;
+		}
+
+		// bail if this is not an external source.
+		$term = get_term( absint( $args[0] ) );
+		if ( ! $term instanceof WP_Term || Taxonomy::get_instance()->get_name() !== $term->taxonomy ) {
+			return $caps;
+		}
+
+		// bail if it could be deleted.
+		if ( '' === $this->get_source_deletion_problem( $term->term_id ) ) {
+			return $caps;
+		}
+
+		// deny the deletion.
+		$caps[] = 'do_not_allow';
+
+		// return the resulting capabilities.
+		return $caps;
+	}
+
+	/**
+	 * Prevent the deletion of an external source with exported files on each other way (e.g. the bulk action in the
+	 * list of external sources, which does not check the capability for each term).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int    $term_id  The ID of the term.
+	 * @param string $taxonomy The taxonomy of the term.
+	 *
+	 * @return void
+	 */
+	public function prevent_deletion_of_source( int $term_id, string $taxonomy ): void {
+		// bail if this is not our archive taxonomy.
+		if ( Taxonomy::get_instance()->get_name() !== $taxonomy ) {
+			return;
+		}
+
+		// bail during the uninstallation or the reset of this plugin.
+		if ( defined( 'EFML_DEINSTALLATION_RUNNING' ) ) {
+			return;
+		}
+
+		// bail if it could be deleted.
+		$problem = $this->get_source_deletion_problem( $term_id );
+		if ( '' === $problem ) {
+			return;
+		}
+
+		// log this event.
+		$term_name = get_term_field( 'name', $term_id, $taxonomy );
+		/* translators: %1$s will be replaced by the name of an external source, %2$s by the reason. */
+		Log::get_instance()->create( sprintf( __( 'The external source %1$s has not been deleted: %2$s', 'external-files-in-media-library' ), '<em>' . ( is_string( $term_name ) ? esc_html( $term_name ) : absint( $term_id ) ) . '</em>', $problem ), '', 'error' );
+
+		// stop the deletion.
+		wp_die(
+			esc_html( $problem ),
+			esc_html__( 'The external source could not be deleted', 'external-files-in-media-library' ),
+			array(
+				'response'  => 409,
+				'back_link' => true,
+			)
+		);
 	}
 
 	/**
@@ -2644,6 +2885,12 @@ class Export extends Tools_Base {
 
 		// log this event.
 		Log::get_instance()->create( __( 'Cleanup the attachment files starting.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2, $file );
+
+		// keep the local original image, if its export has failed: it is exported again with the sizes later.
+		if ( ! empty( $meta_data['original_image'] ) && Sizes::get_instance()->has_failed_original( $attachment_id ) ) {
+			unset( $meta_data['original_image'] );
+			update_post_meta( $attachment_id, Sizes::KEPT_ORIGINAL_META, 1 );
+		}
 
 		// get all files for this attachment and delete them in local project.
 		wp_delete_attachment_files( $attachment_id, $meta_data, $sizes, $file );

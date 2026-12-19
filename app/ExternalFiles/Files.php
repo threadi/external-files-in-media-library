@@ -484,6 +484,7 @@ class Files {
 			Delayed_Uploads::META,
 			Delayed_Uploads::BUSY_META,
 			Sizes::RETRY_META,
+			Sizes::KEPT_ORIGINAL_META,
 			Working_Copies::META,
 			Proxy::VERSION_META,
 			\ExternalFilesInMediaLibrary\Services\Url_List_Base::META_IMPORTED_FROM,

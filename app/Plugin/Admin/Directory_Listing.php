@@ -915,6 +915,13 @@ class Directory_Listing {
 			wp_send_json( $result_dialog );
 		}
 
+		// bail if the external source could not be deleted (e.g. files have been exported to it).
+		$problem = \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->get_source_deletion_problem( $term_id );
+		if ( '' !== $problem ) {
+			$result_dialog['detail']['texts'][] = '<p>' . esc_html( $problem ) . '</p>';
+			wp_send_json( $result_dialog );
+		}
+
 		// delete the term.
 		$delete_result = Taxonomy::get_instance()->delete( $term_id );
 

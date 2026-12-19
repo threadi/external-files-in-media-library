@@ -287,6 +287,12 @@ class Proxy {
 			$external_file_obj->add_to_proxy();
 		}
 
+		// create a requested size from the original image, if it is not cached (e.g. as its exported size could not
+		// be loaded from the external source).
+		if ( ! empty( $dimensions ) && ! $size_cached ) {
+			Sizes::get_instance()->create_size_from_original( $external_file_obj, $dimensions );
+		}
+
 		// remove the filter.
 		remove_filter( 'efml_http_header_args', array( $external_file_obj, 'disable_check_for_unsafe_urls' ) );
 
@@ -300,7 +306,7 @@ class Proxy {
 		if ( ! $wp_filesystem->exists( $cached_file_path ) ) {
 			// log this event.
 			/* translators: %1$s will be replaced by the detected filename. */
-			Log::get_instance()->create( sprintf( __( 'The requested file %1$s for the proxy does not exist.', 'external-files-in-media-library' ), '<code>' . $external_file_obj->get_cache_file() . '</code>' ), $external_file_obj->get_url( true ), 'error' );
+			Log::get_instance()->create( sprintf( __( 'The requested file %1$s for the proxy does not exist.', 'external-files-in-media-library' ), '<code>' . esc_html( $cached_file_path ) . '</code>' ), $external_file_obj->get_url( true ), 'error' );
 
 			// fallback to 404.
 			return $this->get_not_found_template( $template );
