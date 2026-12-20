@@ -28,6 +28,8 @@
 - The list of external sources loads the files exported to an external source only once per request
 - The amount of new errors in the log is only counted, if a new error has been logged since the user has viewed the log, instead of a query on each page of the backend
 - The log is cleaned from old entries at most once per hour instead of after each new entry
+- The option "Delete all data on uninstallation" is named "Delete external files on uninstallation", as it only controls the deletion of the external files: the settings, the logs and the external sources are always deleted; the option to switch external files to local hosting during the uninstallation describes, that the deletion takes precedence
+- The uninstallation deletes the settings of the users with one query per setting instead of loading all users, the list of users in the settings loads only their IDs and names
 
 ### Fixed
 

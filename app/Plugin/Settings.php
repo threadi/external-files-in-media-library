@@ -804,12 +804,12 @@ class Settings {
 
 		// add setting.
 		$setting     = $this->get_settings_obj()->add_setting( 'eml_delete_on_deinstallation' );
-		$description = __( 'If this option is enabled all URL-files will be deleted during deinstallation of this plugin. Files of your media library, which have been exported or taken over from another offload plugin, are never deleted.', 'external-files-in-media-library' ) . ' ' . $this->get_uninstallation_hint();
+		$description = __( 'If this option is enabled, all external files are deleted from the media library during the uninstallation of this plugin. Files of your media library, which have been exported or taken over from another offload plugin, are never deleted. The settings, the logs and the external sources of this plugin are always deleted during the uninstallation, also if this option is disabled.', 'external-files-in-media-library' ) . ' ' . $this->get_uninstallation_hint();
 		$setting->set_section( $advanced_plugin );
 		$setting->set_field(
 			array(
 				'type'        => 'Checkbox',
-				'title'       => __( 'Delete all data on uninstallation', 'external-files-in-media-library' ),
+				'title'       => __( 'Delete external files on uninstallation', 'external-files-in-media-library' ),
 				'description' => $description,
 			)
 		);
@@ -817,16 +817,18 @@ class Settings {
 		$setting->set_help( '<p>' . $description . '</p>' );
 
 		// add setting.
-		$setting = $this->get_settings_obj()->add_setting( 'eml_switch_on_uninstallation' );
+		$setting     = $this->get_settings_obj()->add_setting( 'eml_switch_on_uninstallation' );
+		$description = __( 'If this option is enabled, all external files are saved as local files during the uninstallation of this plugin. This option is only used, if the option "Delete external files on uninstallation" is disabled: otherwise the external files are deleted.', 'external-files-in-media-library' ) . ' ' . $this->get_uninstallation_hint();
 		$setting->set_section( $advanced_plugin );
 		$setting->set_field(
 			array(
 				'type'        => 'Checkbox',
 				'title'       => __( 'Switch external files to local hosting during uninstallation', 'external-files-in-media-library' ),
-				'description' => __( 'If this option is enabled all external files will be saved local during uninstallation of this plugin.', 'external-files-in-media-library' ) . ' ' . $this->get_uninstallation_hint(),
+				'description' => $description,
 			)
 		);
 		$setting->set_default( 0 );
+		$setting->set_help( '<p>' . $description . '</p>' );
 
 		// add setting.
 		$setting = $this->get_settings_obj()->add_setting( 'eml_mark_supported_plugins' );

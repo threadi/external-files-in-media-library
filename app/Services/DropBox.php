@@ -39,7 +39,6 @@ use Throwable;
 use WP_Error;
 use WP_Image_Editor;
 use WP_User;
-use WP_User_Query;
 
 /**
  * Object to handle support for this platform.
@@ -1556,20 +1555,9 @@ class DropBox extends Service_Base implements Service {
 		// remove the global token.
 		$this->delete_access_token();
 
-		// get all users with a token and delete their tokens.
-		$query = array(
-			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filter for additional data.
-				array(
-					'key'     => 'efml_dropbox_api_key',
-					'compare' => 'EXISTS',
-				),
-			),
-		);
-		$users = new WP_User_Query( $query );
-		foreach ( $users->get_results() as $user ) {
-			delete_user_meta( $user->ID, 'efml_dropbox_api_key' );
-			delete_user_meta( $user->ID, 'efml_dropbox_api_secret' );
-			delete_user_meta( $user->ID, 'efml_dropbox_access_tokens' );
+		// delete the tokens of all users (with one query per key, independent of the number of users).
+		foreach ( array( 'efml_dropbox_api_key', 'efml_dropbox_api_secret', 'efml_dropbox_access_tokens' ) as $meta_key ) {
+			delete_metadata( 'user', 0, $meta_key, '', true );
 		}
 	}
 

@@ -394,27 +394,30 @@ class Roles {
 	 * @return array<string,string>
 	 */
 	public function get_user_for_settings( bool $ignore_actual_user = false ): array {
-		// load user-list only on specific requests.
+		// load user-list only on specific requests (during the activation it is used to check the default values).
+		if ( ! defined( 'EFML_ACTIVATION_RUNNING' ) && 'eml_settings' !== filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
+			return array();
+		}
+
+		// load the list only with the fields it uses (without the objects and the meta data of the users).
 		$users = array();
-		if ( defined( 'EFML_ACTIVATION_RUNNING' ) || 'eml_settings' === filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
-			foreach ( get_users() as $user ) {
-				// bail if user is not a "WP_User" object.
-				if ( ! $user instanceof WP_User ) { // @phpstan-ignore instanceof.alwaysTrue
-					continue;
-				}
-
-				// bail if this is the actual user, it this is enabled.
-				if ( $ignore_actual_user && get_current_user_id() === $user->ID ) {
-					continue;
-				}
-
-				// add to the list.
-				$users[ (string) $user->ID ] = $user->display_name;
+		foreach ( get_users( array( 'fields' => array( 'ID', 'display_name' ) ) ) as $user ) {
+			// bail if this is not an object with the fields.
+			if ( ! is_object( $user ) || ! isset( $user->ID, $user->display_name ) ) {
+				continue;
 			}
+
+			// bail if this is the actual user, it this is enabled.
+			if ( $ignore_actual_user && get_current_user_id() === absint( $user->ID ) ) {
+				continue;
+			}
+
+			// add to the list.
+			$users[ (string) $user->ID ] = (string) $user->display_name;
 		}
 
 		// return list of users.
-		return $users; // @phpstan-ignore return.type
+		return $users;
 	}
 
 	/**

@@ -19,7 +19,6 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Tools;
 use ExternalFilesInMediaLibrary\Services\Services;
-use WP_User;
 
 /**
  * Handle the uninstallation of this plugin.
@@ -192,7 +191,8 @@ class Uninstall {
 		// restore the exported files as local files at their original path.
 		$remaining = \ExternalFilesInMediaLibrary\ExternalFiles\Restore::get_instance()->restore_until( $deadline );
 
-		// bail if the external files should not be switched to local hosting (or deleted instead).
+		// bail if the external files should not be switched to local hosting. If they should be deleted, this takes
+		// precedence (as described in the settings).
 		if ( 1 === absint( get_option( 'eml_delete_on_deinstallation' ) ) || 1 !== absint( get_option( 'eml_switch_on_uninstallation' ) ) ) {
 			return $remaining;
 		}
@@ -370,37 +370,7 @@ class Uninstall {
 		}
 
 		// remove user-specific settings.
-		$users = get_users();
-		foreach ( $users as $user ) {
-			// bail if user is not a "WP_User" object.
-			if ( ! $user instanceof WP_User ) { // @phpstan-ignore instanceof.alwaysTrue
-				continue;
-			}
-
-			// loop through all extension and remove their settings.
-			foreach ( Extensions::get_instance()->get_extensions_as_objects() as $extension_obj ) {
-				delete_user_meta( $user->ID, 'efml_' . $extension_obj->get_name() );
-			}
-
-			// loop through all services and remove their settings.
-			foreach ( Services::get_instance()->get_services_as_objects() as $service_obj ) {
-				foreach ( $service_obj->get_user_settings() as $user_setting_name => $user_setting ) {
-					delete_user_meta( $user->ID, 'efml_' . $user_setting_name );
-				}
-			}
-
-			// and also the "hide_dialog", the copyright setting, and the last job ID.
-			delete_user_meta( $user->ID, 'efml_hide_dialog' );
-			delete_user_meta( $user->ID, 'efml_no_privacy_hint' );
-			delete_user_meta( $user->ID, 'efml_last_job_id' );
-			delete_option( 'eml_import_running_' . $user->ID );
-			delete_option( 'eml_import_token_' . $user->ID );
-			delete_option( 'eml_import_title_' . $user->ID );
-			delete_option( 'eml_import_url_count_' . $user->ID );
-			delete_option( 'eml_import_url_max_' . $user->ID );
-			delete_option( 'eml_import_url_loading_more_' . $user->ID );
-			delete_option( 'efml_import_results_' . $user->ID );
-		}
+		$this->delete_user_settings();
 
 		// clean the managed settings.
 		$settings_obj->delete_settings();
@@ -487,6 +457,56 @@ class Uninstall {
 
 		// delete Log-database-table.
 		Log::get_instance()->uninstall();
+	}
+
+	/**
+	 * Delete the settings of all users, which this plugin has saved: their user meta and the options with their ID.
+	 *
+	 * Runs one query per setting instead of queries for each user, so it does not depend on the number of users.
+	 *
+	 * @since 6.2.0 Available since 6.2.0 (before part of run_for_site()).
+	 *
+	 * @return void
+	 */
+	private function delete_user_settings(): void {
+		global $wpdb;
+
+		// collect the user meta: the settings of the extensions and services, the "hide_dialog", the copyright
+		// setting and the last job ID.
+		$meta_keys = array( 'efml_hide_dialog', 'efml_no_privacy_hint', 'efml_last_job_id' );
+		foreach ( Extensions::get_instance()->get_extensions_as_objects() as $extension_obj ) {
+			$meta_keys[] = 'efml_' . $extension_obj->get_name();
+		}
+		foreach ( Services::get_instance()->get_services_as_objects() as $service_obj ) {
+			foreach ( array_keys( $service_obj->get_user_settings() ) as $user_setting_name ) {
+				$meta_keys[] = 'efml_' . $user_setting_name;
+			}
+		}
+
+		// delete them for all users.
+		foreach ( array_unique( $meta_keys ) as $meta_key ) {
+			delete_metadata( 'user', 0, $meta_key, '', true );
+		}
+
+		// delete the options with the ID of a user (only these, so other options with the same beginning are kept).
+		$prefixes = array(
+			'eml_import_running_',
+			'eml_import_token_',
+			'eml_import_title_',
+			'eml_import_url_count_',
+			'eml_import_url_max_',
+			'eml_import_url_loading_more_',
+			'efml_import_results_',
+		);
+		foreach ( $prefixes as $prefix ) {
+			$option_names = $wpdb->get_col( $wpdb->prepare( 'SELECT `option_name` FROM %i WHERE `option_name` LIKE %s', $wpdb->options, $wpdb->esc_like( $prefix ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			foreach ( $option_names as $option_name ) {
+				$user_id = substr( (string) $option_name, strlen( $prefix ) );
+				if ( '' !== $user_id && ctype_digit( $user_id ) ) {
+					delete_option( (string) $option_name );
+				}
+			}
+		}
 	}
 
 	/**
