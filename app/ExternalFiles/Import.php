@@ -17,6 +17,7 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle the import of any external file.
@@ -994,6 +995,35 @@ class Import extends Directory_Listing_Base {
 	}
 
 	/**
+	 * Return the ID of the external source, which the actual request (e.g. the import via AJAX) wants to use for the
+	 * import, or 0 if none is requested or the actual user could not use it.
+	 *
+	 * The external source is only used, if the actual user is allowed to use it and its service is not blocked by
+	 * constants for another server, like the import dialog checks it.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return int
+	 */
+	public function get_requested_term_id(): int {
+		// get the term ID from the request.
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+
+		// bail if none is requested.
+		if ( 0 === $term_id ) {
+			return 0;
+		}
+
+		// bail if the actual user could not use it.
+		if ( ! \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) || \ExternalFilesInMediaLibrary\Services\Services::get_instance()->is_source_blocked_by_constants( $term_id ) ) {
+			return 0;
+		}
+
+		// return the ID.
+		return $term_id;
+	}
+
+	/**
 	 * Set the external source, if given.
 	 *
 	 * @param File $external_file_obj The external file object.
@@ -1002,7 +1032,7 @@ class Import extends Directory_Listing_Base {
 	 */
 	public function set_external_source( File $external_file_obj ): void {
 		// get the term_id.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = $this->get_requested_term_id();
 
 		// check the object config if no term ID is set until now.
 		if ( 0 === $term_id ) {

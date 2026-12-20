@@ -14,6 +14,17 @@
             <file>./tests/Unit/Scenarios/Uninstall.php</file>
         </testsuite>
     </testsuites>
+    <!-- the files for the coverage (composer test-coverage and test-coverage-full). Files, which are never loaded
+         during the tests, are counted with 0 %, but not loaded for the report ("processUncoveredFiles" is not set):
+         each file starts with "defined( 'ABSPATH' ) || exit;", which would end the report. -->
+    <coverage>
+        <include>
+            <directory suffix=".php">./app</directory>
+        </include>
+        <exclude>
+            <directory>./app/Dependencies</directory>
+        </exclude>
+    </coverage>
     <php>
         <!-- fewer files for the tests with many files (see tests/ManyFilesTrait.php), for faster everyday runs.
              For the full run set the variables in the shell, they take precedence:

@@ -26,6 +26,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\File_Types_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Services;
@@ -390,7 +391,7 @@ class File_Size_Limits extends Extension_Base {
 	 */
 	private function get_actual_service(): string {
 		// use the service from the request, if given.
-		$service = filter_input( INPUT_POST, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service = Request::get( INPUT_POST, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( is_string( $service ) && ! empty( $service ) ) {
 			return sanitize_key( $service );
 		}

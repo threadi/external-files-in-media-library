@@ -22,6 +22,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Services\Multisite\Export;
 use WP_Filesystem_Base;
 use WP_Post;
@@ -505,7 +506,7 @@ class Multisite extends Service_Base implements Service {
 		}
 
 		// get the term ID from the request or, during a synchronization, from the import object.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 		if ( 0 === $term_id ) {
 			$term_id = Import::get_instance()->get_term_id();
 		}

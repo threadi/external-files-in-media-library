@@ -31,6 +31,7 @@
 - The option "Delete all data on uninstallation" is named "Delete external files on uninstallation", as it only controls the deletion of the external files: the settings, the logs and the external sources are always deleted; the option to switch external files to local hosting during the uninstallation describes, that the deletion takes precedence
 - The uninstallation deletes the settings of the users with one query per setting instead of loading all users, the list of users in the settings loads only their IDs and names
 - The attachments of local URLs in contents are kept in the object cache, so with a persistent object cache pages need no query for them anymore, until local paths of exported or migrated files change
+- Values of requests are read via an own helper, which uses filter_input() with the same filters, so the handlers of requests could be tested
 
 ### Fixed
 
@@ -80,6 +81,12 @@
 - Fixed credentials in URLs (e.g. "ftp://user:password@example.com/"), which were saved in the log, in its texts and in its CSV-file: they are removed before saving, the update removes them from existing entries
 - Fixed amount of new errors in the log, which stayed hidden after the log has been emptied
 - Fixed local URLs of exported and migrated files in template parts of block themes (e.g. header and footer), which were not replaced with their actual URLs
+- Fixed uploads of websites, which were exported to the central media library of a multisite network, after its move to another website: they are assigned to the external source of the new central media library, instead of the deleted external source of the former one; the external source of the former one is kept, as long as files are exported to it
+- Fixed separation of a website from the central media library of a multisite network, if own uploads could not be saved as local files: they stay exported, and the external source of the central media library is kept for them, instead of being deleted
+- Fixed permissions for external sources ("Manage", "Read" and "Delete external sources"), whose default roles did not get their capabilities, until the settings have been saved once (e.g. administrators could not delete external sources or undo adding one): the update gives the roles of the saved settings their capabilities
+- Fixed import via the dialog with an external source of another user, which the actual user could not use: the files are not assigned to it anymore
+- Fixed intervals of the check of files and of the queue, which were reset to hourly (also a disabled check), if the update to 4.0.0 or newer ran again after an interruption
+- Fixed HTML of the button "Configure" in the column of the synchronization in the list of external sources
 
 ## [6.1.0] - 05.12.2026
 

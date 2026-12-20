@@ -117,7 +117,7 @@ class Settings {
 	 */
 	public function is_settings_request(): bool {
 		// check the page of the settings and the saving of settings via options.php.
-		$is_settings_request = is_admin() && ( $this->get_menu_slug() === filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) || ( isset( $GLOBALS['pagenow'] ) && 'options.php' === $GLOBALS['pagenow'] ) );
+		$is_settings_request = is_admin() && ( $this->get_menu_slug() === Request::get( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) || ( isset( $GLOBALS['pagenow'] ) && 'options.php' === $GLOBALS['pagenow'] ) );
 
 		/**
 		 * Filter whether the settings of this plugin are shown or saved in this request.
@@ -221,7 +221,8 @@ class Settings {
 	}
 
 	/**
-	 * Give the roles the capability of a tool, whose setting with its roles has been saved with its default value.
+	 * Give the roles the capability of a tool or of the external sources, whose setting with its roles has been saved
+	 * with its default value.
 	 *
 	 * The save callback of these settings sets the capabilities, but add_option() does not use it. Without this, the
 	 * settings would show the roles as chosen, but they would not have the capability (e.g. for a new tool, if no
@@ -233,8 +234,19 @@ class Settings {
 	 * @return void
 	 */
 	private function set_tool_capabilities( string $option, mixed $roles ): void {
+		// bail if no roles are given.
+		if ( ! is_array( $roles ) ) {
+			return;
+		}
+
+		// set the capabilities for the external sources (manage, read and delete them) for the roles.
+		if ( in_array( $option, \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::SOURCE_PERMISSION_SETTINGS, true ) ) {
+			\ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::get_instance()->set_capabilities( array_values( array_map( 'strval', $roles ) ), array(), $option );
+			return;
+		}
+
 		// bail if this is not the setting with the roles of a tool.
-		if ( ! is_array( $roles ) || 1 !== preg_match( '/^eml_tools_settings_.+_allowed_roles$/', $option ) ) {
+		if ( 1 !== preg_match( '/^eml_tools_settings_.+_allowed_roles$/', $option ) ) {
 			return;
 		}
 
@@ -475,17 +487,17 @@ class Settings {
 	 */
 	public function forward_moved_tabs(): void {
 		// bail if this is not our settings page.
-		if ( $this->get_menu_slug() !== filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
+		if ( $this->get_menu_slug() !== Request::get( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
 			return;
 		}
 
 		// bail if a sub-tab is requested.
-		if ( ! is_null( filter_input( INPUT_GET, 'subtab', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+		if ( ! is_null( Request::get( INPUT_GET, 'subtab', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
 			return;
 		}
 
 		// get the requested tab.
-		$tab = filter_input( INPUT_GET, 'tab', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$tab = Request::get( INPUT_GET, 'tab', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get the moved tabs.
 		$moved_tabs = $this->get_moved_tabs();
@@ -1709,7 +1721,7 @@ class Settings {
 		}
 
 		// restore the exported files first: bail, if not all of them could be restored in this request (not, if the reset is forced).
-		if ( 1 !== absint( filter_input( INPUT_GET, 'force', FILTER_SANITIZE_NUMBER_INT ) ) && ! $this->restore_files_before_reset() ) {
+		if ( 1 !== absint( Request::get( INPUT_GET, 'force', FILTER_SANITIZE_NUMBER_INT ) ) && ! $this->restore_files_before_reset() ) {
 			wp_safe_redirect( (string) wp_get_referer() );
 			exit;
 		}

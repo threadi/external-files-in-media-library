@@ -976,8 +976,8 @@ class Log {
 	 */
 	public function get_filter_args_from_request(): array {
 		// get the requested category: a service is requested with the prefix of services.
-		$category = sanitize_key( (string) filter_input( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
-		$service  = sanitize_key( (string) filter_input( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$category = sanitize_key( (string) Request::get( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$service  = sanitize_key( (string) Request::get( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 		if ( str_starts_with( $category, self::SERVICE_PREFIX ) ) {
 			$service  = substr( $category, strlen( self::SERVICE_PREFIX ) );
 			$category = '';
@@ -985,14 +985,14 @@ class Log {
 
 		// return the arguments.
 		return array(
-			'state'      => 1 === absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '',
-			'url'        => (string) filter_input( INPUT_GET, 's', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'state'      => 1 === absint( Request::get( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '',
+			'url'        => (string) Request::get( INPUT_GET, 's', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
 			'url_like'   => true,
-			'identifier' => (string) filter_input( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'identifier' => (string) Request::get( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
 			'category'   => $category,
 			'service'    => $service,
-			'orderby'    => (string) filter_input( INPUT_GET, 'orderby', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
-			'order'      => (string) filter_input( INPUT_GET, 'order', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'orderby'    => (string) Request::get( INPUT_GET, 'orderby', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'order'      => (string) Request::get( INPUT_GET, 'order', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
 		);
 	}
 

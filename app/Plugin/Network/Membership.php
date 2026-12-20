@@ -342,10 +342,12 @@ class Membership {
 			Propagation::get_instance()->delete_copy( $attachment_id );
 		}
 
-		// end the separation, if all files are handled: remove the external source.
+		// end the separation, if all files are handled: remove the external source. It is kept, if own uploads are
+		// still exported to it (e.g. as they could not be saved as local files), as an external source with exported
+		// files must not be deleted.
 		if ( $complete ) {
 			$term_id = $this->get_term_id( $central );
-			if ( $term_id > 0 ) {
+			if ( $term_id > 0 && ! Export::get_instance()->has_exported_files( $term_id ) ) {
 				Taxonomy::get_instance()->delete( $term_id );
 			}
 			delete_option( self::OPTION_LEAVING );

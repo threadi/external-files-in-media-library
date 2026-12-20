@@ -30,6 +30,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Setup;
 use ExternalFilesInMediaLibrary\Services\DropBox\Export;
@@ -385,7 +386,7 @@ class DropBox extends Service_Base implements Service {
 		// - we are on a user profile and location is set to "user"
 		// - we are on plugin settings and location is set to "global".
 		$use_it = false;
-		$page   = filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$page   = Request::get( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( 'eml_settings' === $page && 'global' === $this->get_mode() ) {
 			$use_it = true;
 		}
@@ -445,10 +446,10 @@ class DropBox extends Service_Base implements Service {
 		$api_via_constants = $this->is_api_defined_via_constants();
 
 		// get the API key.
-		$api_key = $api_via_constants ? $this->get_api_key() : filter_input( INPUT_POST, 'api_key', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$api_key = $api_via_constants ? $this->get_api_key() : Request::get( INPUT_POST, 'api_key', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get the API secret.
-		$api_secret = $api_via_constants ? $this->get_api_secret() : filter_input( INPUT_POST, 'api_secret', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$api_secret = $api_via_constants ? $this->get_api_secret() : Request::get( INPUT_POST, 'api_secret', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if any value is missing.
 		if ( empty( $api_key ) || empty( $api_secret ) ) {
@@ -2007,7 +2008,7 @@ class DropBox extends Service_Base implements Service {
 		}
 
 		// get the code.
-		$code = filter_input( INPUT_GET, 'code', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$code = Request::get( INPUT_GET, 'code', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no code is set.
 		if ( empty( $code ) ) {
@@ -2020,7 +2021,7 @@ class DropBox extends Service_Base implements Service {
 		}
 
 		// get the state from the request and the state we saved for the actual user as we started the connection.
-		$state          = filter_input( INPUT_GET, 'state', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$state          = Request::get( INPUT_GET, 'state', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		$expected_state = get_user_meta( get_current_user_id(), 'efml_dropbox_oauth_state', true );
 
 		// bail if the state does not match: this request has not been started by this user.

@@ -35,6 +35,7 @@ use WP_Query;
 use WP_Screen;
 use WP_Term;
 use WP_Term_Query;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle the export of in the media library uploaded files to supporting external services.
@@ -890,7 +891,7 @@ class Export extends Tools_Base {
 		}
 
 		// get term ID.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if term ID is not given or the actual user is not allowed to use this external source.
 		if ( 0 === $term_id || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
@@ -898,7 +899,7 @@ class Export extends Tools_Base {
 		}
 
 		// get the new state.
-		$new_state = absint( filter_input( INPUT_POST, 'state', FILTER_SANITIZE_NUMBER_INT ) );
+		$new_state = absint( Request::get( INPUT_POST, 'state', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// save the new state.
 		$this->set_state_for_term( $term_id, $new_state );
@@ -1945,6 +1946,53 @@ class Export extends Tools_Base {
 	}
 
 	/**
+	 * Assign the given exported file to another external source, on which its files are now (e.g. after the central
+	 * media library of a multisite network has been moved): the former external source is replaced in its list of
+	 * external sources, in its folders and in the data of its sizes.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 * @param int $old_term_id   The ID of the former external source.
+	 * @param int $new_term_id   The ID of the new external source.
+	 *
+	 * @return void
+	 */
+	public function replace_export_source( int $attachment_id, int $old_term_id, int $new_term_id ): void {
+		// bail if the external sources are the same.
+		if ( $old_term_id === $new_term_id || $old_term_id <= 0 || $new_term_id <= 0 ) {
+			return;
+		}
+
+		// bail if the file has not been exported to the former external source.
+		$export_sources = get_post_meta( $attachment_id, 'efml_export_sources', true );
+		if ( ! is_array( $export_sources ) || ! in_array( $old_term_id, array_map( 'absint', $export_sources ), true ) ) {
+			return;
+		}
+
+		// replace it in the list.
+		$export_sources = array_map( 'absint', $export_sources );
+		$export_sources = array_values( array_unique( array_map( static fn( int $term_id ): int => $term_id === $old_term_id ? $new_term_id : $term_id, $export_sources ) ) );
+		update_post_meta( $attachment_id, 'efml_export_sources', $export_sources );
+
+		// replace it in the folders.
+		$folders = get_post_meta( $attachment_id, 'efml_export_folders', true );
+		if ( is_array( $folders ) && isset( $folders[ $old_term_id ] ) ) {
+			if ( ! isset( $folders[ $new_term_id ] ) ) {
+				$folders[ $new_term_id ] = $folders[ $old_term_id ];
+			}
+			unset( $folders[ $old_term_id ] );
+			update_post_meta( $attachment_id, 'efml_export_folders', $folders );
+		}
+
+		// replace it in the data of the sizes.
+		Sizes::get_instance()->replace_source( $attachment_id, $old_term_id, $new_term_id );
+
+		// forget the cached files of the external sources.
+		$this->exported_files_by_term = array();
+	}
+
+	/**
 	 * Delete an exported attachment before it is deleted in media library.
 	 *
 	 * @param int $attachment_id The attachment ID.
@@ -2153,7 +2201,7 @@ class Export extends Tools_Base {
 		}
 
 		// get the post ID.
-		$attachment_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if cap is missing.
 		if ( 0 === $attachment_id || ! current_user_can( 'efml_cap_tools_export' ) || ! current_user_can( 'edit_post', $attachment_id ) ) {
@@ -2689,7 +2737,7 @@ class Export extends Tools_Base {
 		}
 
 		// get the term ID from request.
-		$term_id = absint( filter_input( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// if referer is false, set empty string.
 		if ( ! $referer ) {
@@ -3823,7 +3871,7 @@ class Export extends Tools_Base {
 		}
 
 		// get the post ID.
-		$attachment_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no ID is given or the user is not allowed to edit this file.
 		if ( 0 === $attachment_id || ! current_user_can( 'edit_post', $attachment_id ) ) {

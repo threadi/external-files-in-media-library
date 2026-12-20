@@ -16,7 +16,18 @@
             "Composer\\Config::disableProcessTimeout",
             "phpunit"
         ],
-        "test-coverage": "php -d pcov.enabled=1 -d pcov.directory=app vendor/bin/phpunit --coverage-filter app --coverage-text",
+        "test-coverage": [
+            "Composer\\Config::disableProcessTimeout",
+            "php -d pcov.enabled=1 -d pcov.directory=app vendor/bin/phpunit --coverage-text"
+        ],
+        "test-coverage-full": [
+            "Composer\\Config::disableProcessTimeout",
+            "php -d pcov.enabled=1 -d pcov.directory=app vendor/bin/phpunit --coverage-php coverage/single.cov",
+            "@putenv WP_MULTISITE=1",
+            "php -d pcov.enabled=1 -d pcov.directory=app vendor/bin/phpunit --filter Multisite --coverage-php coverage/multisite.cov",
+            "@putenv WP_MULTISITE",
+            "php bin/coverage-merge.php coverage coverage/html"
+        ],
         "test-multisite": [
             "@putenv WP_MULTISITE=1",
             "phpunit --filter Multisite"

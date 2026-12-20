@@ -26,6 +26,7 @@ use ExternalFilesInMediaLibrary\Plugin\Settings;
 use JsonException;
 use WP_Error;
 use WP_Image_Editor;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle support for REST-based directory listing.
@@ -775,7 +776,7 @@ class Rest extends Service_Base implements Service {
 	 */
 	public function get_translations( array $translations ): array {
 		// get the method.
-		$method = filter_input( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$method = Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no method is called.
 		if ( is_null( $method ) ) {

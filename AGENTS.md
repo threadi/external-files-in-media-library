@@ -51,7 +51,9 @@ The autoloader is class-map based: after adding a class run `composer dump-autol
 composer test-install     # WordPress test suite (see the arguments in composer.json)
 composer test             # PHPUnit
 composer test-multisite   # multisite tests
-bin/test-servers.sh       # FTP, FTPS, SFTP and HTTP test servers (tests without them are skipped)
+composer test-coverage    # PHPUnit with the coverage as text (needs pcov)
+composer test-coverage-full  # coverage of single site and multisite, merged (coverage/, see bin/coverage-merge.php)
+bin/test-servers.sh       # FTP, FTPS, SFTP and HTTP test servers (tests without them are skipped; SFTP needs ext-ssh2)
 vendor/bin/phpstan analyse
 vendor/bin/phpcs .
 vendor/bin/phpcbf .
@@ -170,7 +172,12 @@ External source (term of the taxonomy `edlfw_archive` of easy-directory-listing,
 
 - PHPUnit with the WordPress test suite. Base class `tests/externalFilesTests.php`; its `tear_down()` resets the cache of `File_Types`.
 - Tests must also pass in a full run, not only alone: IDs are reused after the rollback of each test; constants defined by other tests (e.g. `EFML_URL_IMPORT_RUNNING`) persist in the process — such tests run with `@runTestsInSeparateProcesses`.
-- Tests with FTP/SFTP/HTTP need the test servers (`bin/test-servers.sh`), otherwise they are skipped.
+- Tests with FTP/SFTP/HTTP need the test servers (`bin/test-servers.sh`), otherwise they are skipped. The SFTP tests need the PHP extension `ssh2` in addition.
+- **Values of requests:** the plugin reads them via `ExternalFilesInMediaLibrary\Plugin\Request::get()` (same parameters as `filter_input()`), never via `filter_input()` directly: on the command line `filter_input()` sees no values, so handlers could not be tested. During a request `Request::get()` uses only `filter_input()`; tests set the values via `Request::set_test_values()` (only possible with the constant `EFML_PHPUNIT` of `tests/bootstrap.php`), they are filtered with the same filter via `filter_var()`. The check of the nonce stays in the handler.
+- **Handlers of requests:** test AJAX handlers via `call_ajax()` (returns the output, the end via `wp_die()` and the JSON response) and handlers of `admin_action_`/`admin_post_` via `call_request()` (returns the redirect) of `tests/externalFilesTests.php`.
+- **WP-CLI:** `tests/Fakes/WP_CLI.php` and `tests/Fakes/WP_CLI_Utils.php` are minimal versions of WP-CLI, which collect the messages; `WP_CLI::error()` ends a command with `WP_CLI_Fake_Error`. Load them only in tests with `@runTestsInSeparateProcesses` (see `tests/Unit/Plugin/CliCommands.php`).
+- **Export to a local directory:** `tests/LocalExportTrait.php` creates a local directory as external source with enabled export (`enable_local_export()` in `set_up()`, `disable_local_export()` in `tear_down()`).
+- **Plugins of other developers:** simulate them as active via the filter `option_active_plugins` (and register their taxonomies), then call `init()` of the integration (see `tests/Unit/ThirdParty/ActivatedIntegrations.php`).
 - Each fixed problem gets a test which fails without the fix. Compare a full run with the run before the change: no new failures.
 - **Test like a website runs, not like the test environment.** PHPUnit runs on the command line: `wp_doing_ajax()` is false, no user is logged in, and hooks, which the plugin only registers under a condition during its initialization (e.g. `Synchronization::init()` only with `eml_sync` enabled), are missing. Code with branches for these conditions is therefore not tested unless the test creates them:
   - Use the settings of a new installation. Do not switch off an option to make a test pass (e.g. the protection of synchronized files against deletion): that hides problems, which every user has.

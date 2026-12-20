@@ -12,6 +12,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 
 /**
  * Object to test the export of uploads in the background.
@@ -23,13 +24,7 @@ use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
  * @preserveGlobalState disabled
  */
 class UploadExports extends externalFilesTests {
-
-	/**
-	 * The directory we use as export target.
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
+	use LocalExportTrait;
 
 	/**
 	 * Prepare the test environment for each test.
@@ -46,38 +41,12 @@ class UploadExports extends externalFilesTests {
 		$property = new \ReflectionProperty( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::class, 'files' );
 		$property->setValue( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::get_instance(), array() );
 
-		// create the directory we use as export target and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-uploads-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// make sure the local service is used as export object.
-		if ( false === has_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) );
-		}
-
-		// create the external source and enable the export for it.
-		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		$this->assertGreaterThan( 0, $term_id );
-		update_option( 'eml_export_main_source', 0 );
-		Export::get_instance()->set_state_for_term( $term_id, 1 );
-		update_term_meta( $term_id, 'efml_export_url', 'https://example.com/export/' );
-
-		// enable the export.
-		update_option( 'eml_export', 1 );
-		update_option( 'eml_export_local_files', 1 );
-		update_option( 'eml_export_do_not_delete_local_files', 0 );
-		update_option( 'eml_export_folders', 0 );
-		update_option( 'eml_export_in_background', 1 );
+		// create a local directory as external source with enabled export.
+		$this->enable_local_export( array( 'eml_export_in_background' => 1 ), 'efml-uploads-' );
 		update_option( 'eml_queue_interval', 'efml_hourly' );
 
 		// make sure the export of uploads is active.
-		if ( false === has_filter( 'wp_generate_attachment_metadata', array( Export::get_instance(), 'export_file_by_upload' ) ) ) {
-			add_filter( 'wp_generate_attachment_metadata', array( Export::get_instance(), 'export_file_by_upload' ), 20, 2 );
-		}
-		if ( false === has_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ) ) ) {
-			add_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ), 10, 2 );
-		}
+		Export::get_instance()->init();
 	}
 
 	/**
@@ -86,20 +55,10 @@ class UploadExports extends externalFilesTests {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
 		delete_option( 'efml_export_queue_lock' );
 		Import_Runs::get_instance()->cancel_all();
-		\ExternalFilesInMediaLibrary\Plugin\Helper::delete_directory_recursively( $this->export_directory );
+		$this->disable_local_export();
 		parent::tear_down();
-	}
-
-	/**
-	 * Return the export directory.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
 	}
 
 	/**

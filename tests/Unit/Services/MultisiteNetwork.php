@@ -108,7 +108,12 @@ class MultisiteNetwork extends externalFilesTests {
 		$existing = array_values( array_map( 'absint', get_sites( array( 'fields' => 'ids', 'site__not_in' => array( get_current_blog_id() ), 'orderby' => 'id', 'number' => 2 ) ) ) );
 
 		foreach ( array( 0, 1 ) as $index ) {
-			$blog_id = $factory->blog->create();
+			// the factory throws an exception for a website, which exists already (newer versions of the test library).
+			try {
+				$blog_id = $factory->blog->create();
+			} catch ( \Exception $e ) {
+				$blog_id = new \WP_Error( 'efml_test_site_exists', $e->getMessage() );
+			}
 			if ( is_wp_error( $blog_id ) && isset( $existing[ $index ] ) ) {
 				self::$sites[ $index ] = $existing[ $index ];
 				continue;
@@ -1037,6 +1042,44 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that a website, which leaves its group, keeps the external source of the central media library, if an own
+	 * upload could not be saved as local file: it stays exported there, and the separation ends without an error.
+	 *
+	 * @return void
+	 */
+	public function test_leaving_keeps_source_of_own_upload_which_stays_exported(): void {
+		$upload_id = $this->add_image( $this->site_a, 'example-blue.png' );
+		$this->export( $this->site_a, $upload_id );
+		$this->sync( $this->site_a );
+		switch_to_blog( $this->site_a );
+		$term_id = Media_Library::get_instance()->get_central_term_id();
+		restore_current_blog();
+		$this->assertGreaterThan( 0, $term_id );
+
+		// the local file of the upload is lost during its switch to local hosting (e.g. by another plugin).
+		$callback = static function ( int $post_id ) use ( $upload_id ): void {
+			if ( $post_id === $upload_id ) {
+				return;
+			}
+			$file = get_attached_file( $upload_id, true );
+			if ( is_string( $file ) && is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+		};
+		add_action( 'delete_attachment', $callback );
+
+		$this->assertTrue( Api::get_instance()->set_group( $this->site_a, 0 ) );
+		$this->assertTrue( Membership::get_instance()->run_leave( $this->site_a, 60 ) );
+		remove_action( 'delete_attachment', $callback );
+
+		// the upload stays exported and its external source is kept.
+		switch_to_blog( $this->site_a );
+		$this->assertTrue( Files::get_instance()->get_file( $upload_id )->is_valid() );
+		$this->assertInstanceOf( \WP_Term::class, get_term( $term_id ) );
+		restore_current_blog();
+	}
+
+	/**
 	 * Test two groups: each website uses only the files of the central media library of its group.
 	 *
 	 * @return void
@@ -1641,9 +1684,7 @@ class MultisiteNetwork extends externalFilesTests {
 		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
 
 		// use the local service as export object.
-		if ( false === has_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) );
-		}
+		Local::get_instance()->init();
 
 		// create the external source in the central media library and enable the export like in its settings.
 		switch_to_blog( $this->central );

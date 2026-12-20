@@ -591,6 +591,15 @@ class Update {
 
 		// remove the credentials in URLs of the log (continued via WP-Cron, if it does not fit into this request).
 		$this->remove_credentials_from_log( 5 );
+
+		// give the roles the capabilities of their settings for external sources: they have been set only, if the
+		// settings have been saved once (e.g. the default roles could not delete external sources).
+		foreach ( Directory_Listing::SOURCE_PERMISSION_SETTINGS as $option ) {
+			$roles = get_option( $option );
+			if ( is_array( $roles ) ) {
+				Directory_Listing::get_instance()->set_capabilities( array_values( array_map( 'strval', $roles ) ), array(), $option );
+			}
+		}
 	}
 
 	/**

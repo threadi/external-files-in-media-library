@@ -58,16 +58,14 @@ class FtpExport extends externalFilesTests {
 		// run as administrator.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		// enable the export and use the hooks of it (they are only added during init if the export is enabled).
+		// enable the export and register its hooks like a request does it (they are only added if the export is enabled).
 		// the export of uploads is started directly (see upload()), as the hook for it does nothing during a URL import,
 		// which other tests mark with a constant for the rest of the process.
 		update_option( 'eml_export', 1 );
-		add_filter( 'wp_unique_filename', array( Export::get_instance(), 'check_for_exported_filenames' ), 10, 3 );
-		add_action( 'delete_attachment', array( Export::get_instance(), 'delete_exported_file' ) );
-		add_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ), 10, 2 );
-		add_action( 'efml_before_sync', array( Export::get_instance(), 'add_sync_filter' ), 10, 3 );
-		add_action( 'efml_after_sync', array( Export::get_instance(), 'remove_sync_filter' ), 10, 0 );
-		add_action( 'pre_delete_term', array( Export::get_instance(), 'on_delete_archive_term' ), 10, 2 );
+		Export::get_instance()->init();
+		// the tests export their files themselves: uploads stay local files (the hooks of the export are registered).
+		add_filter( 'efml_export_is_upload', '__return_false' );
+		\ExternalFilesInMediaLibrary\ExternalFiles\Deletion::get_instance()->init();
 	}
 
 	/**
@@ -76,13 +74,6 @@ class FtpExport extends externalFilesTests {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		remove_filter( 'wp_unique_filename', array( Export::get_instance(), 'check_for_exported_filenames' ) );
-		remove_action( 'delete_attachment', array( Export::get_instance(), 'delete_exported_file' ) );
-		remove_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ) );
-		remove_action( 'efml_before_sync', array( Export::get_instance(), 'add_sync_filter' ) );
-		remove_action( 'pre_delete_term', array( Export::get_instance(), 'on_delete_archive_term' ) );
-		remove_action( 'efml_after_sync', array( Export::get_instance(), 'remove_sync_filter' ) );
-
 		// reset the marker of a synchronization, if a test stopped during one.
 		Export::get_instance()->remove_sync_filter();
 

@@ -15,18 +15,13 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Migrations;
 use ExternalFilesInMediaLibrary\ExternalFiles\Restore;
 use ExternalFilesInMediaLibrary\ExternalFiles\Sizes;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 
 /**
  * Object to test the deletion of the local copies of exported files.
  */
 class LocalCopies extends externalFilesTests {
-
-	/**
-	 * The directory we use as export target.
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
+	use LocalExportTrait;
 
 	/**
 	 * Prepare the test environment for each test.
@@ -39,32 +34,11 @@ class LocalCopies extends externalFilesTests {
 		// run as administrator.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		// create the directory we use as export target and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-local-copies-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// make sure the local service is used as export object.
-		if ( false === has_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) );
-		}
-
-		// create the external source and enable the export for it.
-		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		$this->assertGreaterThan( 0, $term_id );
-		update_option( 'eml_export_main_source', 0 );
-		Export::get_instance()->set_state_for_term( $term_id, 1 );
-		update_term_meta( $term_id, 'efml_export_url', 'https://example.com/export/' );
-
-		// enable the export, which keeps the local files.
-		update_option( 'eml_export', 1 );
-		update_option( 'eml_export_local_files', 1 );
-		update_option( 'eml_export_do_not_delete_local_files', 1 );
-		update_option( 'eml_export_folders', 0 );
-		update_option( 'eml_export_in_background', 0 );
-		if ( false === has_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ) ) ) {
-			add_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ), 10, 2 );
-		}
+		// create a local directory as external source with enabled export.
+		$this->enable_local_export( array( 'eml_export_do_not_delete_local_files' => 1 ), 'efml-local-copies-' );
+		Export::get_instance()->init();
+		// the tests export their files themselves: uploads stay local files (the hooks of the export are registered).
+		add_filter( 'efml_export_is_upload', '__return_false' );
 		Local_Copies_Object::get_instance()->reset_cache();
 	}
 
@@ -74,20 +48,10 @@ class LocalCopies extends externalFilesTests {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
 		Import_Runs::get_instance()->cancel_all();
 		Local_Copies_Object::get_instance()->reset_cache();
-		\ExternalFilesInMediaLibrary\Plugin\Helper::delete_directory_recursively( $this->export_directory );
+		$this->disable_local_export();
 		parent::tear_down();
-	}
-
-	/**
-	 * Return the export directory.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
 	}
 
 	/**

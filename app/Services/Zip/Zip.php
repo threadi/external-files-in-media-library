@@ -18,6 +18,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Services\Services;
 use ZipArchive;
 
@@ -210,7 +211,7 @@ class Zip extends Zip_Base {
 		}
 
 		// get the fields JSON from request.
-		$fields_json = filter_input( INPUT_POST, 'fields', FILTER_UNSAFE_RAW );
+		$fields_json = Request::get( INPUT_POST, 'fields', FILTER_UNSAFE_RAW );
 
 		// decode the fields-JSON to an array.
 		$fields = array();

@@ -14,6 +14,7 @@ use easyDirectoryListingForWordPress\Init;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use WP_Term;
@@ -131,7 +132,7 @@ class ExportDialog {
 		}
 
 		// get term ID from request.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no term ID is given.
 		if ( 0 === $term_id ) {
@@ -263,7 +264,7 @@ class ExportDialog {
 		}
 
 		// get term ID from request.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no term ID is given or the actual user is not allowed to use this external source.
 		if ( 0 === $term_id || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
@@ -289,7 +290,7 @@ class ExportDialog {
 
 		// get the URL, if required.
 		if ( $listing_obj->get_export_object()->is_url_required() ) {
-			$url = filter_input( INPUT_POST, 'url', FILTER_SANITIZE_URL );
+			$url = Request::get( INPUT_POST, 'url', FILTER_SANITIZE_URL );
 
 			// check the URL.
 			$error = $this->check_url( is_string( $url ) ? $url : '' );
@@ -306,7 +307,7 @@ class ExportDialog {
 
 		// save the option to save files privately, if supported by the service.
 		if ( $listing_obj->get_export_object()->supports_private_files() ) {
-			$private = absint( filter_input( INPUT_POST, 'private', FILTER_SANITIZE_NUMBER_INT ) );
+			$private = absint( Request::get( INPUT_POST, 'private', FILTER_SANITIZE_NUMBER_INT ) );
 			if ( 1 === $private ) {
 				update_term_meta( $term_id, 'efml_export_private', 1 );
 			} else {
@@ -315,13 +316,13 @@ class ExportDialog {
 		}
 
 		// get the state.
-		$enabled = absint( filter_input( INPUT_POST, 'enable', FILTER_SANITIZE_NUMBER_INT ) );
+		$enabled = absint( Request::get( INPUT_POST, 'enable', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// enable the export state for this term.
 		Export::get_instance()->set_state_for_term( $term_id, $enabled );
 
 		// get the "main_export" marker.
-		$main_export = absint( filter_input( INPUT_POST, 'main_export', FILTER_SANITIZE_NUMBER_INT ) );
+		$main_export = absint( Request::get( INPUT_POST, 'main_export', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// if this export is enabled, and the main export is set, set this export as main export.
 		if ( 1 === $enabled && 1 === $main_export ) {

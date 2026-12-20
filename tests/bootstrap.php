@@ -44,6 +44,10 @@ if ( 'stderr' === ini_get( 'display_errors' ) ) {
 	ini_set( 'display_errors', '0' ); // phpcs:ignore WordPress.PHP.IniSet.display_errors_Disallowed
 }
 
+// allow the tests to set the values of a request (see ExternalFilesInMediaLibrary\Plugin\Request), as filter_input()
+// does not see any values on the command line.
+define( 'EFML_PHPUNIT', true );
+
 // Give access to tests_add_filter() function.
 require_once "{$_tests_dir}/includes/functions.php";
 

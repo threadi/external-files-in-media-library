@@ -395,7 +395,7 @@ class Roles {
 	 */
 	public function get_user_for_settings( bool $ignore_actual_user = false ): array {
 		// load user-list only on specific requests (during the activation it is used to check the default values).
-		if ( ! defined( 'EFML_ACTIVATION_RUNNING' ) && 'eml_settings' !== filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
+		if ( ! defined( 'EFML_ACTIVATION_RUNNING' ) && 'eml_settings' !== Request::get( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) {
 			return array();
 		}
 

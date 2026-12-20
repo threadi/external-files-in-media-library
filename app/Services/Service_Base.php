@@ -30,6 +30,7 @@ use Exception;
 use Throwable;
 use WP_Error;
 use WP_User;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle support for this platform.
@@ -2975,7 +2976,7 @@ class Service_Base extends Directory_Listing_Base {
 	 */
 	protected function is_actual_service( string $field = 'service' ): bool {
 		// use the service from the request, if given.
-		$service = filter_input( INPUT_POST, $field, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service = Request::get( INPUT_POST, $field, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( ! is_null( $service ) ) {
 			return $this->get_name() === $service;
 		}

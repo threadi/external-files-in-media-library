@@ -1270,8 +1270,8 @@ class Import_Runs {
 	 * @return int
 	 */
 	private function get_term_id_for_import(): int {
-		// get the term ID from request.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		// get the term ID from request, if the actual user could use it.
+		$term_id = Import::get_instance()->get_requested_term_id();
 
 		// use the term ID of the import object, if none is in the request.
 		if ( 0 === $term_id ) {

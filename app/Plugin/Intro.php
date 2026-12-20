@@ -192,11 +192,11 @@ class Intro {
 		// - or the intro is running.
 		$use_it = $this->is_welcome_hint_visible();
 
-		$page = filter_input( INPUT_GET, 'page', FILTER_SANITIZE_SPECIAL_CHARS );
+		$page = Request::get( INPUT_GET, 'page', FILTER_SANITIZE_SPECIAL_CHARS );
 		if ( 'eml_settings' === (string) $page ) {
 			$use_it = true;
 		}
-		$intro_running = filter_input( INPUT_GET, 'efml-intro', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$intro_running = Request::get( INPUT_GET, 'efml-intro', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( ! is_null( $intro_running ) ) {
 			$use_it = true;
 		}

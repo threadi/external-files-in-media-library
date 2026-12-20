@@ -55,9 +55,7 @@ class ExportOriginalImage extends externalFilesTests {
 		add_filter( 'efml_file_base', array( $this, 'get_base' ) );
 
 		// use the export object of the local service.
-		if ( false === has_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) );
-		}
+		Local::get_instance()->init();
 
 		// set the options for the export.
 		update_option( 'efml_directory_listing_used', 1 );
@@ -75,9 +73,9 @@ class ExportOriginalImage extends externalFilesTests {
 		Export::get_instance()->set_state_for_term( $term_id, 1 );
 
 		// remove the local files after the export, like the request does it.
-		if ( false === has_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ) ) ) {
-			add_filter( 'wp_update_attachment_metadata', array( Export::get_instance(), 'update_attachment_metadata' ), 10, 2 );
-		}
+		Export::get_instance()->init();
+		// the tests export their files themselves: uploads stay local files (the hooks of the export are registered).
+		add_filter( 'efml_export_is_upload', '__return_false' );
 
 		// let WordPress scale large images already from 1000 pixels.
 		add_filter( 'big_image_size_threshold', array( $this, 'get_threshold' ) );

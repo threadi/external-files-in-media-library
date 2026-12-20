@@ -9,6 +9,7 @@ namespace ExternalFilesInMediaLibrary\Tests;
 
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
+use ExternalFilesInMediaLibrary\Services\Services;
 
 /**
  * Helpers for tests of synchronizations.
@@ -63,6 +64,31 @@ trait SynchronizationTrait {
 	protected function run_sync( string $request, string $url, int $term_id ): void {
 		// get the actual user to restore it afterward.
 		$user_id = get_current_user_id();
+
+		// in the backend the synchronization is started via its AJAX handler, like the button "Now" does it. The URL is
+		// the one of the external source then, like in the backend. External sources of a protocol without an own
+		// service (e.g. "http" or "sftp", which only tests create) are synchronized directly.
+		if ( 'ajax' === $request && false !== Services::get_instance()->get_service_by_name( (string) get_term_meta( $term_id, 'type', true ) ) ) {
+			if ( 0 === $user_id ) {
+				wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+			}
+			try {
+				$result = @$this->call_ajax( // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					array( Synchronization::get_instance(), 'sync_via_ajax' ),
+					array(
+						'nonce'  => wp_create_nonce( 'efml-sync-nonce' ),
+						'method' => (string) get_term_meta( $term_id, 'type', true ),
+						'term'   => $term_id,
+					)
+				);
+			} finally {
+				wp_set_current_user( $user_id );
+			}
+
+			// the handler must have answered with JSON (it ends without an answer only on a missing capability).
+			$this->assertIsArray( $result['json'], 'The AJAX handler of the synchronization did not answer: ' . $result['output'] );
+			return;
+		}
 
 		// simulate the request.
 		if ( 'ajax' === $request ) {

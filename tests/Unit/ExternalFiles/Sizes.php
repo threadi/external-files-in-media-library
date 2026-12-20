@@ -45,9 +45,7 @@ class Sizes extends externalFilesTests {
 		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
 
 		// make sure the local service is used as export object.
-		if ( false === has_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) );
-		}
+		\ExternalFilesInMediaLibrary\Services\Local::get_instance()->init();
 
 		// create the external source and enable the export for it.
 		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );

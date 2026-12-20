@@ -239,6 +239,9 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 		$property = new \ReflectionProperty( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::class, 'files' );
 		$property->setValue( \ExternalFilesInMediaLibrary\ExternalFiles\File_Types::get_instance(), array() );
 
+		// use the actual request again, if the test has set values of a request.
+		\ExternalFilesInMediaLibrary\Plugin\Request::reset_test_values();
+
 		parent::tear_down();
 
 		// after the rollback: restore the options, if the test has saved them permanently.
@@ -461,19 +464,25 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 	/**
 	 * Call the given AJAX handler with the given request data, like WordPress does it for "wp_ajax_" actions.
 	 *
-	 * Returns the output and the message, with which the handler ended via wp_die() (null if it did not end).
-	 * check_ajax_referer() ends with "-1" for a missing or wrong nonce, wp_send_json() with an empty message.
+	 * Returns the output, the message, with which the handler ended via wp_die() (null if it did not end), and the
+	 * response of wp_send_json() as array (null if there is none). check_ajax_referer() ends with "-1" for a missing
+	 * or wrong nonce, wp_send_json() with an empty message.
 	 *
-	 * Hint: the handlers use filter_input( INPUT_POST, ... ), which does not see the data set here.
+	 * The handlers read their values via Request::get(), which uses the values given here (filter_input() does not see
+	 * values on the command line).
 	 *
 	 * @param callable            $handler The AJAX handler.
-	 * @param array<string,mixed> $request The request data ($_POST and $_REQUEST).
+	 * @param array<string,mixed> $request The data of the POST request ($_POST and $_REQUEST).
+	 * @param array<string,mixed> $get     The data of the GET request ($_GET).
 	 *
-	 * @return array{output: string, die: string|null}
+	 * @return array{output: string, die: string|null, json: array<mixed>|null}
 	 */
-	protected function call_ajax( callable $handler, array $request = array() ): array {
+	protected function call_ajax( callable $handler, array $request = array(), array $get = array() ): array {
 		$_POST    = $request;
-		$_REQUEST = $request;
+		$_GET     = $get;
+		$_REQUEST = array_merge( $get, $request );
+		\ExternalFilesInMediaLibrary\Plugin\Request::set_test_values( INPUT_POST, $request );
+		\ExternalFilesInMediaLibrary\Plugin\Request::set_test_values( INPUT_GET, $get );
 
 		// end each wp_die() with an exception, like WP_Ajax_UnitTestCase does it.
 		$die_handler = static function ( $message ): void {
@@ -503,12 +512,80 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 			remove_filter( 'wp_die_ajax_handler', $get_die_handler, 1 );
 			remove_filter( 'wp_die_handler', $get_die_handler, 1 );
 			$_POST    = array();
+			$_GET     = array();
 			$_REQUEST = array();
+			\ExternalFilesInMediaLibrary\Plugin\Request::reset_test_values();
+		}
+
+		// get the response of wp_send_json().
+		$json = null;
+		if ( '' !== $output ) {
+			$decoded = json_decode( $output, true );
+			$json    = is_array( $decoded ) ? $decoded : null;
 		}
 
 		return array(
 			'output' => $output,
 			'die'    => $die,
+			'json'   => $json,
+		);
+	}
+
+	/**
+	 * Call the given handler of a request in the backend (e.g. "admin_action_" or "admin_post_"), like WordPress does
+	 * it, and return where it redirects to.
+	 *
+	 * The redirect ends the handler (instead of its exit), wp_die() too (e.g. after a failed check of the nonce).
+	 *
+	 * @param callable            $handler The handler.
+	 * @param array<string,mixed> $get     The data of the GET request ($_GET).
+	 * @param array<string,mixed> $post    The data of the POST request ($_POST).
+	 *
+	 * @return array{redirect: string|null, die: string|null, output: string}
+	 */
+	protected function call_request( callable $handler, array $get = array(), array $post = array() ): array {
+		$_GET     = $get;
+		$_POST    = $post;
+		$_REQUEST = array_merge( $get, $post );
+		\ExternalFilesInMediaLibrary\Plugin\Request::set_test_values( INPUT_GET, $get );
+		\ExternalFilesInMediaLibrary\Plugin\Request::set_test_values( INPUT_POST, $post );
+
+		// end the handler at its redirect and at wp_die().
+		$redirect = static function ( string $location ): string {
+			throw new RequestRedirectException( $location );
+		};
+		$die_handler = static function ( $message ): void {
+			throw new \WPDieException( is_scalar( $message ) ? (string) $message : '' );
+		};
+		$get_die_handler = static function () use ( $die_handler ): callable {
+			return $die_handler;
+		};
+		add_filter( 'wp_redirect', $redirect, PHP_INT_MAX );
+		add_filter( 'wp_die_handler', $get_die_handler, 1 );
+
+		$location = null;
+		$die      = null;
+		ob_start();
+		try {
+			$handler();
+		} catch ( RequestRedirectException $e ) {
+			$location = $e->getMessage();
+		} catch ( \WPDieException $e ) {
+			$die = $e->getMessage();
+		} finally {
+			$output = (string) ob_get_clean();
+			remove_filter( 'wp_redirect', $redirect, PHP_INT_MAX );
+			remove_filter( 'wp_die_handler', $get_die_handler, 1 );
+			$_GET     = array();
+			$_POST    = array();
+			$_REQUEST = array();
+			\ExternalFilesInMediaLibrary\Plugin\Request::reset_test_values();
+		}
+
+		return array(
+			'redirect' => $location,
+			'die'      => $die,
+			'output'   => $output,
 		);
 	}
 
@@ -575,3 +652,8 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 		return \ExternalFilesInMediaLibrary\Plugin\Helper::get_plugin_path();
 	}
 }
+
+/**
+ * Exception, which ends a handler at its redirect in tests (see externalFilesTests::call_request()).
+ */
+class RequestRedirectException extends \Exception {}

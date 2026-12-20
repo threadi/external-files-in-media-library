@@ -22,6 +22,7 @@ use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Intervals;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Schedules;
 use ExternalFilesInMediaLibrary\Plugin\Schedules_Base;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
@@ -594,7 +595,7 @@ class Synchronization extends Tools_Base {
 		$actions = array(
 			'<div class="eml-switch-toggle"><input id="state-on-' . absint( $term_id ) . '" name="sync-states[' . absint( $term_id ) . ']" class="green" data-term-id="' . absint( $term_id ) . '" value="1" type="radio"' . ( $schedule_active ? ' checked' : '' ) . ' /><label for="state-on-' . absint( $term_id ) . '" class="green">' . __( 'On', 'external-files-in-media-library' ) . '</label><input id="state-off-' . absint( $term_id ) . '" name="sync-states[' . absint( $term_id ) . ']" class="red" type="radio" data-term-id="' . absint( $term_id ) . '" value="0"' . ( ! $schedule_active ? ' checked' : '' ) . ' /><label for="state-off-' . absint( $term_id ) . '" class="red">' . __( 'Off', 'external-files-in-media-library' ) . '</label></div>',
 			'<a href="#" class="button button-secondary easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog_sync_now ) ) . '">' . __( 'Now', 'external-files-in-media-library' ) . '</a>',
-			'<span class="button button-secondary efml-sync" data-term-id="' . absint( $term_id ) . '">' . __( 'Configure', 'external-files-in-media-library' ) . '</a>',
+			'<span class="button button-secondary efml-sync" data-term-id="' . absint( $term_id ) . '">' . __( 'Configure', 'external-files-in-media-library' ) . '</span>',
 		);
 
 		// return the actions.
@@ -1340,7 +1341,7 @@ class Synchronization extends Tools_Base {
 		$log = Log::get_instance();
 
 		// get method.
-		$service_name = filter_input( INPUT_POST, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service_name = Request::get( INPUT_POST, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no method is given.
 		if ( is_null( $service_name ) ) {
@@ -1358,7 +1359,7 @@ class Synchronization extends Tools_Base {
 		}
 
 		// get the requested directory term.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no term_id is given.
 		if ( $term_id <= 0 ) {
@@ -1528,7 +1529,7 @@ class Synchronization extends Tools_Base {
 		$log = Log::get_instance();
 
 		// get method.
-		$service_name = filter_input( INPUT_POST, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service_name = Request::get( INPUT_POST, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no method is given.
 		if ( is_null( $service_name ) ) {
@@ -1546,7 +1547,7 @@ class Synchronization extends Tools_Base {
 		}
 
 		// get the requested directory term.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no term_id is given.
 		if ( $term_id <= 0 ) {
@@ -1937,7 +1938,7 @@ class Synchronization extends Tools_Base {
 		}
 
 		// get the post ID.
-		$post_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+		$post_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if post ID is not given.
 		if ( 0 === $post_id ) {
@@ -2363,7 +2364,7 @@ class Synchronization extends Tools_Base {
 		}
 
 		// get term ID.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if term ID is not given or the actual user is not allowed to use this external source.
 		if ( 0 === $term_id || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
@@ -2371,7 +2372,7 @@ class Synchronization extends Tools_Base {
 		}
 
 		// get the new state.
-		$state = absint( filter_input( INPUT_POST, 'state', FILTER_SANITIZE_NUMBER_INT ) );
+		$state = absint( Request::get( INPUT_POST, 'state', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// set new state.
 		$this->set_state( absint( $term_id ), $state );
@@ -2395,7 +2396,7 @@ class Synchronization extends Tools_Base {
 		}
 
 		// get the term ID from request.
-		$term_id = absint( filter_input( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// get referer.
 		$referer = wp_get_referer();

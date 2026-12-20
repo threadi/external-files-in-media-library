@@ -33,6 +33,7 @@ use ExternalFilesInMediaLibrary\Plugin\Settings;
 use JsonException;
 use mysqli_result;
 use wpdb;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Controller for queue tasks.
@@ -683,7 +684,7 @@ class Queue extends Extension_Base {
 		}
 
 		// get the ID from request.
-		$id = absint( filter_input( INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT ) );
+		$id = absint( Request::get( INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// delete the entry if ID is given.
 		if ( $id > 0 ) {
@@ -1133,7 +1134,7 @@ class Queue extends Extension_Base {
 		}
 
 		// get the ID from request.
-		$id = absint( filter_input( INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT ) );
+		$id = absint( Request::get( INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// delete the entry if ID is given.
 		if ( $id > 0 ) {

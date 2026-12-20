@@ -180,4 +180,66 @@ class Rest extends externalFilesTests {
 		$this->assertNotSame( $http_obj, $other_obj );
 		$this->assertArrayNotHasKey( 'headers', $other_obj->get_header_args() );
 	}
+
+	/**
+	 * Return the test cases for the answers of the REST API, if the data of a file are requested for its import.
+	 *
+	 * @return array<string,array<int,mixed>>
+	 */
+	public function provide_file_responses(): array {
+		return array(
+			'not reachable'      => array( 'error', array( 'kept' => true ), false ),
+			'server error'       => array( array( 500, array( 'content-type' => 'application/json' ), '[]' ), array(), false ),
+			'no JSON'            => array( array( 200, array( 'content-type' => 'text/html' ), '<html></html>' ), array(), true ),
+			'invalid JSON'       => array( array( 200, array( 'content-type' => 'application/json' ), '[{' ), array(), false ),
+			'JSON without list'  => array( array( 200, array( 'content-type' => 'application/json' ), '1' ), array( 'kept' => true ), false ),
+			'list of files'      => array( array( 200, array( 'content-type' => 'application/json' ), '[{"id":1}]' ), array( 'kept' => true, 'filtered' => 1 ), false ),
+		);
+	}
+
+	/**
+	 * Test the request of the data of a file for its import via the REST API service with the answers of a server.
+	 *
+	 * @dataProvider provide_file_responses
+	 *
+	 * @param string|array<int,mixed> $answer   The answer for the request of the file ("error" for a failed request).
+	 * @param array<string,mixed>     $expected The expected result.
+	 * @param bool                    $error    Whether an error is expected.
+	 *
+	 * @return void
+	 */
+	public function test_get_file_with_answers( string|array $answer, array $expected, bool $error ): void {
+		$service = \ExternalFilesInMediaLibrary\Services\Rest::get_instance();
+
+		// start without the errors of former requests.
+		$property = new \ReflectionProperty( \easyDirectoryListingForWordPress\Directory_Listing_Base::class, 'errors' );
+		$property->setValue( $service, array() );
+
+		// the request of the import dialog uses this service.
+		\ExternalFilesInMediaLibrary\Plugin\Request::set_test_values( INPUT_POST, array( 'service' => 'rest' ) );
+
+		// the API is found, the request of the file gets the given answer.
+		$callback = static function ( $response, array $parsed_args, string $url ) use ( $answer ) {
+			if ( 'HEAD' === $parsed_args['method'] ) {
+				return self::get_http_response( $url, 200, array( 'content-type' => 'application/json' ), '' );
+			}
+			if ( 'error' === $answer ) {
+				return new WP_Error( 'efml_test', 'Not reachable' );
+			}
+			return self::get_http_response( $url, $answer[0], $answer[1], $answer[2] );
+		};
+		add_filter( 'pre_http_request', $callback, 1, 3 );
+		$filter = static function ( array $results ): array {
+			$results['filtered'] = ( $results['filtered'] ?? 0 ) + 1;
+			return $results;
+		};
+		add_filter( 'efml_service_rest_file_data', $filter );
+
+		$result = $service->get_file( array( 'kept' => true ), 'https://api.example.com/wp-content/uploads/efml-rest.pdf' );
+
+		remove_filter( 'pre_http_request', $callback, 1 );
+		remove_filter( 'efml_service_rest_file_data', $filter );
+		$this->assertSame( $expected, $result );
+		$this->assertSame( $error, ! empty( $service->get_errors() ) );
+	}
 }

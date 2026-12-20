@@ -24,6 +24,7 @@ use ExternalFilesInMediaLibrary\Plugin\Configurations;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WP_Error;
 use WP_Screen;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Initialize the admin tasks for this plugin.
@@ -509,7 +510,7 @@ class Admin {
 		}
 
 		// get the ID from request.
-		$id = absint( filter_input( INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT ) );
+		$id = absint( Request::get( INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// empty the table.
 		Log::get_instance()->delete_log( $id );
@@ -656,7 +657,7 @@ class Admin {
 		global $pagenow;
 
 		// get requested page.
-		$page = filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$page = Request::get( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// show specific text on media pages.
 		if ( 'efml_local_directories' !== $page && 'eml_settings' !== $page && in_array( $pagenow, array( 'media-new.php', 'upload.php' ), true ) ) {
@@ -672,7 +673,7 @@ class Admin {
 		}
 
 		// get requested taxonomy.
-		$post_type = filter_input( INPUT_GET, 'taxonomy', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$post_type = Request::get( INPUT_GET, 'taxonomy', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if this is not the listing or our page.
 		if ( 'efml_local_directories' !== $page && 'eml_settings' !== $page && Taxonomy::get_instance()->get_name() !== $post_type ) {
@@ -742,7 +743,7 @@ class Admin {
 		Helper::delete_hint( 'eml_welcome' );
 
 		// get URL from request.
-		$url = filter_input( INPUT_GET, 'forward', FILTER_SANITIZE_URL );
+		$url = Request::get( INPUT_GET, 'forward', FILTER_SANITIZE_URL );
 		if ( is_null( $url ) ) {
 			$url = wp_get_referer();
 		}

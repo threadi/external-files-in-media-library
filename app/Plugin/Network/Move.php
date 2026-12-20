@@ -528,6 +528,7 @@ class Move {
 
 		// use the files of the new central media library.
 		$new_term = Membership::get_instance()->get_term_id( $state['to'] );
+		$old_term = Membership::get_instance()->get_term_id( $state['from'] );
 		foreach ( $ids as $attachment_id ) {
 			$state['after'] = $attachment_id;
 
@@ -558,6 +559,9 @@ class Move {
 			Media_Library::get_instance()->repoint_copy( $attachment_id, $old_id, $new_id, $new_url );
 			if ( $new_term > 0 ) {
 				wp_set_object_terms( $attachment_id, $new_term, Taxonomy::get_instance()->get_name() );
+
+				// an own upload of this website is exported to the new central media library now.
+				\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->replace_export_source( $attachment_id, $old_term, $new_term );
 			}
 		}
 
@@ -584,9 +588,11 @@ class Move {
 			Synchronization::get_instance()->set_state( $new_term, 1 );
 		}
 
-		// remove the external source of the former central media library, if no file uses it anymore.
+		// remove the external source of the former central media library, if no file uses it anymore. It is kept, if
+		// uploads of this website have been exported to it (they are still there, as the files of the former central
+		// media library are kept), as an external source with exported files must not be deleted.
 		$old_term = Membership::get_instance()->get_term_id( $from );
-		if ( $old_term > 0 ) {
+		if ( $old_term > 0 && ! \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->has_exported_files( $old_term ) ) {
 			$files = get_objects_in_term( $old_term, Taxonomy::get_instance()->get_name() );
 			if ( is_array( $files ) && empty( $files ) ) {
 				Taxonomy::get_instance()->delete( $old_term );

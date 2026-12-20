@@ -804,6 +804,44 @@ class Sizes {
 	}
 
 	/**
+	 * Assign the files of the given attachment on one external source to another external source (e.g. after the
+	 * central media library of a multisite network has been moved, its files are on the new one).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 * @param int $old_term_id   The ID of the former external source.
+	 * @param int $new_term_id   The ID of the new external source.
+	 *
+	 * @return void
+	 */
+	public function replace_source( int $attachment_id, int $old_term_id, int $new_term_id ): void {
+		// get the data.
+		$data = $this->get_data( $attachment_id );
+
+		// move the files of each part, if the new external source has none there yet.
+		$changed = false;
+		foreach ( array( 'terms', 'former', 'variants' ) as $key ) {
+			if ( isset( $data[ $key ][ $old_term_id ] ) ) {
+				if ( ! isset( $data[ $key ][ $new_term_id ] ) ) {
+					$data[ $key ][ $new_term_id ] = $data[ $key ][ $old_term_id ];
+				}
+				unset( $data[ $key ][ $old_term_id ] );
+				$changed = true;
+			}
+		}
+		if ( $old_term_id === $data['main'] ) {
+			$data['main'] = $new_term_id;
+			$changed      = true;
+		}
+
+		// save the data, if it has been changed.
+		if ( $changed ) {
+			$this->save_data( $attachment_id, $data );
+		}
+	}
+
+	/**
 	 * Return the entry of the given file name in the given list of files of an external source.
 	 *
 	 * @param array<string|int,array<string,mixed>> $files The files.

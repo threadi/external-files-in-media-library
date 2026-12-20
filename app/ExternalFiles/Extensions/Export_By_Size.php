@@ -21,6 +21,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WP_Post;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Handler controls the option for export only specific file sizes.
@@ -371,8 +372,8 @@ class Export_By_Size extends Extension_Base {
 		}
 
 		// get the values.
-		$min_size = absint( filter_input( INPUT_POST, 'min_size', FILTER_SANITIZE_NUMBER_INT ) );
-		$max_size = absint( filter_input( INPUT_POST, 'max_size', FILTER_SANITIZE_NUMBER_INT ) );
+		$min_size = absint( Request::get( INPUT_POST, 'min_size', FILTER_SANITIZE_NUMBER_INT ) );
+		$max_size = absint( Request::get( INPUT_POST, 'max_size', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// save them on the term.
 		update_term_meta( $term_id, 'eml_export_min_size', $min_size );

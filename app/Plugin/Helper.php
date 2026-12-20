@@ -992,6 +992,11 @@ class Helper {
 	 * @return string
 	 */
 	public static function map_old_to_new_interval( string $old_interval_name ): string {
+		// keep the intervals of this plugin and the disabled state (e.g. if the update runs again after an interruption).
+		if ( str_starts_with( $old_interval_name, 'efml_' ) || str_starts_with( $old_interval_name, 'eml_disable' ) ) {
+			return $old_interval_name;
+		}
+
 		$new_interval_name = 'efml_hourly';
 		switch ( $old_interval_name ) {
 			case 'daily':

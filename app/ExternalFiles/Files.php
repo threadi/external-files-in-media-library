@@ -19,6 +19,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\File_Types\Pdf;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Services;
 use WP_Post;
@@ -826,7 +827,7 @@ class Files {
 		);
 
 		// get ID.
-		$attachment_id = absint( filter_input( INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if ID is not given.
 		if ( 0 === $attachment_id ) {
@@ -1468,7 +1469,7 @@ class Files {
 		}
 
 		// get the file ID.
-		$post_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+		$post_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if post ID is not given or the user is not allowed to edit this file.
 		if ( 0 === $post_id || ! current_user_can( 'edit_post', $post_id ) ) {

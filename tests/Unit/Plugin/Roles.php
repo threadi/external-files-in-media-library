@@ -96,10 +96,11 @@ class Roles extends externalFilesTests {
 		wp_set_current_user( $actual_user );
 		wp_cache_flush();
 
-		// get the list and count the queries for the meta data of users.
+		// get the list and count the queries, which load the meta data of the users (in a multisite the membership of
+		// the users in the website is checked via their meta data, which is not counted).
 		$meta_queries = 0;
 		$counter      = static function ( string $query ) use ( &$meta_queries, $wpdb ): string {
-			if ( str_contains( $query, $wpdb->usermeta ) ) {
+			if ( preg_match( '/SELECT\s+user_id,\s*meta_key,\s*meta_value\s+FROM\s+' . preg_quote( $wpdb->usermeta, '/' ) . '/i', $query ) ) {
 				++$meta_queries;
 			}
 			return $query;

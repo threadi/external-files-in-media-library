@@ -15,6 +15,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_List_Table;
 
 /**
@@ -184,7 +185,7 @@ class Logs extends WP_List_Table {
 		// collect the filters of the actual request.
 		$filters = array();
 		foreach ( array( 'errors', 's', 'identifier', 'category', 'service', 'orderby', 'order' ) as $name ) {
-			$value = filter_input( INPUT_GET, $name, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$value = Request::get( INPUT_GET, $name, FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 			if ( is_string( $value ) && '' !== $value ) {
 				// decode the entities of the sanitizing, as add_query_arg() encodes the value again.
 				$filters[ $name ] = rawurlencode( html_entity_decode( $value, ENT_QUOTES | ENT_HTML5 ) );
@@ -236,10 +237,10 @@ class Logs extends WP_List_Table {
 		$url = remove_query_arg( array( 'errors', 'url', 'identifier', 'category', 'service', 'paged' ) );
 
 		// get called error-parameter.
-		$errors = absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) );
+		$errors = absint( Request::get( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// get requested URL to show filter for.
-		$requested_url = filter_input( INPUT_GET, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$requested_url = Request::get( INPUT_GET, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get the requested category (a service requested by a link in the list is used with the prefix of services).
 		$actual_category = $this->get_requested_category();
@@ -259,7 +260,7 @@ class Logs extends WP_List_Table {
 		}
 
 		// show the filter for a requested import.
-		if ( ! empty( filter_input( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+		if ( ! empty( Request::get( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
 			$list['identifier'] = '<span class="current">' . esc_html__( 'This import', 'external-files-in-media-library' ) . '</span>';
 		}
 
@@ -293,13 +294,13 @@ class Logs extends WP_List_Table {
 	 */
 	private function get_requested_category(): string {
 		// get the category.
-		$category = sanitize_key( (string) filter_input( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$category = sanitize_key( (string) Request::get( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 		if ( ! empty( $category ) ) {
 			return $category;
 		}
 
 		// get the service.
-		$service = sanitize_key( (string) filter_input( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$service = sanitize_key( (string) Request::get( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 		if ( ! empty( $service ) ) {
 			return Log::SERVICE_PREFIX . $service;
 		}

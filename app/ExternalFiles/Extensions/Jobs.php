@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Post;
 use WP_Query;
 
@@ -185,7 +186,7 @@ class Jobs extends Extension_Base {
 	 */
 	public function use_filter_options( WP_Query $query ): void {
 		// get filter value.
-		$filter = filter_input( INPUT_GET, 'filter_job_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$filter = Request::get( INPUT_GET, 'filter_job_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if filter is not set.
 		if ( is_null( $filter ) ) {

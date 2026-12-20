@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\SynchronizationDialog;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Handler controls how to import external files with a specific date.
@@ -151,7 +152,7 @@ class Specific_Date extends Extension_Base {
 	 */
 	public function add_file_date_from_rest_api( array $results, string $file_path, array $rest_file_data ): array {
 		// get value from request.
-		$use_specific_date = filter_input( INPUT_POST, 'use_specific_date', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$use_specific_date = Request::get( INPUT_POST, 'use_specific_date', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if not set from request.
 		if ( ! is_string( $use_specific_date ) || empty( $use_specific_date ) ) {
