@@ -2,7 +2,8 @@
 
 The live tests check the plugin and its extensions with your real accounts of the services: the connection, the
 directory listing, the import, the synchronization, the export (public and private), the delivery to visitors and the
-permissions. They replace the usual manual tests after a change.
+permissions. They replace the usual manual tests after a change. The tests without real accounts are described in
+[Unit tests](tests.md).
 
 There are two kinds of live tests, both use the same file `.env.live`:
 

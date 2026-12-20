@@ -162,4 +162,56 @@ class Update extends externalFilesTests {
 		$this->assertSame( 'https://example.com/b.pdf?a=1&b=2', $wpdb->get_var( $wpdb->prepare( 'SELECT `url` FROM %i WHERE `id` = %d', $table, $plain ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SELECT `url` FROM %i WHERE `id` = %d', $table, $duplicate ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
+
+	/**
+	 * Test the update from an older version: the steps of the newer versions run and the version is saved.
+	 *
+	 * @return void
+	 */
+	public function test_run_updates_from_older_version(): void {
+		update_option( 'efmlVersion', '3.0.0' );
+		update_option( 'eml_check_interval', 'daily' );
+
+		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '6.2.0' );
+
+		// the step of 4.0.0 changed the interval and the version is the new one.
+		$this->assertSame( 'efml_24hourly', get_option( 'eml_check_interval' ) );
+		$this->assertSame( '6.2.0', get_option( 'efmlVersion' ) );
+	}
+
+	/**
+	 * Test that nothing runs for the installed version or an older one.
+	 *
+	 * @return void
+	 */
+	public function test_run_without_newer_version(): void {
+		update_option( 'efmlVersion', '6.2.0' );
+		update_option( 'eml_check_interval', 'daily' );
+
+		// the same version.
+		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '6.2.0' );
+		$this->assertSame( 'daily', get_option( 'eml_check_interval' ) );
+		$this->assertSame( '6.2.0', get_option( 'efmlVersion' ) );
+
+		// an older version (e.g. after a downgrade).
+		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '6.1.0' );
+		$this->assertSame( 'daily', get_option( 'eml_check_interval' ) );
+		$this->assertSame( '6.2.0', get_option( 'efmlVersion' ) );
+	}
+
+	/**
+	 * Test that the hook "init" uses the version of the plugin files: in the repository they have no version number,
+	 * so nothing runs.
+	 *
+	 * @return void
+	 */
+	public function test_run_via_hook_uses_version_of_files(): void {
+		update_option( 'efmlVersion', '6.2.0' );
+		update_option( 'eml_check_interval', 'daily' );
+
+		// like do_action( 'init' ) calls it.
+		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '' );
+		$this->assertSame( 'daily', get_option( 'eml_check_interval' ) );
+		$this->assertSame( '6.2.0', get_option( 'efmlVersion' ) );
+	}
 }

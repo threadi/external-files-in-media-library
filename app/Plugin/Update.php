@@ -108,16 +108,23 @@ class Update {
 	/**
 	 * Run check for updates.
 	 *
+	 * The hook "init" calls it without a version: then the version of the actual files of this plugin is used. Tests
+	 * give the version, as the files of the repository have no version number.
+	 *
+	 * @param string $installed_plugin_version The installed version (optional, only for tests).
+	 *
 	 * @return void
 	 */
-	public function run(): void {
+	public function run( string $installed_plugin_version = '' ): void {
 		// bail during uninstallation.
 		if ( defined( 'EFML_DEINSTALLATION_RUNNING' ) ) {
 			return;
 		}
 
 		// get installed plugin-version (version of the actual files in this plugin).
-		$installed_plugin_version = EFML_PLUGIN_VERSION;
+		if ( '' === $installed_plugin_version ) {
+			$installed_plugin_version = EFML_PLUGIN_VERSION;
+		}
 
 		// get db-version (version, which was last installed).
 		$db_plugin_version = get_option( 'efmlVersion', '1.0.0' );

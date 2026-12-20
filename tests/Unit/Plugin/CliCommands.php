@@ -11,8 +11,12 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\Plugin\Cli;
+use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Site_Copy;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 
 /**
  * Object to test the commands of WP-CLI.
@@ -25,6 +29,8 @@ use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
  * @preserveGlobalState disabled
  */
 class CliCommands extends externalFilesTests {
+	use LocalExportTrait;
+
 	/**
 	 * Prepare each test.
 	 *
@@ -232,5 +238,180 @@ class CliCommands extends externalFilesTests {
 		$this->assertFalse( $this->run_command( 'check', array( $url ) ) );
 		$this->assertFalse( Files::get_instance()->get_file( $attachment_id )->is_available() );
 		$this->assertCount( 1, \WP_CLI::get_messages( 'success' ) );
+	}
+
+	/**
+	 * Test the commands for the log and the queue.
+	 *
+	 * @return void
+	 */
+	public function test_log_and_queue(): void {
+		// clear the log: only the entry about it is kept.
+		Log::get_instance()->create( 'Entry before clearing', 'https://example.com/efml-log.pdf', 'error' );
+		$this->assertFalse( $this->run_command( 'clear_log' ) );
+		$this->assertEmpty( Log::get_instance()->get_logs( 'https://example.com/efml-log.pdf' ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'success' ) );
+
+		// clear the queue.
+		update_option( 'eml_queue', 1 );
+		$this->assertTrue( Queue::get_instance()->add( self::get_test_file( 'pdf', 'http' ), array() ) );
+		$this->assertGreaterThan( 0, Queue::get_instance()->count_urls() );
+		$this->assertFalse( $this->run_command( 'clear_queue' ) );
+		$this->assertSame( 0, Queue::get_instance()->count_urls() );
+
+		// cleanup and process the empty queue.
+		$this->assertFalse( $this->run_command( 'cleanup_queue' ) );
+		$this->assertFalse( $this->run_command( 'process_queue' ) );
+		$this->assertCount( 4, \WP_CLI::get_messages( 'success' ) );
+	}
+
+	/**
+	 * Test the addition of an external source.
+	 *
+	 * @return void
+	 */
+	public function test_add_external_source(): void {
+		$path = trailingslashit( get_temp_dir() ) . 'efml-cli-add-' . uniqid() . '/';
+
+		// fields, which are not JSON.
+		$this->assertTrue( $this->run_command( 'add_external_source', array( 'file://' . $path ), array( 'type' => 'local', 'fields' => 'no json' ) ) );
+
+		// valid fields.
+		$this->assertFalse( $this->run_command( 'add_external_source', array( 'file://' . $path ), array( 'type' => 'local', 'fields' => (string) wp_json_encode( array( 'path' => array( 'value' => $path ) ) ) ) ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'success' ) );
+		$terms = get_terms(
+			array(
+				'taxonomy'   => Taxonomy::get_instance()->get_name(),
+				'hide_empty' => false,
+				'fields'     => 'ids',
+			)
+		);
+		$this->assertIsArray( $terms );
+		$this->assertCount( 1, $terms );
+	}
+
+	/**
+	 * Test the deletion of synchronized files.
+	 *
+	 * @return void
+	 */
+	public function test_delete_synced_files(): void {
+		// without enabled synchronization.
+		update_option( 'eml_sync', 0 );
+		$this->assertFalse( $this->run_command( 'delete_synced_files', array( '/tmp/' ) ) );
+		$this->assertStringContainsString( 'not enabled', \WP_CLI::get_messages( 'success' )[0] );
+
+		// without names.
+		update_option( 'eml_sync', 1 );
+		$this->assertTrue( $this->run_command( 'delete_synced_files' ) );
+
+		// the synchronized files of an external source are deleted, the other files are kept.
+		$path    = trailingslashit( get_temp_dir() ) . 'efml-cli-synced-' . uniqid() . '/';
+		$term_id = $this->add_source( $path );
+		$synced  = self::factory()->attachment->create_upload_object( TESTS_PLUGIN_DIR . '/tests/Data/example.pdf' );
+		$other   = self::factory()->attachment->create_upload_object( TESTS_PLUGIN_DIR . '/tests/Data/example.pdf' );
+		update_post_meta( $synced, EFML_POST_META_URL, 'file://' . $path . 'example.pdf' );
+		update_post_meta( $synced, 'eml_synced_time', time() );
+		wp_set_object_terms( $synced, array( $term_id ), Taxonomy::get_instance()->get_name() );
+		$this->assertFalse( $this->run_command( 'delete_synced_files', array( 'file://' . $path, 'file:///efml-unknown/' ) ) );
+		$this->assertNull( get_post( $synced ) );
+		$this->assertNotNull( get_post( $other ) );
+	}
+
+	/**
+	 * Test the cleanup of the files of lists.
+	 *
+	 * @return void
+	 */
+	public function test_cleanup_lists(): void {
+		// unknown service.
+		$this->assertTrue( $this->run_command( 'cleanup_lists', array(), array( 'service' => 'unknown' ) ) );
+
+		// a disabled cleanup is skipped without --force.
+		update_option( 'eml_csv_cleanup', 0 );
+		update_option( 'eml_xml_cleanup', 0 );
+		$this->assertFalse( $this->run_command( 'cleanup_lists', array(), array( 'service' => 'csv' ) ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'log' ) );
+
+		// a test run.
+		\WP_CLI::reset();
+		$this->assertFalse( $this->run_command( 'cleanup_lists', array(), array( 'force' => true, 'dry-run' => true ) ) );
+		$this->assertStringContainsString( 'would be deleted', \WP_CLI::get_messages( 'success' )[0] );
+	}
+
+	/**
+	 * Test the commands, which start a run, without files for them.
+	 *
+	 * @return void
+	 */
+	public function test_runs_without_files(): void {
+		foreach ( array( 'export', 'export_sizes', 'localize', 'delete_local_copies' ) as $command ) {
+			$this->assertTrue( $this->run_command( $command ), $command );
+		}
+		$this->assertTrue( $this->run_command( 'working_copies', array( 'create' ) ) );
+		$this->assertTrue( $this->run_command( 'working_copies', array( 'finish' ) ) );
+		$this->assertTrue( $this->run_command( 'working_copies', array( 'unknown' ) ) );
+		$this->assertCount( 7, \WP_CLI::get_messages( 'error' ) );
+
+		// the status of the working copies.
+		$this->assertFalse( $this->run_command( 'working_copies' ) );
+		$this->assertStringContainsString( 'Images with working copy: 0', \WP_CLI::get_messages( 'line' )[0] );
+	}
+
+	/**
+	 * Test the export of the local files via WP-CLI.
+	 *
+	 * @return void
+	 */
+	public function test_export(): void {
+		$this->enable_local_export( array( 'eml_export_do_not_delete_local_files' => 1 ), 'efml-cli-export-' );
+		self::factory()->attachment->create_upload_object( TESTS_PLUGIN_DIR . '/tests/Data/example.pdf' );
+		$this->assertGreaterThan( 0, Export::get_instance()->count_local_files_for_export() );
+
+		$this->assertFalse( $this->run_command( 'export' ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'success' ) );
+		$this->assertSame( 0, Export::get_instance()->count_local_files_for_export() );
+
+		$this->disable_local_export();
+	}
+
+	/**
+	 * Test the commands for the state of the website as copy.
+	 *
+	 * @return void
+	 */
+	public function test_site(): void {
+		// the status of the main website.
+		$this->assertFalse( $this->run_command( 'site' ) );
+		$this->assertStringContainsString( 'main website', \WP_CLI::get_messages( 'success' )[0] );
+
+		// the main website could not be confirmed as copy.
+		$this->assertTrue( $this->run_command( 'site', array( 'copy' ) ) );
+
+		// unknown state.
+		$this->assertTrue( $this->run_command( 'site', array( 'unknown' ) ) );
+
+		// set as main website.
+		$this->assertFalse( $this->run_command( 'site', array( 'main' ) ) );
+		$this->assertFalse( Site_Copy::get_instance()->is_copy() );
+		$this->assertCount( 2, \WP_CLI::get_messages( 'success' ) );
+	}
+
+	/**
+	 * Test the commands for migrations from other offload plugins.
+	 *
+	 * @return void
+	 */
+	public function test_migration(): void {
+		$this->assertFalse( $this->run_command( 'migration' ) );
+		$this->assertStringContainsString( '0 files', \WP_CLI::get_messages( 'success' )[0] );
+
+		$this->assertFalse( $this->run_command( 'migration', array( 'run' ) ) );
+		$this->assertStringContainsString( 'No migration is running', \WP_CLI::get_messages( 'success' )[1] );
+
+		$this->assertFalse( $this->run_command( 'migration', array( 'revert' ) ) );
+		$this->assertStringContainsString( '0 files', \WP_CLI::get_messages( 'success' )[2] );
+
+		$this->assertTrue( $this->run_command( 'migration', array( 'unknown' ) ) );
 	}
 }

@@ -170,7 +170,7 @@ External source (term of the taxonomy `edlfw_archive` of easy-directory-listing,
 
 ## Tests
 
-- PHPUnit with the WordPress test suite. Base class `tests/externalFilesTests.php`; its `tear_down()` resets the cache of `File_Types`.
+- PHPUnit with the WordPress test suite, described in `docs/tests.md` (running, coverage, helpers). Base class `tests/externalFilesTests.php`; its `tear_down()` resets the cache of `File_Types`.
 - Tests must also pass in a full run, not only alone: IDs are reused after the rollback of each test; constants defined by other tests (e.g. `EFML_URL_IMPORT_RUNNING`) persist in the process — such tests run with `@runTestsInSeparateProcesses`.
 - Tests with FTP/SFTP/HTTP need the test servers (`bin/test-servers.sh`), otherwise they are skipped. The SFTP tests need the PHP extension `ssh2` in addition.
 - **Values of requests:** the plugin reads them via `ExternalFilesInMediaLibrary\Plugin\Request::get()` (same parameters as `filter_input()`), never via `filter_input()` directly: on the command line `filter_input()` sees no values, so handlers could not be tested. During a request `Request::get()` uses only `filter_input()`; tests set the values via `Request::set_test_values()` (only possible with the constant `EFML_PHPUNIT` of `tests/bootstrap.php`), they are filtered with the same filter via `filter_var()`. The check of the nonce stays in the handler.

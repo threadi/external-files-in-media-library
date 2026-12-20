@@ -17,6 +17,7 @@ use ExternalFilesInMediaLibrary\Services\Local;
  *
  * Usage in set_up(): $this->enable_local_export( array( 'eml_export_do_not_delete_local_files' => 1 ) );
  * Usage in tear_down(): $this->disable_local_export();
+ * Tests with their own settings of the export only create the external source: $this->add_local_export_source().
  *
  * The hooks of the export are not registered here, as tests need them in different ways: call
  * Export::get_instance()->init() after this, like a request with enabled export does it.
@@ -48,17 +49,10 @@ trait LocalExportTrait {
 	 * @return int
 	 */
 	protected function enable_local_export( array $options = array(), string $prefix = 'efml-export-' ): int {
-		// create the directory and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . $prefix . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
+		// create the directory as external source.
+		$this->add_local_export_source( $prefix );
 
-		// use the local service as export object.
-		Local::get_instance()->init();
-
-		// create the external source and enable the export for it, with its public URL.
-		$this->export_term_id = Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		$this->assertGreaterThan( 0, $this->export_term_id );
+		// enable the export for it, with its public URL.
 		update_option( 'eml_export_main_source', 0 );
 		Export::get_instance()->set_state_for_term( $this->export_term_id, 1 );
 		update_term_meta( $this->export_term_id, 'efml_export_url', 'https://example.com/export/' );
@@ -76,6 +70,33 @@ trait LocalExportTrait {
 		}
 
 		// return the ID of the external source.
+		return $this->export_term_id;
+	}
+
+	/**
+	 * Create the directory as external source and return its ID, without enabling the export and without settings.
+	 *
+	 * For tests, which need their own settings of the export (e.g. other external sources or a website of a network):
+	 * the external source is created in the actual website.
+	 *
+	 * @param string $prefix The beginning of the name of the directory.
+	 *
+	 * @return int
+	 */
+	protected function add_local_export_source( string $prefix = 'efml-export-' ): int {
+		// create the directory and allow it as base directory for local files.
+		$this->export_directory = trailingslashit( get_temp_dir() ) . $prefix . uniqid() . '/';
+		wp_mkdir_p( $this->export_directory );
+		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
+
+		// use the local service as export object.
+		Local::get_instance()->init();
+
+		// create the external source.
+		$this->export_term_id = Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
+		$this->assertGreaterThan( 0, $this->export_term_id );
+
+		// return its ID.
 		return $this->export_term_id;
 	}
 

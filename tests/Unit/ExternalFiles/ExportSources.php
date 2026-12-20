@@ -11,19 +11,14 @@ use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transien
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\Services\Services;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 use ReflectionProperty;
 
 /**
  * Object to test the export with external sources, whose service is not available (e.g. its extension is not active).
  */
 class ExportSources extends externalFilesTests {
-
-	/**
-	 * The directory we use as export target.
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
+	use LocalExportTrait;
 
 	/**
 	 * The term ID of the local external source.
@@ -57,17 +52,8 @@ class ExportSources extends externalFilesTests {
 		set_current_screen( 'upload' );
 		update_option( 'efml_directory_listing_used', 1 );
 
-		// create the directory we use as export target and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-export-sources-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// make sure the local service is used as export object.
-		\ExternalFilesInMediaLibrary\Services\Local::get_instance()->init();
-
 		// create the local external source.
-		$this->local_term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		$this->assertGreaterThan( 0, $this->local_term_id );
+		$this->local_term_id = $this->add_local_export_source( 'efml-export-sources-' );
 		wp_update_term( $this->local_term_id, \easyDirectoryListingForWordPress\Taxonomy::get_instance()->get_name(), array( 'name' => 'Local target' ) );
 		update_term_meta( $this->local_term_id, 'efml_export_url', 'https://example.com/export/' );
 
@@ -97,21 +83,11 @@ class ExportSources extends externalFilesTests {
 	 */
 	public function tear_down(): void {
 		remove_all_filters( 'efml_export_source_usable' );
-		remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-		\ExternalFilesInMediaLibrary\Plugin\Helper::delete_directory_recursively( $this->export_directory );
+		$this->disable_local_export();
 		Transients::get_instance()->get_transient_by_name( 'efml_export_sources_problem' )->delete();
 		$this->set_row_action_sources( null );
 		$this->set_services_initialized( true );
 		parent::tear_down();
-	}
-
-	/**
-	 * Return the export directory.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
 	}
 
 	/**

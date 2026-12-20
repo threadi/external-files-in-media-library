@@ -9,7 +9,6 @@
 
 namespace ExternalFilesInMediaLibrary\Tests\Unit\Services;
 
-use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
@@ -32,9 +31,9 @@ use ExternalFilesInMediaLibrary\Plugin\Network\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Network\Usage;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Update;
-use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Services\Multisite;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
 use WP_HTTP_Requests_Response;
 
@@ -42,6 +41,7 @@ use WP_HTTP_Requests_Response;
  * Object to test the central media library of a multisite network.
  */
 class MultisiteNetwork extends externalFilesTests {
+	use LocalExportTrait;
 	use SynchronizationTrait;
 
 	/**
@@ -78,13 +78,6 @@ class MultisiteNetwork extends externalFilesTests {
 	 * @var bool
 	 */
 	private static bool $created = false;
-
-	/**
-	 * The directory, to which the central media library exports its files (empty if it does not export).
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
 
 	/**
 	 * Create the websites one time for all tests of this class.
@@ -223,11 +216,7 @@ class MultisiteNetwork extends externalFilesTests {
 		Propagation::get_instance()->process();
 
 		// remove the export directory of the central media library.
-		if ( '' !== $this->export_directory ) {
-			remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-			Helper::delete_directory_recursively( $this->export_directory );
-			$this->export_directory = '';
-		}
+		$this->disable_local_export();
 
 		remove_filter( 'pre_http_request', array( $this, 'answer_requests_to_blogs' ), 5 );
 		remove_filter( 'wp_doing_cron', '__return_true' );
@@ -1663,32 +1652,15 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
-	 * Return the directory, to which the central media library exports its files.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
-	}
-
-	/**
 	 * Enable the export of the central media library to a local directory with a public URL and return the ID of its
 	 * external source.
 	 *
 	 * @return int
 	 */
 	private function enable_export_in_central(): int {
-		// create the directory and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-network-export-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// use the local service as export object.
-		Local::get_instance()->init();
-
 		// create the external source in the central media library and enable the export like in its settings.
 		switch_to_blog( $this->central );
-		$term_id = Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
+		$term_id = $this->add_local_export_source( 'efml-network-export-' );
 		update_option( 'eml_export_main_source', 0 );
 		Export::get_instance()->set_state_for_term( $term_id, 1 );
 		update_term_meta( $term_id, 'efml_export_url', 'https://example.com/export/' );

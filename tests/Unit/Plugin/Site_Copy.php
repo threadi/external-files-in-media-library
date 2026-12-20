@@ -8,6 +8,7 @@
 namespace ExternalFilesInMediaLibrary\Tests\Unit\Plugin;
 
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 use ReflectionClass;
 use ReflectionMethod;
 
@@ -15,19 +16,7 @@ use ReflectionMethod;
  * Object to test functions in class ExternalFilesInMediaLibrary\Plugin\Site_Copy.
  */
 class Site_Copy extends externalFilesTests {
-	/**
-	 * The directory we use as export target.
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
-
-	/**
-	 * The term ID of the external source we use as export target.
-	 *
-	 * @var int
-	 */
-	private int $term_id = 0;
+	use LocalExportTrait;
 
 	/**
 	 * The original instance of the object.
@@ -54,17 +43,9 @@ class Site_Copy extends externalFilesTests {
 		// run as administrator.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		// create the directory we use as export target and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-site-copy-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// make sure the local service is used as export object.
-		\ExternalFilesInMediaLibrary\Services\Local::get_instance()->init();
-
-		// create the external source and enable the export for it.
-		$this->term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->set_state_for_term( $this->term_id, 1 );
+		// create a local directory as external source and enable the export for it, without further settings.
+		$this->add_local_export_source( 'efml-site-copy-' );
+		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->set_state_for_term( $this->export_term_id, 1 );
 
 		// save the original instance.
 		$this->original_instance = \ExternalFilesInMediaLibrary\Plugin\Site_Copy::get_instance();
@@ -82,8 +63,7 @@ class Site_Copy extends externalFilesTests {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-		\ExternalFilesInMediaLibrary\Plugin\Helper::delete_directory_recursively( $this->export_directory );
+		$this->disable_local_export();
 		remove_filter( 'pre_option_home', array( $this, 'get_home' ) );
 		$this->set_instance( $this->original_instance );
 		parent::tear_down();
@@ -100,15 +80,6 @@ class Site_Copy extends externalFilesTests {
 	 */
 	public function get_home(): string {
 		return $this->home;
-	}
-
-	/**
-	 * Return the export directory.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
 	}
 
 	/**
@@ -180,7 +151,7 @@ class Site_Copy extends externalFilesTests {
 
 		// mark the file as exported to our external source.
 		update_post_meta( $attachment_id, 'eml_exported_file', time() );
-		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->term_id ) );
+		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->export_term_id ) );
 
 		// return the data.
 		return array( $attachment_id, $path );
