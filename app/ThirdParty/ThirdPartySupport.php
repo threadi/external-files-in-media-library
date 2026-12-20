@@ -261,6 +261,7 @@ class ThirdPartySupport {
 			'ExternalFilesInMediaLibrary\ThirdParty\WooCommerce',
 			'ExternalFilesInMediaLibrary\ThirdParty\WpConsentApi',
 			'ExternalFilesInMediaLibrary\ThirdParty\WpExtraFileTypes',
+			'ExternalFilesInMediaLibrary\ThirdParty\Wpml',
 			'ExternalFilesInMediaLibrary\ThirdParty\Yoast',
 		);
 

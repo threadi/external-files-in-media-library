@@ -225,6 +225,16 @@ Einstellung für Anhangseiten ist dann schreibgeschützt und nennt das SEO-Plugi
 Neue externe Dateien kannst du auf einen Schlag in allen Sprachen deiner Website speichern (auch mit Polylang Pro), damit
 sie in der Mediathek jeder Sprache verfügbar sind. Schalte das in den Einstellungen ein: „Integrationen“ → „Polylang“.
 
+### WPML
+
+WPML legt jede neue Datei auch in den anderen Sprachen deiner Website an (mit seiner Einstellung „Texte (Alt-Text, Beschriftung,
+Titel) für alle Medien in alle Sprachen duplizieren“ für neuen Inhalt, standardmäßig aktiv). Diese Kopien externer Dateien nutzen die externe Datei wie die Datei selbst: Sie werden bei
+Synchronisierungen mit ihr aktualisiert und mit ihr gelöscht. Ihre Texte (Titel, Beschriftung, Beschreibung und
+Alternativtext) sind Übersetzungen: Sie bekommen die Texte der Datei nur, wenn sie leer sind, und werden nie ersetzt.
+Übersetzungen mit einer eigenen Datei (z. B. in der Medienübersetzung von WPML ersetzt) bleiben unverändert.
+
+Uploads, die zu einer externen Quelle exportiert werden, sind davon noch nicht erfasst.
+
 ## Shops
 
 ### WooCommerce

@@ -208,7 +208,7 @@ class SourceMetadata extends externalFilesTests {
 	}
 
 	/**
-	 * Test that copies of a file (e.g. its translations of Polylang or WPML, which copy its post meta) keep their
+	 * Test that copies of a file (e.g. its translations of Polylang or WPML, which get its post meta) keep their
 	 * values: the values of the source are only used for the file, which has been imported.
 	 *
 	 * @return void

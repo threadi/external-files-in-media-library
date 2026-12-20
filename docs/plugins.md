@@ -216,6 +216,16 @@ attachment pages is read-only then and names the SEO plugin.
 New external files could be saved in all languages of your website at once (also with Polylang Pro), so they are
 available in the media library of each language. Enable this in the settings: "Integrations" → "Polylang".
 
+### WPML
+
+WPML adds each new file in the other languages of your website (with its setting "Duplicate texts (alt, caption, title)
+for all media to all languages" for new content, enabled by default). Their copies of external files use the external file like the file itself: they are updated with it by
+synchronizations and deleted with it. Their texts (title, caption, description and alternative text) are translations:
+they get the texts of the file only, if they are empty, and are never replaced. Translations with an own file (e.g.
+replaced in the media translation of WPML) stay unchanged.
+
+Uploads, which are exported to an external source, are not part of this yet.
+
 ## Shops
 
 ### WooCommerce

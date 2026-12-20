@@ -442,6 +442,9 @@ class Uninstall {
 		// remove the values of the last import of the metadata of the files from their source.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata::get_instance()->uninstall();
 
+		// remove the markers of translations of WPML, which are copies of external files.
+		delete_post_meta_by_key( \ExternalFilesInMediaLibrary\ThirdParty\Wpml::META_COPY_OF );
+
 		// remove the cached state of local copies of exported files.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Local_Copies::get_instance()->reset_cache();
 

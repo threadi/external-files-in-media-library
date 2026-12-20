@@ -248,7 +248,7 @@ class Url_Index {
 	 * @return int
 	 */
 	private function query( array $condition ): int {
-		$query  = array(
+		$query = array(
 			'post_type'              => 'attachment',
 			'post_status'            => array( 'inherit', 'trash' ),
 			'meta_query'             => array( $condition ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Search via the index of the meta key.
@@ -257,6 +257,11 @@ class Url_Index {
 			'no_found_rows'          => true,
 			'update_post_meta_cache' => false,
 			'update_post_term_cache' => false,
+			// the first file with this URL, also if translations of it have the URL too (e.g. with Polylang), and in
+			// all languages (plugins for translations filter the queries by the actual language).
+			'orderby'                => 'ID',
+			'order'                  => 'ASC',
+			'suppress_filters'       => true,
 		);
 		$result = new WP_Query( $query );
 

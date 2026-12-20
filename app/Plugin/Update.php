@@ -599,12 +599,70 @@ class Update {
 		// remove the credentials in URLs of the log (continued via WP-Cron, if it does not fit into this request).
 		$this->remove_credentials_from_log( 5 );
 
+		// use the address of the existing file for uploads of this website, which have been linked to a file with the
+		// same content in the central media library: they got the address in the subdirectory of this website.
+		$this->fix_addresses_of_linked_uploads();
+
 		// give the roles the capabilities of their settings for external sources: they have been set only, if the
 		// settings have been saved once (e.g. the default roles could not delete external sources).
 		foreach ( Directory_Listing::SOURCE_PERMISSION_SETTINGS as $option ) {
 			$roles = get_option( $option );
 			if ( is_array( $roles ) ) {
 				Directory_Listing::get_instance()->set_capabilities( array_values( array_map( 'strval', $roles ) ), array(), $option );
+			}
+		}
+	}
+
+	/**
+	 * Use the address of the existing file in the central media library for the uploads of the actual website, which
+	 * have been linked to it as file with the same content.
+	 *
+	 * Versions before 6.2.0 used the address of wp_get_attachment_url() for them, which is the address in the
+	 * subdirectory of the website for files of the main website (e.g. "/website/wp-content/uploads/…"): the websites
+	 * could not load these files.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return void
+	 */
+	private function fix_addresses_of_linked_uploads(): void {
+		global $wpdb;
+
+		// bail if this is not a website, which uses a central media library.
+		if ( ! is_multisite() ) {
+			return;
+		}
+		$media_library = \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::get_instance();
+		$blog_id       = get_current_blog_id();
+		$central       = $media_library->get_central_for( $blog_id );
+		if ( 0 === $central || $central === $blog_id ) {
+			return;
+		}
+
+		// get the linked uploads with the ID of their file in the central media library.
+		$rows = Helper::get_db_results( $wpdb->get_results( $wpdb->prepare( 'SELECT l.`post_id`, c.`meta_value` AS `central_id` FROM %i AS l INNER JOIN %i AS c ON c.`post_id` = l.`post_id` AND c.`meta_key` = %s WHERE l.`meta_key` = %s AND l.`meta_value` = %s', array( $wpdb->postmeta, $wpdb->postmeta, $media_library::META_CENTRAL_ID, $media_library::META_LINKED, '1' ) ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// bail without linked uploads.
+		if ( empty( $rows ) ) {
+			return;
+		}
+
+		// get the addresses of their files in the central media library.
+		$urls = array();
+		switch_to_blog( $central );
+		foreach ( $rows as $row ) {
+			$central_id = absint( $row['central_id'] );
+			if ( ! isset( $urls[ $central_id ] ) && 'attachment' === get_post_type( $central_id ) ) {
+				$urls[ $central_id ] = $media_library->get_file_url( $central_id );
+			}
+		}
+		restore_current_blog();
+
+		// use them (the copies with the actual address stay unchanged).
+		foreach ( $rows as $row ) {
+			$central_id = absint( $row['central_id'] );
+			if ( ! empty( $urls[ $central_id ] ) ) {
+				$media_library->repoint_copy( absint( $row['post_id'] ), $central_id, $central_id, $urls[ $central_id ] );
 			}
 		}
 	}

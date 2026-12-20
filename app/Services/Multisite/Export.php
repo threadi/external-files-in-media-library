@@ -207,7 +207,9 @@ class Export extends Export_Base {
 		if ( is_int( $new_attachment_id ) && Files::get_instance()->get_file( $new_attachment_id )->is_valid() ) {
 			$target = Multisite::get_instance()->get_file_url( $blog_id, $new_attachment_id );
 		} elseif ( is_int( $new_attachment_id ) ) {
-			$target = (string) wp_get_attachment_url( $new_attachment_id );
+			// not via wp_get_attachment_url(): it returns the address in the actual website for files of the main
+			// website (WordPress uses the constant WP_CONTENT_URL of the actual request).
+			$target = Multisite::get_instance()->get_file_url( $blog_id, $new_attachment_id );
 
 			// get meta-data from uploaded file.
 			$meta_data = wp_get_attachment_metadata( $new_attachment_id );
@@ -272,8 +274,10 @@ class Export extends Export_Base {
 		$central_id = Media_Library::get_instance()->find_duplicate( $file_path, $origin_blog_id );
 		$target     = '';
 		if ( $central_id > 0 ) {
-			// use the address of the file, as the websites use it, if it has been exported to an external source.
-			$target = Files::get_instance()->get_file( $central_id )->is_valid() ? Media_Library::get_instance()->get_file_url( $central_id ) : (string) wp_get_attachment_url( $central_id );
+			// use the address of the file, as the websites use it (also if it has been exported to an external source).
+			// Not via wp_get_attachment_url(): it returns the address in the actual website for files of the main
+			// website (WordPress uses the constant WP_CONTENT_URL of the actual request).
+			$target = Media_Library::get_instance()->get_file_url( $central_id );
 		}
 		restore_current_blog();
 

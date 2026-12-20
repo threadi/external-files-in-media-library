@@ -987,6 +987,73 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that an upload with the same content as an existing file of the central media library uses the address of
+	 * this file, also if the addresses of the uploads of the central media library differ in the request of the
+	 * website.
+	 *
+	 * WordPress uses the constant WP_CONTENT_URL of the actual request for the uploads of the main website, also after
+	 * switch_to_blog(): in a request of a website with a subdirectory, wp_get_attachment_url() returns the address in
+	 * this subdirectory (e.g. "/website/wp-content/uploads/…") for files of the main website.
+	 *
+	 * @return void
+	 */
+	public function test_duplicate_upload_uses_address_of_existing_file(): void {
+		$central_id = $this->export( $this->site_a, $this->add_image( $this->site_a, 'example-blue.png' ) );
+		switch_to_blog( $this->central );
+		$expected = Multisite::get_instance()->get_file_url( $this->central, $central_id );
+		restore_current_blog();
+
+		// use the addresses of the uploads of the main website like in a request of the second website.
+		$site_url = (string) get_blogaddress_by_id( $this->site_b );
+		$filter   = static function ( array $uploads ) use ( $site_url ): array {
+			if ( is_main_site() ) {
+				$uploads['baseurl'] = str_replace( trailingslashit( (string) network_home_url() ), $site_url, $uploads['baseurl'] );
+				$uploads['url']     = str_replace( trailingslashit( (string) network_home_url() ), $site_url, $uploads['url'] );
+			}
+			return $uploads;
+		};
+		add_filter( 'upload_dir', $filter );
+		try {
+			$upload_id = $this->add_image( $this->site_b, 'example-blue.png' );
+			$this->assertSame( $central_id, $this->export( $this->site_b, $upload_id ) );
+		} finally {
+			remove_filter( 'upload_dir', $filter );
+		}
+
+		// the upload uses the address of the existing file.
+		switch_to_blog( $this->site_b );
+		$this->assertSame( $expected, get_post_meta( $upload_id, EFML_POST_META_URL, true ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * Test that the update to 6.2.0 uses the address of the existing file for uploads, which have been linked to a file
+	 * with the same content with the address in the subdirectory of the website (see the test above).
+	 *
+	 * @return void
+	 */
+	public function test_update_fixes_address_of_linked_upload(): void {
+		$central_id = $this->export( $this->site_a, $this->add_image( $this->site_a, 'example-blue.png' ) );
+		switch_to_blog( $this->central );
+		$expected = Multisite::get_instance()->get_file_url( $this->central, $central_id );
+		restore_current_blog();
+		$upload_id = $this->add_image( $this->site_b, 'example-blue.png' );
+		$this->assertSame( $central_id, $this->export( $this->site_b, $upload_id ) );
+
+		// save the address in the subdirectory of the website like versions before 6.2.0.
+		switch_to_blog( $this->site_b );
+		$wrong = str_replace( trailingslashit( (string) network_home_url() ), (string) get_blogaddress_by_id( $this->site_b ), $expected );
+		$this->assertNotSame( $expected, $wrong );
+		update_post_meta( $upload_id, EFML_POST_META_URL, $wrong );
+
+		// run the update in this website.
+		update_option( 'efmlVersion', '6.1.0' );
+		Update::get_instance()->run( '6.2.0' );
+		$this->assertSame( $expected, get_post_meta( $upload_id, EFML_POST_META_URL, true ) );
+		restore_current_blog();
+	}
+
+	/**
 	 * Test that the uploads of a deleted website are kept by default and belong to the central media library.
 	 *
 	 * @return void
