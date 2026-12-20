@@ -318,6 +318,21 @@ class Settings {
 	}
 
 	/**
+	 * Return the link to a single setting: the settings page opens its tab, scrolls to the setting and highlights it.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $setting The name of the setting.
+	 * @param string $tab     The tab of the setting.
+	 * @param string $sub_tab The sub tab of the setting (optional).
+	 *
+	 * @return string
+	 */
+	public function get_setting_url( string $setting, string $tab, string $sub_tab = '' ): string {
+		return add_query_arg( 'esfw_highlight', rawurlencode( $setting ), $this->get_url( $tab, $sub_tab ) );
+	}
+
+	/**
 	 * Return the tabs, which are sub-tabs of other tabs since 6.0.0, with the names of their parent tabs.
 	 *
 	 * URLs for these tabs are created with their parent tab (see @get_url()) and requests with their old URLs

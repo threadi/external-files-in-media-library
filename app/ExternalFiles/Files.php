@@ -20,6 +20,7 @@ use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Request;
+use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Services;
 use WP_Post;
@@ -939,7 +940,7 @@ class Files {
 
 			// add a custom hint depending on capabilities.
 			if ( current_user_can( 'manage_options' ) ) {
-				$actions['eml-hint-mime'] = '<a href="' . esc_url( Helper::get_config_url() ) . '">' . __( 'Mime-type is not allowed', 'external-files-in-media-library' ) . '</a>';
+				$actions['eml-hint-mime'] = '<a href="' . esc_url( Settings::get_instance()->get_setting_url( 'eml_allowed_mime_types', 'eml_general' ) ) . '">' . __( 'Mime-type is not allowed', 'external-files-in-media-library' ) . '</a>';
 			} else {
 				$actions['eml-hint-mime'] = __( 'Mime-type is not allowed', 'external-files-in-media-library' );
 			}
@@ -1617,7 +1618,7 @@ class Files {
 		 */
 		if ( apply_filters( 'efml_files_check_content_type', $true, $url ) && ! in_array( $results['mime-type'], Helper::get_allowed_mime_types(), true ) ) {
 			// log this event.
-			Log::get_instance()->create( __( 'Mime-type of this file is not allowed. Used mime type:', 'external-files-in-media-library' ) . ' <code>' . esc_html( (string) $results['mime-type'] ) . '</code>', $url, 'error', 0, Import::get_instance()->get_identifier() );
+			Log::get_instance()->create( __( 'Mime-type of this file is not allowed. Used mime type:', 'external-files-in-media-library' ) . ' <code>' . esc_html( (string) $results['mime-type'] ) . '</code>.' . Helper::get_allowed_mime_types_hint(), $url, 'error', 0, Import::get_instance()->get_identifier() );
 
 			// return empty array to not import this file.
 			return array();

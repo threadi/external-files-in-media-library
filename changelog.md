@@ -32,6 +32,7 @@
 - The uninstallation deletes the settings of the users with one query per setting instead of loading all users, the list of users in the settings loads only their IDs and names
 - The attachments of local URLs in contents are kept in the object cache, so with a persistent object cache pages need no query for them anymore, until local paths of exported or migrated files change
 - Values of requests are read via an own helper, which uses filter_input() with the same filters, so the handlers of requests could be tested
+- Log entries and hints about a not allowed mime type link the setting of the allowed mime types, which is highlighted on the settings page
 
 ### Fixed
 

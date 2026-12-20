@@ -1545,7 +1545,7 @@ class Export extends Tools_Base {
 		// bail if mime is not allowed.
 		if ( ! $external_file_obj->is_mime_type_allowed() ) {
 			// log this event.
-			Log::get_instance()->create( __( 'Given file uses a mime type, not allowed according to the plugin settings.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'error' );
+			Log::get_instance()->create( __( 'Given file uses a mime type, not allowed according to the plugin settings.', 'external-files-in-media-library' ) . Helper::get_allowed_mime_types_hint(), $external_file_obj->get_url( true ), 'error' );
 
 			// do nothing more.
 			return false;

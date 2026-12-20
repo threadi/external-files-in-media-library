@@ -149,7 +149,7 @@ class Admin {
 		$transient_obj->set_dismissible_days( 14 );
 		$transient_obj->set_name( 'eml_missing_mime_types' );
 		/* translators: %1$s will be replaced by the URL for the plugin configuration. */
-		$transient_obj->set_message( sprintf( __( '<strong>External files could not be used as no mime-types are allowed.</strong> Go to <a href="%1$s">Settings</a> to choose mime-types you want to use.', 'external-files-in-media-library' ), esc_url( Helper::get_config_url() ) ) );
+		$transient_obj->set_message( sprintf( __( '<strong>External files could not be used as no mime-types are allowed.</strong> Go to <a href="%1$s">Settings</a> to choose mime-types you want to use.', 'external-files-in-media-library' ), esc_url( Settings::get_instance()->get_setting_url( 'eml_allowed_mime_types', 'eml_general' ) ) ) );
 		$transient_obj->set_type( 'error' );
 		$transient_obj->save();
 	}

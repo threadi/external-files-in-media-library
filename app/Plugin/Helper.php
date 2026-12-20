@@ -424,6 +424,19 @@ class Helper {
 		return $value;
 	}
 	/**
+	 * Return the hint with the link to the setting of the allowed mime types, for messages about a not allowed mime
+	 * type (e.g. in the log). It starts with a space to append it to the message.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	public static function get_allowed_mime_types_hint(): string {
+		/* translators: %1$s will be replaced by the URL of the setting. */
+		return ' ' . sprintf( __( 'You can allow it <a href="%1$s">in the settings</a>.', 'external-files-in-media-library' ), esc_url( Settings::get_instance()->get_setting_url( 'eml_allowed_mime_types', 'eml_general' ) ) );
+	}
+
+	/**
 	 * Return the allowed mime types.
 	 *
 	 * @return array<string>
