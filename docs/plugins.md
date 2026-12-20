@@ -45,12 +45,16 @@ external directory, you could choose it in the settings of the synchronization: 
 | Folders | folder | folder |
 | iFolders | folder | folder |
 | Media Library Assistant | category and tag | category and tag |
+| MediaCommander | folder | folder |
 | Media Library Organizer | category | category |
 | NextGEN Gallery | – | gallery |
 | Real Media Library (Lite) | folder | folder |
 | Robo Gallery | – | gallery |
 
 In the lists of Download List with Icons, external files get the attribute `rel="external"`.
+
+MediaCommander shows only the folders of the media library, which you could use: with personal folders only your own
+folders. For external files, its button to replace the file is hidden, as it would overwrite the local file.
 
 ## Image optimizers and modern image formats
 

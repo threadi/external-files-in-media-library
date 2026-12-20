@@ -100,9 +100,11 @@ Ordner-Plugin dem Ordner ihres Unterverzeichnisses zugeordnet, unterhalb des fü
 (oder auf der obersten Ebene, wenn keiner gewählt ist). Fehlende Ordner werden angelegt. Die Option erscheint, wenn ein
 unterstütztes Ordner-Plugin aktiv ist, und wirkt nur, wenn Unterverzeichnisse synchronisiert werden.
 
-* Unterstützt: FileBird, CatFolders, Folders, Folderly, Media Library Organizer, Media Library Assistant und Enhanced
-  Media Library. Real Media Library nur in einer Version mit Unterordnern (die Lite-Version unterstützt sie nicht).
-  iFolders wird nicht unterstützt.
+* Unterstützt: FileBird, CatFolders, Folders, Folderly, MediaCommander, Media Library Organizer, Media Library
+  Assistant und Enhanced Media Library. Real Media Library nur in einer Version mit Unterordnern (die Lite-Version
+  unterstützt sie nicht). iFolders wird nicht unterstützt.
+* MediaCommander legt die Ordner mit dem Besitzer des gewählten Ordners an. Ohne gewählten Ordner entstehen sie auf der
+  obersten Ebene: bei persönlichen Ordnern nur, wenn die Synchronisierung mit einem Benutzer läuft, nicht per Cron.
 * Bei Plugins mit mehreren Kategorien pro externer Quelle (Folderly, Media Library Organizer, Media Library Assistant,
   Enhanced Media Library) wird die Struktur nur genutzt, wenn genau eine Kategorie gewählt ist.
 * Die Ordner werden pro externer Quelle gespeichert: Sie werden bei der nächsten Synchronisierung wiedergefunden, auch

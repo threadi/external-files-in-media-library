@@ -6,6 +6,7 @@
 
 - Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
 - Added option to synchronize external sources without processing in the background: each synchronization imports all files in one request (disabled by default)
+- Added support for the folder plugin MediaCommander: import and synchronization in a chosen folder and the folder structure of subdirectories
 - Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size`, `efml_listed_file_not_loaded`, `efml_statistics_batch_size`, `efml_sync_run_timeout`, `efml_sync_lock_timeout` and `efml_import_run_max_attempts`
 
 ### Changed

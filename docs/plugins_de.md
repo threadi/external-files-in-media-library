@@ -46,12 +46,16 @@ externen Verzeichnisses wählst du sie in den Einstellungen der Synchronisierung
 | Folders | Ordner | Ordner |
 | iFolders | Ordner | Ordner |
 | Media Library Assistant | Kategorie und Schlagwort | Kategorie und Schlagwort |
+| MediaCommander | Ordner | Ordner |
 | Media Library Organizer | Kategorie | Kategorie |
 | NextGEN Gallery | – | Galerie |
 | Real Media Library (Lite) | Ordner | Ordner |
 | Robo Gallery | – | Galerie |
 
 In den Listen von Download List with Icons bekommen externe Dateien das Attribut `rel="external"`.
+
+MediaCommander zeigt nur die Ordner der Mediathek, die du nutzen darfst: bei persönlichen Ordnern nur deine eigenen.
+Für externe Dateien ist sein Button zum Ersetzen der Datei ausgeblendet, da er die lokale Datei überschreiben würde.
 
 ## Bildoptimierer und moderne Bildformate
 

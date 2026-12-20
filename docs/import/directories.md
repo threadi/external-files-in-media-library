@@ -94,9 +94,11 @@ the folder of its subdirectory in your folder plugin, below the folder chosen fo
 level, if none is chosen). Missing folders are created. The option is shown, if a supported folder plugin is active,
 and is only used, if subdirectories are synchronized.
 
-* Supported: FileBird, CatFolders, Folders, Folderly, Media Library Organizer, Media Library Assistant and Enhanced Media
-  Library. Real Media Library only in a version with subfolders (the Lite version does not support them). iFolders is
-  not supported.
+* Supported: FileBird, CatFolders, Folders, Folderly, MediaCommander, Media Library Organizer, Media Library Assistant
+  and Enhanced Media Library. Real Media Library only in a version with subfolders (the Lite version does not support
+  them). iFolders is not supported.
+* MediaCommander creates the folders with the owner of the chosen folder. Without chosen folder they are created on the
+  top level: with personal folders only if the synchronization runs with a user, not via cron.
 * For plugins with multiple categories per external source (Folderly, Media Library Organizer, Media Library Assistant,
   Enhanced Media Library) the structure is only used, if exactly one category is chosen.
 * The folders are saved per external source: they are found again during the next synchronization, also if you have
