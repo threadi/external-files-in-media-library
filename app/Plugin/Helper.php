@@ -84,7 +84,8 @@ class Helper {
 	 * @return string
 	 */
 	public static function get_log_url( string $url = '' ): string {
-		return Settings::get_instance()->get_url( 'eml_logs', '', $url );
+		// without credentials in the URL, as they must not be part of links (and are not saved in the log).
+		return Settings::get_instance()->get_url( 'eml_logs', '', self::mask_credentials_in_url( $url ) );
 	}
 
 	/**
@@ -1403,7 +1404,29 @@ class Helper {
 	 * @return string
 	 */
 	public static function mask_credentials_in_url( string $url ): string {
-		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/@\s]+@#i', '$1', $url );
+		// remove everything up to the last "@" before the path, the query or the fragment, as passwords could contain
+		// an "@", too.
+		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/?\#\s]*@#i', '$1', $url );
+	}
+
+	/**
+	 * Remove the credentials from all URLs in the given text (e.g. in the text of a log entry, which could contain
+	 * URLs in HTML).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $text The text.
+	 *
+	 * @return string
+	 */
+	public static function mask_credentials_in_text( string $text ): string {
+		// bail if the text could not contain a URL with credentials.
+		if ( ! str_contains( $text, '://' ) || ! str_contains( $text, '@' ) ) {
+			return $text;
+		}
+
+		// remove them from each URL: the credentials end before the path and never contain quotes or HTML.
+		return (string) preg_replace( '#([a-z][a-z0-9+.\-]*://)[^/?\#\s"\'<>]*@#i', '$1', $text );
 	}
 
 	/**

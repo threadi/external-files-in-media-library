@@ -26,6 +26,8 @@
 - Marks, icons, the help tab in the settings, the switches in the list of external sources and focus outlines use the color of the admin color scheme; states use the colors of WordPress
 - Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
 - The list of external sources loads the files exported to an external source only once per request
+- The amount of new errors in the log is only counted, if a new error has been logged since the user has viewed the log, instead of a query on each page of the backend
+- The log is cleaned from old entries at most once per hour instead of after each new entry
 
 ### Fixed
 
@@ -72,6 +74,8 @@
 - Fixed dialog after "Now" in the list of external sources, which said "Synchronization has been executed", also if the synchronization continues in the background, is already running, or its progress has been requested before the synchronization started
 - Fixed deletion of exported files, which did not exist anymore on the external source (in a local directory, on an FTP server or in DropBox): they are treated as deleted, instead of being tried again via the queue until it asked for their deletion by hand
 - Fixed switch of external files to local hosting, which could lose the local file without notice (e.g. if its copy in the temporary directory failed): the temporary attachment is deleted without the files, and the switch fails with the file staying external, if the local file is missing at its end
+- Fixed credentials in URLs (e.g. "ftp://user:password@example.com/"), which were saved in the log, in its texts and in its CSV-file: they are removed before saving, the update removes them from existing entries
+- Fixed amount of new errors in the log, which stayed hidden after the log has been emptied
 
 ## [6.1.0] - 05.12.2026
 

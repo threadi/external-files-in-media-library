@@ -49,6 +49,20 @@ class Update {
 	public const OPTION_METADATA_FILE = 'efml_update_metadata_file_last_id';
 
 	/**
+	 * Name of the event in WP-Cron, which continues the removal of credentials in URLs of the log.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const CRON_LOG_CREDENTIALS = 'efml_update_log_credentials';
+
+	/**
+	 * Name of the option with the last ID of a log entry, whose URLs have been checked (only while it runs).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const OPTION_LOG_CREDENTIALS = 'efml_update_log_credentials_last_id';
+
+	/**
 	 * Instance of this object.
 	 *
 	 * @var ?Update
@@ -88,6 +102,7 @@ class Update {
 	public function init(): void {
 		add_action( 'init', array( $this, 'run' ), 20 );
 		add_action( self::CRON_METADATA_FILE, array( $this, 'continue_metadata_file_migration' ) );
+		add_action( self::CRON_LOG_CREDENTIALS, array( $this, 'continue_log_credentials_removal' ) );
 	}
 
 	/**
@@ -573,6 +588,88 @@ class Update {
 		// remove the URLs on the external sources from the metadata of external files (continued via WP-Cron, if
 		// it does not fit into this request).
 		$this->migrate_metadata_file( 10 );
+
+		// remove the credentials in URLs of the log (continued via WP-Cron, if it does not fit into this request).
+		$this->remove_credentials_from_log( 5 );
+	}
+
+	/**
+	 * Remove the credentials in the URLs of the saved log entries (e.g. "ftp://user:password@example.com/").
+	 *
+	 * Versions before 6.2.0 saved them in the log. If the time is not sufficient, the removal is continued via
+	 * WP-Cron. It could run again at any time, entries without credentials stay unchanged.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $time_limit The time in seconds for this part.
+	 *
+	 * @return bool True if the removal is complete.
+	 */
+	public function remove_credentials_from_log( int $time_limit = 20 ): bool {
+		global $wpdb;
+
+		// bail if the table of the log does not exist.
+		if ( ! Helper::is_table_available( 'eml_logs' ) ) {
+			delete_option( self::OPTION_LOG_CREDENTIALS );
+			wp_clear_scheduled_hook( self::CRON_LOG_CREDENTIALS );
+			return true;
+		}
+
+		// get the time until which this part could run.
+		$deadline = microtime( true ) + $time_limit;
+
+		// get the last checked ID.
+		$last_id = absint( get_option( self::OPTION_LOG_CREDENTIALS, 0 ) );
+
+		// search the entries, which could contain a URL with credentials (checked exactly below).
+		$pattern = '%' . $wpdb->esc_like( '://' ) . '%' . $wpdb->esc_like( '@' ) . '%';
+		$limit   = 100;
+		do {
+			$entries = $wpdb->get_results( $wpdb->prepare( 'SELECT `id`, `log`, `url` FROM %i WHERE `id` > %d AND ( `url` LIKE %s OR `log` LIKE %s ) ORDER BY `id` ASC LIMIT %d', array( $wpdb->prefix . 'eml_logs', $last_id, $pattern, $pattern, $limit ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( ! is_array( $entries ) ) {
+				$entries = array();
+			}
+
+			foreach ( $entries as $entry ) {
+				// continue later, if the time is over.
+				if ( microtime( true ) >= $deadline ) {
+					update_option( self::OPTION_LOG_CREDENTIALS, $last_id, false );
+					if ( ! wp_next_scheduled( self::CRON_LOG_CREDENTIALS ) ) {
+						wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_LOG_CREDENTIALS );
+					}
+					return false;
+				}
+
+				// remember the position.
+				$last_id = absint( $entry['id'] );
+
+				// remove the credentials and save the entry, if it has been changed.
+				$data = array(
+					'url' => Helper::mask_credentials_in_url( (string) $entry['url'] ),
+					'log' => Helper::mask_credentials_in_text( (string) $entry['log'] ),
+				);
+				if ( $data['url'] !== $entry['url'] || $data['log'] !== $entry['log'] ) {
+					$wpdb->update( $wpdb->prefix . 'eml_logs', $data, array( 'id' => $last_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				}
+			}
+			$found = count( $entries );
+		} while ( $limit === $found );
+
+		// the removal is complete.
+		delete_option( self::OPTION_LOG_CREDENTIALS );
+		wp_clear_scheduled_hook( self::CRON_LOG_CREDENTIALS );
+		return true;
+	}
+
+	/**
+	 * Continue the removal of credentials in URLs of the log via WP-Cron.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return void
+	 */
+	public function continue_log_credentials_removal(): void {
+		$this->remove_credentials_from_log();
 	}
 
 	/**
@@ -654,14 +751,19 @@ class Update {
 	}
 
 	/**
-	 * Plan the event to continue the migration of the metadata again, if it is not complete (e.g. after the
-	 * activation of this plugin).
+	 * Plan the events to continue the migration of the metadata and the removal of credentials in URLs of the log
+	 * again, if they are not complete (e.g. after the activation of this plugin).
 	 *
 	 * @since 6.2.0 Available since 6.2.0.
 	 *
 	 * @return void
 	 */
 	public function resume_metadata_file_migration(): void {
+		// plan the event of the removal of credentials in URLs of the log, if it waits.
+		if ( false !== get_option( self::OPTION_LOG_CREDENTIALS, false ) && ! wp_next_scheduled( self::CRON_LOG_CREDENTIALS ) ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_LOG_CREDENTIALS );
+		}
+
 		// bail if no migration waits.
 		if ( false === get_option( self::OPTION_METADATA_FILE, false ) ) {
 			return;

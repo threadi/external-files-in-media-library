@@ -422,6 +422,7 @@ class Uninstall {
 			'eml_schedules',
 			'efml_admin_id',
 			Update::OPTION_METADATA_FILE,
+			Update::OPTION_LOG_CREDENTIALS,
 		);
 		foreach ( $options as $option ) {
 			delete_option( $option );

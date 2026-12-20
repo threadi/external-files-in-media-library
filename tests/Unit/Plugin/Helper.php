@@ -429,5 +429,25 @@ class Helper extends externalFilesTests {
 		$this->assertSame( 'https://example.com/file.pdf', $helper::mask_credentials_in_url( 'https://example.com/file.pdf' ) );
 		$this->assertSame( 'https://example.com/a@b.pdf', $helper::mask_credentials_in_url( 'https://example.com/a@b.pdf' ) );
 		$this->assertSame( '', $helper::mask_credentials_in_url( '' ) );
+
+		// a password with "@" is removed completely, an "@" in the query or the fragment is kept.
+		$this->assertSame( 'ftp://example.com/file.pdf', $helper::mask_credentials_in_url( 'ftp://user:p@ss@example.com/file.pdf' ) );
+		$this->assertSame( 'sftp://example.com:22', $helper::mask_credentials_in_url( 'sftp://user:secret@example.com:22' ) );
+		$this->assertSame( 'https://example.com?mail=a@b.de', $helper::mask_credentials_in_url( 'https://example.com?mail=a@b.de' ) );
+		$this->assertSame( 'https://example.com#a@b', $helper::mask_credentials_in_url( 'https://example.com#a@b' ) );
+	}
+
+	/**
+	 * Test the removal of credentials from all URLs in a text.
+	 *
+	 * @return void
+	 */
+	public function test_mask_credentials_in_text(): void {
+		$helper = \ExternalFilesInMediaLibrary\Plugin\Helper::class;
+		$this->assertSame( 'File <em>ftp://example.com/a.pdf</em> and <a href="https://example.com/x">link</a>.', $helper::mask_credentials_in_text( 'File <em>ftp://user:secret@example.com/a.pdf</em> and <a href="https://u:p@ss@example.com/x">link</a>.' ) );
+
+		// e-mail addresses and "@" in paths stay unchanged.
+		$this->assertSame( 'Write to info@example.com about https://example.com/a@b.pdf', $helper::mask_credentials_in_text( 'Write to info@example.com about https://example.com/a@b.pdf' ) );
+		$this->assertSame( 'No URL here.', $helper::mask_credentials_in_text( 'No URL here.' ) );
 	}
 }
