@@ -93,6 +93,11 @@
 - Fixed dimensions of the sizes of external images without proxy: they are calculated from the original like WordPress does it (cropped or proportional, also for the sizes of themes and other plugins), the size "full" returns the dimensions of the original instead of 0 x 0
 - Fixed temporary files of imports from FTP and SFTP servers, which were not deleted, if the files remain external
 - Fixed warning during the import of images without caption in their metadata
+- Fixed sizes of external images via the proxy: cropped sizes (e.g. the thumbnail) were scaled instead of cropped, the sizes of themes and other plugins delivered the original image and the height of the sizes was missing
+- Fixed temporary files of imports of images with proxy, which were not deleted
+- Fixed sizes of external images via the proxy with another output format of the image editor (e.g. WebP via other plugins): they were created again on each request
+- Fixed sizes of external images via the proxy, which parallel requests created at the same time, and sizes of the central media library of a network, which removed the cache of the file in the websites
+- Fixed sizes of external images via the proxy in the media library: the grid, the details and the list view use the sizes like for local images (e.g. the cropped thumbnail instead of the scaled original), as the sizes are chosen like WordPress chooses them
 - Fixed request of the DropBox account infos during each request (also in the frontend and for AJAX requests) of users with access to DropBox, if DropBox is connected for the website: they are loaded only for the output in the settings
 
 ## [6.1.0] - 05.12.2026

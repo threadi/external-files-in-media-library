@@ -563,6 +563,42 @@ class Helper {
 	}
 
 	/**
+	 * Save the image of the given image editor in the given format, also if another plugin changes the output format
+	 * of the image editor (e.g. to WebP via the hook "image_editor_output_format").
+	 *
+	 * The proxy finds the sizes of an image by the file extension of the image and delivers them with its mime type,
+	 * so they must have its format.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param \WP_Image_Editor $editor    The image editor.
+	 * @param string           $file      The absolute path of the file.
+	 * @param string           $mime_type The mime type of the file.
+	 *
+	 * @return array<string,mixed>|WP_Error The data of the saved file or an error.
+	 */
+	public static function save_image_in_its_format( \WP_Image_Editor $editor, string $file, string $mime_type ): array|WP_Error {
+		// remove the change of the format for this mime type.
+		$keep_format = static function ( mixed $formats ) use ( $mime_type ): mixed {
+			if ( is_array( $formats ) ) {
+				unset( $formats[ $mime_type ] );
+			}
+			return $formats;
+		};
+		add_filter( 'image_editor_output_format', $keep_format, PHP_INT_MAX );
+
+		try {
+			// save the image.
+			$result = $editor->save( $file, '' !== $mime_type ? $mime_type : null );
+		} finally {
+			remove_filter( 'image_editor_output_format', $keep_format, PHP_INT_MAX );
+		}
+
+		// return the result.
+		return $result;
+	}
+
+	/**
 	 * Generate a sizes' filename.
 	 *
 	 * @param string $filename The original filename.

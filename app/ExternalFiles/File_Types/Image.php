@@ -118,8 +118,9 @@ class Image extends File_Types_Base {
 		// get WP Filesystem-handler.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
-		// get the temporary file.
-		$tmp_file = $protocol_handler->get_temp_file( $external_file_obj->get_url( true ), $wp_filesystem );
+		// get the temporary file: the one of the import, if it exists, otherwise it is loaded now.
+		$import_file = $external_file_obj->get_temp_file();
+		$tmp_file    = '' !== $import_file ? $import_file : $protocol_handler->get_temp_file( $external_file_obj->get_url( true ), $wp_filesystem );
 
 		// bail if no tmp file returned.
 		if ( ! is_string( $tmp_file ) ) {
@@ -128,6 +129,13 @@ class Image extends File_Types_Base {
 
 		// create the image meta data.
 		$image_meta = wp_create_image_subsizes( $tmp_file, $external_file_obj->get_id() );
+
+		// delete the files, which WordPress has created beside the temporary file (the sizes and a scaled image),
+		// and the temporary file, if it has been loaded here: the proxy creates the sizes itself.
+		$this->delete_files_beside( $tmp_file, $image_meta );
+		if ( '' === $import_file ) {
+			wp_delete_file( $tmp_file );
+		}
 
 		// set the URL, which this website uses for the file, as file (not the URL on the external source, as the
 		// metadata is part of public outputs, e.g. "media_details" in the REST API).
@@ -142,6 +150,31 @@ class Image extends File_Types_Base {
 
 		// save the resulting image-data.
 		$this->save_metadata( $external_file_obj, $image_meta );
+	}
+
+	/**
+	 * Delete the files, which WordPress has created beside the given temporary image: its sizes and its scaled image.
+	 *
+	 * @param string              $tmp_file   The temporary image.
+	 * @param array<string,mixed> $image_meta The metadata, which WordPress has created for it.
+	 *
+	 * @return void
+	 */
+	private function delete_files_beside( string $tmp_file, array $image_meta ): void {
+		// get the directory of the temporary file.
+		$directory = trailingslashit( dirname( $tmp_file ) );
+
+		// the files of the sizes.
+		foreach ( (array) ( $image_meta['sizes'] ?? array() ) as $size_data ) {
+			if ( is_array( $size_data ) && ! empty( $size_data['file'] ) && is_string( $size_data['file'] ) ) {
+				wp_delete_file( $directory . wp_basename( $size_data['file'] ) );
+			}
+		}
+
+		// the scaled image of large images.
+		if ( ! empty( $image_meta['original_image'] ) && ! empty( $image_meta['file'] ) && is_string( $image_meta['file'] ) && wp_basename( $image_meta['file'] ) !== wp_basename( $tmp_file ) ) {
+			wp_delete_file( $directory . wp_basename( $image_meta['file'] ) );
+		}
 	}
 
 	/**

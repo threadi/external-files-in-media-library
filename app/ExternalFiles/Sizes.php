@@ -1463,7 +1463,7 @@ class Sizes {
 		if ( is_wp_error( $editor->resize( $width, $height, $crop ) ) ) {
 			return false;
 		}
-		if ( ! is_array( $editor->save( $cache_file ) ) ) {
+		if ( ! is_array( Helper::save_image_in_its_format( $editor, $cache_file, $external_file_obj->get_mime_type() ) ) ) {
 			return false;
 		}
 

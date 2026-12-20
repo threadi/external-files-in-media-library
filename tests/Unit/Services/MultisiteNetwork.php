@@ -748,6 +748,36 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that a size, which the proxy creates for an external image of the central media library (e.g. when a
+	 * visitor loads it), is no change of the file for the websites: they keep their cache.
+	 *
+	 * @return void
+	 */
+	public function test_proxy_size_in_central_media_library_is_no_change_of_the_file(): void {
+		update_option( 'eml_images_mode', 'external' );
+		update_option( 'eml_images_proxy', 1 );
+
+		// an external image of the central media library in the cache of the proxy.
+		$central_id        = $this->add_image( $this->central, 'example-red.jpg' );
+		$external_file_obj = Files::get_instance()->get_file( $central_id );
+		$external_file_obj->set_url( 'https://example.com/efml-central-proxy.jpg' );
+		$external_file_obj->set_mime_type( 'image/jpeg' );
+		$external_file_obj->set_availability( true );
+		$external_file_obj->set_is_local_saved( false );
+		$this->assertTrue( $external_file_obj->get_file_type_obj()->is_proxy_enabled() );
+		wp_mkdir_p( dirname( $external_file_obj->get_cache_file() ) );
+		copy( trailingslashit( TESTS_PLUGIN_DIR ) . 'tests/Data/live-example.jpg', $external_file_obj->get_cache_file() );
+		Propagation::get_instance()->process();
+
+		// the proxy creates a size.
+		$this->assertIsArray( @wp_get_attachment_image_src( $central_id, 'medium' ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+		// the websites get no change of the file.
+		$updates = ( new \ReflectionProperty( Propagation::class, 'updates' ) )->getValue( Propagation::get_instance() );
+		$this->assertFalse( $updates[ $this->central ][ $central_id ] ?? false );
+	}
+
+	/**
 	 * Test the migration of the origin of uploads, which have been exported before the origin has been saved.
 	 *
 	 * @return void

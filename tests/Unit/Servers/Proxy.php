@@ -39,12 +39,16 @@ class Proxy extends externalFilesTests {
 	 * Import the given file of a new directory on the server as external file.
 	 *
 	 * @param string $filename The file name.
+	 * @param string $source   The absolute path of another content for the file (optional).
 	 *
 	 * @return File
 	 */
-	private function import( string $filename ): File {
+	private function import( string $filename, string $source = '' ): File {
 		$this->server    = TestServers::get( 'http', $this );
 		$this->directory = TestServers::create_directory( $this->server );
+		if ( '' !== $source ) {
+			copy( $source, $this->get_server_path( $filename ) );
+		}
 		$url             = TestServers::get_url( $this->server, '/files' . $this->directory . $filename );
 		$this->assertTrue( @Import::get_instance()->add_url( $url ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 
@@ -101,11 +105,11 @@ class Proxy extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_sized_images_are_cached_and_deleted(): void {
-		$external_file_obj = $this->import( 'example-red.jpg' );
+		$external_file_obj = $this->import( 'example-red.jpg', trailingslashit( TESTS_PLUGIN_DIR ) . 'tests/Data/live-example.jpg' );
 		$attachment_id     = $external_file_obj->get_id();
 		$cache_file        = $external_file_obj->get_cache_file();
 
-		// request a smaller size.
+		// request a smaller size (the image of 800 x 600 pixel has a thumbnail, which is used for it).
 		$this->assertIsArray( @wp_get_attachment_image_src( $attachment_id, array( 32, 32 ) ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		$sized_files = glob( str_replace( '.jpg', '-*x*.jpg', $cache_file ) );
 		$this->assertNotEmpty( $sized_files );

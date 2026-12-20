@@ -44,6 +44,12 @@ class Files {
 	public const ABILITY_CATEGORY = 'efml';
 
 	/**
+	 * The beginning of the name of the option, which locks the creation of sizes of an image by the proxy (with the
+	 * attachment ID).
+	 */
+	public const SIZES_LOCK_OPTION = 'efml_proxy_sizes_lock_';
+
+	/**
 	 * Instance of actual object.
 	 *
 	 * @var Files|null
@@ -1144,145 +1150,352 @@ class Files {
 			return $this->get_size_without_proxy( $external_file_obj, $size );
 		}
 
-		// if requested size is a string, get its sizes.
-		if ( is_string( $size ) ) {
-			$size = array(
-				absint( get_option( $size . '_size_w' ) ),
-				absint( get_option( $size . '_size_h' ) ),
-			);
-		}
-
 		// bail if file is locally saved.
 		if ( $external_file_obj->is_locally_saved() ) {
 			return $result;
 		}
 
 		// get image data.
-		$image_data = (array) wp_get_attachment_metadata( absint( $attachment_id ) );
-
-		// if image data is empty, create the array manually.
-		if ( empty( $image_data['sizes'] ) && empty( $image_data['width'] ) && empty( $image_data['height'] ) ) {
-			$image_data = array(
-				'sizes'  => array(),
-				'width'  => 0,
-				'height' => 0,
-			);
+		$image_data = wp_get_attachment_metadata( absint( $attachment_id ) );
+		if ( ! is_array( $image_data ) ) {
+			$image_data = array();
+		}
+		if ( empty( $image_data['sizes'] ) ) {
+			$image_data['sizes'] = array();
 		}
 
-		// make sure that width and height are set.
-		$image_data = array_merge(
-			array(
-				'width'  => 0,
-				'height' => 0,
-			),
-			$image_data
+		// get the dimensions of the original (from the cached file, if they are not in the metadata).
+		$width  = absint( $image_data['width'] ?? 0 );
+		$height = absint( $image_data['height'] ?? 0 );
+		if ( ( 0 === $width || 0 === $height ) && file_exists( $external_file_obj->get_cache_file() ) ) {
+			$original_size = wp_getimagesize( $external_file_obj->get_cache_file() );
+			if ( is_array( $original_size ) ) {
+				$width  = absint( $original_size[0] );
+				$height = absint( $original_size[1] );
+			}
+		}
+
+		// the original, with its dimensions constrained like WordPress does it for the requested size.
+		list( $original_width, $original_height ) = image_constrain_size_for_editor( $width, $height, $size );
+		$original                                 = array(
+			$external_file_obj->get_url(),
+			absint( $original_width ),
+			absint( $original_height ),
+			false,
 		);
 
-		// bail if both sizes are 0.
-		if ( 0 === $size[0] && 0 === $size[1] ) {
-			// set return-array so that WP won't generate an image for it.
-			return array(
-				$external_file_obj->get_url(),
-				absint( $image_data['width'] ),
-				absint( $image_data['height'] ),
-				false,
-			);
+		// bail if the dimensions of the original are unknown.
+		if ( 0 === $width || 0 === $height ) {
+			return $original;
 		}
 
-		// get the key for this size in the meta-data before the size is changed below.
-		$size_key = $size[0] . 'x' . $size[1];
+		// get the size of the image, which WordPress would use for the request (like for local images): the original
+		// is used for "full", unknown sizes and sizes, which are not smaller than the original.
+		$requested = $this->get_intermediate_size( $width, $height, $size );
+		if ( empty( $requested ) ) {
+			return $original;
+		}
+		$new_width  = $requested['new_width'];
+		$new_height = $requested['new_height'];
 
-		// generate the filename for the thumb.
-		$generated_filename = Helper::generate_sizes_filename( basename( $external_file_obj->get_cache_file() ), $size[0], $size[1], $external_file_obj->get_file_extension() );
+		// the key and the file names of the size use its dimensions.
+		$size_key           = $new_width . 'x' . $new_height;
+		$generated_filename = Helper::generate_sizes_filename( basename( $external_file_obj->get_cache_file() ), $new_width, $new_height, $external_file_obj->get_file_extension() );
+		$public_filename    = Helper::generate_sizes_filename( basename( $external_file_obj->get_url() ), $new_width, $new_height, $external_file_obj->get_file_extension() );
+		$public_url         = trailingslashit( get_home_url() ) . Proxy::get_instance()->get_slug() . '/' . $public_filename;
+		$cache_directory    = Proxy::get_instance()->get_cache_directory();
 
-		// the public filename.
-		$public_filename = Helper::generate_sizes_filename( basename( $external_file_obj->get_url() ), $size[0], $size[1], $external_file_obj->get_file_extension() );
-
-		// get WP_Filesystem.
-		$wp_filesystem = Helper::get_wp_filesystem();
-
-		// use the already existing thumb.
-		if ( ! empty( $image_data['sizes'][ $size_key ] ) && $wp_filesystem->exists( Proxy::get_instance()->get_cache_directory() . $generated_filename ) ) {
+		// use the already existing size.
+		if ( ! empty( $image_data['sizes'][ $size_key ] ) && Helper::get_wp_filesystem()->exists( $cache_directory . $generated_filename ) ) {
 			// log the event.
 			/* translators: %1$s will be replaced by the image sizes. */
-			Log::get_instance()->create( sprintf( __( 'Loading the thumb from cache for %1$s', 'external-files-in-media-library' ), $size[0] . 'x' . $size[1] ), $external_file_obj->get_url( true ), 'info', 2 );
+			Log::get_instance()->create( sprintf( __( 'Loading the thumb from cache for %1$s', 'external-files-in-media-library' ), $size_key ), $external_file_obj->get_url( true ), 'info', 2 );
 
-			// return the thumb with the same sizes as they are returned for a new generated thumb
-			// (for squared sizes the height is set to 0 to prevent scaled images, see below).
-			return array(
-				trailingslashit( get_home_url() ) . Proxy::get_instance()->get_slug() . '/' . $public_filename,
-				absint( $size[0] ),
-				$size[0] === $size[1] ? 0 : absint( $size[1] ),
-				false,
-			);
+			// return it with its dimensions.
+			return $this->get_size_result( $public_url, absint( $image_data['sizes'][ $size_key ]['width'] ), absint( $image_data['sizes'][ $size_key ]['height'] ), $size );
 		}
 
-		// get image editor as object.
-		$image_editor = wp_get_image_editor( $external_file_obj->get_cache_file() );
-
-		// on error return the original image.
-		if ( is_wp_error( $image_editor ) ) {
-			// set return-array so that WP won't generate an image for it.
-			return array(
-				$external_file_obj->get_url(),
-				absint( $image_data['width'] ),
-				absint( $image_data['height'] ),
-				false,
-			);
+		// use the original, while another request creates a size of this image (e.g. parallel requests of visitors),
+		// so they do not overwrite their metadata.
+		if ( ! $this->lock_sizes( absint( $attachment_id ) ) ) {
+			return $original;
 		}
 
-		/**
-		 * Generate the requested thumb and save it in metadata for the image.
-		 */
+		try {
+			// get image editor as object.
+			$image_editor = wp_get_image_editor( $external_file_obj->get_cache_file() );
 
-		// if sizes are the same, set height to 0 to prevent scaled images.
-		if ( $size[0] === $size[1] ) {
-			$size[1] = 0;
+			// on error return the original image.
+			if ( is_wp_error( $image_editor ) ) {
+				return $original;
+			}
+
+			// resize the image like WordPress does it for the size (cropped or proportional).
+			if ( is_wp_error( $image_editor->resize( $requested['width'], $requested['height'], $requested['crop'] ) ) ) {
+				return $original;
+			}
+
+			// save the resized image in the format of the original and get its data.
+			$new_image_data = Helper::save_image_in_its_format( $image_editor, $cache_directory . $generated_filename, $external_file_obj->get_mime_type() );
+
+			// bail if result is not an array.
+			if ( ! is_array( $new_image_data ) ) {
+				return $original;
+			}
+
+			// get the actual metadata, as another request could have changed them in the meantime.
+			$image_data = wp_get_attachment_metadata( absint( $attachment_id ), true );
+			if ( ! is_array( $image_data ) ) {
+				$image_data = array();
+			}
+
+			// add the file entry, if it is missing: the URL, which this website uses for the file (not the URL on the
+			// external source, as the metadata is part of public outputs).
+			if ( ! isset( $image_data['file'] ) ) {
+				$image_data['file'] = $external_file_obj->get_url();
+			}
+
+			// remove the path from the resized image data.
+			unset( $new_image_data['path'] );
+
+			// replace the filename in the resized image data with the public filename we use in our proxy.
+			$new_image_data['file'] = $public_filename;
+
+			// save the size in the metadata: without the hooks of the metadata, as this is only a size in the cache of
+			// the proxy, which is created e.g. for a visitor, and no change of the file (otherwise e.g. the websites of
+			// a network would remove their cache of the file).
+			$image_data['sizes'][ $size_key ] = $new_image_data;
+			update_post_meta( absint( $attachment_id ), '_wp_attachment_metadata', $image_data );
+		} finally {
+			$this->unlock_sizes( absint( $attachment_id ) );
 		}
-
-		// resize the image.
-		$image_editor->resize( absint( $size[0] ), absint( $size[1] ) );
-
-		// save the resized image and get its data.
-		$new_image_data = $image_editor->save( Proxy::get_instance()->get_cache_directory() . $generated_filename );
-
-		// bail if result is not an array.
-		if ( ! is_array( $new_image_data ) ) {
-			return array(
-				$external_file_obj->get_url(),
-				absint( $image_data['width'] ),
-				absint( $image_data['height'] ),
-				false,
-			);
-		}
-
-		// add the file entry, if it is missing: the URL, which this website uses for the file (not the URL on the
-		// external source, as the metadata is part of public outputs).
-		if ( ! isset( $image_data['file'] ) ) {
-			$image_data['file'] = $external_file_obj->get_url();
-		}
-
-		// remove the path from the resized image data.
-		unset( $new_image_data['path'] );
-
-		// replace the filename in the resized image data with the public filename we use in our proxy.
-		$new_image_data['file'] = $public_filename;
-
-		// update the meta data.
-		$image_data['sizes'][ $size_key ] = $new_image_data;
-		wp_update_attachment_metadata( absint( $attachment_id ), $image_data );
 
 		// log the event.
 		/* translators: %1$s will be replaced by the image sizes. */
-		Log::get_instance()->create( sprintf( __( 'New thumbnails for size %1$s generated.', 'external-files-in-media-library' ), $size[0] . 'x' . $size[1] ), $external_file_obj->get_url( true ), 'info', 2 );
+		Log::get_instance()->create( sprintf( __( 'New thumbnails for size %1$s generated.', 'external-files-in-media-library' ), $size_key ), $external_file_obj->get_url( true ), 'info', 2 );
 
-		// return the thumb.
+		// return the size with its dimensions.
+		return $this->get_size_result( $public_url, absint( $new_image_data['width'] ), absint( $new_image_data['height'] ), $size );
+	}
+
+	/**
+	 * Return the result of image_downsize() for a size of an image like WordPress returns it for local images: its
+	 * dimensions constrained for the requested size (e.g. 60 x 60 in the list of the media library) and marked as
+	 * intermediate size, so e.g. the media library uses it.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string            $url    The URL of the size.
+	 * @param int               $width  The width of the size.
+	 * @param int               $height The height of the size.
+	 * @param array<int>|string $size   The requested size.
+	 *
+	 * @return array{0: string, 1: int, 2: int, 3: bool}
+	 */
+	private function get_size_result( string $url, int $width, int $height, array|string $size ): array {
+		list( $width, $height ) = image_constrain_size_for_editor( $width, $height, $size );
+		return array( $url, absint( $width ), absint( $height ), true );
+	}
+
+	/**
+	 * Return the sizes, which WordPress creates for an image with the given dimensions: the registered sizes (from
+	 * the settings, the theme and other plugins), which are smaller than the image.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $width  The width of the image.
+	 * @param int $height The height of the image.
+	 *
+	 * @return array<string,array{width: int, height: int, crop: bool|array{string, string}, new_width: int, new_height: int}>
+	 */
+	private function get_sizes_of_image( int $width, int $height ): array {
+		$list = array();
+		foreach ( wp_get_registered_image_subsizes() as $name => $size_data ) {
+			// get the dimensions of the size for this image.
+			$requested = $this->get_requested_dimensions( (string) $name );
+			if ( empty( $requested ) ) {
+				continue;
+			}
+			$dimensions = image_resize_dimensions( $width, $height, $requested['width'], $requested['height'], $requested['crop'] );
+
+			// bail if the size would not be smaller than the image (WordPress creates no file for it).
+			if ( ! is_array( $dimensions ) ) {
+				continue;
+			}
+
+			// add it.
+			$list[ (string) $name ] = array_merge(
+				$requested,
+				array(
+					'new_width'  => absint( $dimensions[4] ),
+					'new_height' => absint( $dimensions[5] ),
+				)
+			);
+		}
+		return $list;
+	}
+
+	/**
+	 * Return the size of an image with the given dimensions, which WordPress would use for the requested size (see
+	 * image_get_intermediate_size()), an empty array for the original.
+	 *
+	 * A name returns its size. Width and height return the smallest size, which is at least as large and has their
+	 * aspect ratio (e.g. the cropped thumbnail for 60 x 60), otherwise the thumbnail, if it is large enough.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int               $width  The width of the image.
+	 * @param int               $height The height of the image.
+	 * @param array<int>|string $size   The requested size.
+	 *
+	 * @return array{width: int, height: int, crop: bool|array{string, string}, new_width: int, new_height: int}|array{}
+	 */
+	private function get_intermediate_size( int $width, int $height, array|string $size ): array {
+		// get the sizes of the image.
+		$sizes = $this->get_sizes_of_image( $width, $height );
+
+		// a size with its name.
+		if ( is_string( $size ) ) {
+			return $sizes[ $size ] ?? array();
+		}
+
+		// get the requested width and height.
+		$max_width  = absint( $size[0] ?? 0 );
+		$max_height = absint( $size[1] ?? 0 );
+
+		// collect the sizes, which could be used, with their area as key.
+		$candidates = array();
+		foreach ( $sizes as $size_data ) {
+			// use a size with exactly these dimensions.
+			if ( $size_data['new_width'] === $max_width && $size_data['new_height'] === $max_height ) {
+				$candidates = array( $size_data['new_width'] * $size_data['new_height'] => $size_data );
+				break;
+			}
+
+			// bail if the size is smaller.
+			if ( $size_data['new_width'] < $max_width || $size_data['new_height'] < $max_height ) {
+				continue;
+			}
+
+			// use it, if it has the same aspect ratio as the request (or as the image, if only one side is requested).
+			$same_ratio = 0 === $max_width || 0 === $max_height ? wp_image_matches_ratio( $size_data['new_width'], $size_data['new_height'], $width, $height ) : wp_image_matches_ratio( $size_data['new_width'], $size_data['new_height'], $max_width, $max_height );
+			if ( $same_ratio && ! isset( $candidates[ $size_data['new_width'] * $size_data['new_height'] ] ) ) {
+				$candidates[ $size_data['new_width'] * $size_data['new_height'] ] = $size_data;
+			}
+		}
+
+		// return the smallest one.
+		if ( ! empty( $candidates ) ) {
+			ksort( $candidates );
+			return (array) reset( $candidates );
+		}
+
+		// otherwise use the thumbnail, if it is large enough.
+		if ( isset( $sizes['thumbnail'] ) && $sizes['thumbnail']['new_width'] >= $max_width && $sizes['thumbnail']['new_width'] >= $max_height ) {
+			return $sizes['thumbnail'];
+		}
+
+		// use the original.
+		return array();
+	}
+
+	/**
+	 * Return the requested dimensions of the given size and whether it is cropped, an empty array for the original
+	 * (the size "full", unknown sizes or sizes without dimensions).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<int>|string $size The requested size: its name or width and height.
+	 *
+	 * @return array{width: int, height: int, crop: bool|array{string, string}}|array{}
+	 */
+	private function get_requested_dimensions( array|string $size ): array {
+		// a size with its dimensions: proportional.
+		if ( is_array( $size ) ) {
+			$width  = absint( $size[0] ?? 0 );
+			$height = absint( $size[1] ?? 0 );
+			$crop   = false;
+		} else {
+			// get the registered sizes (from the settings, the theme and other plugins).
+			$sizes = wp_get_registered_image_subsizes();
+
+			// bail for "full" and unknown sizes.
+			if ( ! isset( $sizes[ $size ] ) ) {
+				return array();
+			}
+
+			// get the dimensions of the size.
+			$width  = absint( $sizes[ $size ]['width'] );
+			$height = absint( $sizes[ $size ]['height'] );
+			$crop   = $sizes[ $size ]['crop'];
+		}
+
+		// bail without dimensions.
+		if ( 0 === $width && 0 === $height ) {
+			return array();
+		}
+
+		// return the dimensions.
 		return array(
-			trailingslashit( get_home_url() ) . Proxy::get_instance()->get_slug() . '/' . $public_filename,
-			$size[0],
-			$size[1],
-			false,
+			'width'  => $width,
+			'height' => $height,
+			'crop'   => $crop,
 		);
+	}
+
+	/**
+	 * Lock the creation of sizes of the given image for this request (the lock expires after one minute, e.g. after a
+	 * timeout of its request).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return bool True if this request may create sizes.
+	 */
+	private function lock_sizes( int $attachment_id ): bool {
+		global $wpdb;
+
+		// get the name of the option.
+		$option = self::SIZES_LOCK_OPTION . $attachment_id;
+
+		// add the lock: this fails, if the option exists already.
+		$suppress = $wpdb->suppress_errors();
+		$inserted = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->options,
+			array(
+				'option_name'  => $option,
+				'option_value' => (string) time(),
+				'autoload'     => 'off',
+			)
+		);
+		$wpdb->suppress_errors( $suppress );
+		if ( 1 === $inserted ) {
+			return true;
+		}
+
+		// bail if the existing lock is valid.
+		$locked_at = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT `option_value` FROM %i WHERE `option_name` = %s', array( $wpdb->options, $option ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( time() - $locked_at < MINUTE_IN_SECONDS ) {
+			return false;
+		}
+
+		// take over the expired lock, if no other request has taken it over in the meantime.
+		return 1 === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET `option_value` = %s WHERE `option_name` = %s AND `option_value` = %s', array( $wpdb->options, (string) time(), $option, (string) $locked_at ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Remove the lock of the creation of sizes of the given image.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	private function unlock_sizes( int $attachment_id ): void {
+		global $wpdb;
+		$wpdb->delete( $wpdb->options, array( 'option_name' => self::SIZES_LOCK_OPTION . $attachment_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
