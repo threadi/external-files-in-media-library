@@ -30,6 +30,7 @@
 - The log is cleaned from old entries at most once per hour instead of after each new entry
 - The option "Delete all data on uninstallation" is named "Delete external files on uninstallation", as it only controls the deletion of the external files: the settings, the logs and the external sources are always deleted; the option to switch external files to local hosting during the uninstallation describes, that the deletion takes precedence
 - The uninstallation deletes the settings of the users with one query per setting instead of loading all users, the list of users in the settings loads only their IDs and names
+- The attachments of local URLs in contents are kept in the object cache, so with a persistent object cache pages need no query for them anymore, until local paths of exported or migrated files change
 
 ### Fixed
 
@@ -78,6 +79,7 @@
 - Fixed switch of external files to local hosting, which could lose the local file without notice (e.g. if its copy in the temporary directory failed): the temporary attachment is deleted without the files, and the switch fails with the file staying external, if the local file is missing at its end
 - Fixed credentials in URLs (e.g. "ftp://user:password@example.com/"), which were saved in the log, in its texts and in its CSV-file: they are removed before saving, the update removes them from existing entries
 - Fixed amount of new errors in the log, which stayed hidden after the log has been emptied
+- Fixed local URLs of exported and migrated files in template parts of block themes (e.g. header and footer), which were not replaced with their actual URLs
 
 ## [6.1.0] - 05.12.2026
 

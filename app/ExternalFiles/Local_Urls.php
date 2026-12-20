@@ -69,6 +69,23 @@ class Local_Urls {
 	public const REDIRECT_PROBE = 'efml-redirect-check.jpg';
 
 	/**
+	 * Group of the object cache for the attachments of local files.
+	 */
+	private const CACHE_GROUP = 'efml';
+
+	/**
+	 * Key in the object cache for the generation of the cached attachments of local files.
+	 *
+	 * It changes on each change of the local paths, so all cached entries are outdated at once.
+	 */
+	private const CACHE_GENERATION_KEY = 'efml_local_urls_generation';
+
+	/**
+	 * Time in seconds, for which the attachment of a local file is kept in the object cache.
+	 */
+	private const CACHE_EXPIRATION = DAY_IN_SECONDS;
+
+	/**
 	 * Instance of actual object.
 	 *
 	 * @var ?Local_Urls
@@ -117,6 +134,11 @@ class Local_Urls {
 		add_action( self::CRON_HOOK, array( $this, 'run_backfill' ) );
 		add_action( 'init', array( $this, 'schedule_backfill' ), 30 );
 
+		// forget the cached attachments of local files, if local paths are changed (also during the first export).
+		add_action( 'added_post_meta', array( $this, 'reset_cache_on_change' ), 10, 3 );
+		add_action( 'updated_post_meta', array( $this, 'reset_cache_on_change' ), 10, 3 );
+		add_action( 'deleted_post_meta', array( $this, 'reset_cache_on_change' ), 10, 3 );
+
 		// bail if no file needs the replacement of its local URLs.
 		if ( ! $this->is_active() ) {
 			return;
@@ -125,10 +147,13 @@ class Local_Urls {
 		/**
 		 * Filter the hooks, whose content is checked for local URLs of exported and migrated files.
 		 *
+		 * Template parts of block themes (e.g. header and footer) are checked since 6.2.0. The templates themselves
+		 * are not checked, as they have no hook for their whole content: requests for their local URLs are redirected.
+		 *
 		 * @since 6.0.0 Available since 6.0.0.
 		 * @param array<int,string> $hooks List of hooks.
 		 */
-		$hooks = apply_filters( 'efml_local_url_hooks', array( 'the_content', 'the_excerpt', 'widget_text_content', 'widget_block_content', 'theme_mod_header_image', 'theme_mod_background_image', 'wp_get_custom_css' ) );
+		$hooks = apply_filters( 'efml_local_url_hooks', array( 'the_content', 'the_excerpt', 'widget_text_content', 'widget_block_content', 'theme_mod_header_image', 'theme_mod_background_image', 'wp_get_custom_css', 'render_block_core/template-part' ) );
 
 		// change the local URLs in the output.
 		foreach ( $hooks as $hook ) {
@@ -929,22 +954,48 @@ class Local_Urls {
 		}
 		$candidates = array_unique( $candidates );
 
-		// get the files, which are not in the cache.
+		// get the files, which are not in the cache of this request.
 		$missing = array_values( array_diff( $candidates, array_keys( $this->file_cache ) ) );
 
-		// load them.
+		// get them from the object cache (between requests, if a persistent object cache is used).
+		if ( ! empty( $missing ) ) {
+			$keys = array();
+			foreach ( $missing as $file ) {
+				$keys[ $file ] = $this->get_cache_key( $file );
+			}
+			$cached = wp_cache_get_multiple( array_values( $keys ), self::CACHE_GROUP );
+			foreach ( $keys as $file => $key ) {
+				if ( isset( $cached[ $key ] ) && false !== $cached[ $key ] ) {
+					$this->file_cache[ $file ] = absint( $cached[ $key ] );
+				}
+			}
+			$missing = array_values( array_diff( $missing, array_keys( $this->file_cache ) ) );
+		}
+
+		// load the others.
 		if ( ! empty( $missing ) ) {
 			// mark them as unknown.
+			$loaded = array();
 			foreach ( $missing as $file ) {
-				$this->file_cache[ $file ] = 0;
+				$loaded[ $file ] = 0;
 			}
 
 			// get the exported and migrated ones.
 			$placeholders = implode( ', ', array_fill( 0, count( $missing ), '%s' ) );
 			$results      = $wpdb->get_results( $wpdb->prepare( 'SELECT `post_id`, `meta_value` FROM %i WHERE `meta_key` IN ( %s, %s ) AND `meta_value` IN (' . $placeholders . ')', array_merge( array( $wpdb->postmeta, self::META, Migrations::FILE_META ), $missing ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.SlowDBQuery
 			foreach ( (array) $results as $result ) {
-				$this->file_cache[ (string) $result['meta_value'] ] = absint( $result['post_id'] );
+				if ( isset( $loaded[ (string) $result['meta_value'] ] ) ) {
+					$loaded[ (string) $result['meta_value'] ] = absint( $result['post_id'] );
+				}
 			}
+
+			// save them in the caches, also files without attachment (as 0).
+			$entries = array();
+			foreach ( $loaded as $file => $attachment_id ) {
+				$this->file_cache[ (string) $file ]                = $attachment_id;
+				$entries[ $this->get_cache_key( (string) $file ) ] = $attachment_id;
+			}
+			wp_cache_set_multiple( $entries, self::CACHE_GROUP, self::CACHE_EXPIRATION );
 		}
 
 		// assign each file to its attachment.
@@ -965,6 +1016,62 @@ class Local_Urls {
 
 		// return the list.
 		return $attachments;
+	}
+
+	/**
+	 * Return the key in the object cache for the attachment of the given local file.
+	 *
+	 * @param string $file The file relative to the uploads directory.
+	 *
+	 * @return string
+	 */
+	private function get_cache_key( string $file ): string {
+		// get the generation of the cached entries.
+		$generation = wp_cache_get( self::CACHE_GENERATION_KEY, self::CACHE_GROUP );
+		if ( ! is_string( $generation ) || '' === $generation ) {
+			$generation = $this->reset_cache();
+		}
+
+		// return the key.
+		return 'efml_local_url_' . $generation . '_' . md5( $file );
+	}
+
+	/**
+	 * Forget all cached attachments of local files and return the new generation of the cached entries.
+	 *
+	 * @return string
+	 */
+	private function reset_cache(): string {
+		// forget the entries of this request.
+		$this->file_cache = array();
+
+		// start a new generation in the object cache.
+		$generation = str_replace( '.', '', uniqid( '', true ) );
+		wp_cache_set( self::CACHE_GENERATION_KEY, $generation, self::CACHE_GROUP );
+
+		// return the generation.
+		return $generation;
+	}
+
+	/**
+	 * Forget all cached attachments of local files, if a local path of an exported or migrated file has been changed.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param mixed $meta_ids  The ID(s) of the meta data (not used).
+	 * @param mixed $object_id The ID of the post (not used).
+	 * @param mixed $meta_key  The key of the meta data.
+	 *
+	 * @return void
+	 */
+	public function reset_cache_on_change( mixed $meta_ids, mixed $object_id, mixed $meta_key ): void {
+		// bail if this is not a local path.
+		if ( ! in_array( $meta_key, array( self::META, Migrations::FILE_META ), true ) ) {
+			return;
+		}
+
+		// forget the cached entries.
+		$this->reset_cache();
 	}
 
 	/**

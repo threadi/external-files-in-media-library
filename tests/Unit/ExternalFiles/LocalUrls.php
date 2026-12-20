@@ -235,6 +235,23 @@ class LocalUrls extends externalFilesTests {
 	}
 
 	/**
+	 * Test that local URLs in template parts of block themes (e.g. header and footer) are replaced.
+	 *
+	 * @return void
+	 */
+	public function test_replacement_in_template_parts(): void {
+		$attachment_id = $this->create_image();
+		$local_url     = (string) wp_get_attachment_url( $attachment_id );
+		$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+		$this->reset_cache();
+
+		// initialize the replacement again, as it is active now.
+		Local_Urls::get_instance()->init();
+		$html = '<header class="wp-block-template-part"><figure class="wp-block-image"><img src="' . $local_url . '" alt=""></figure></header>';
+		$this->assertEquals( str_replace( $local_url, (string) wp_get_attachment_url( $attachment_id ), $html ), apply_filters( 'render_block_core/template-part', $html, array( 'blockName' => 'core/template-part' ) ) );
+	}
+
+	/**
 	 * Test the endpoint, which returns the actual URLs of local files for the editors.
 	 *
 	 * @return void
@@ -394,6 +411,68 @@ class LocalUrls extends externalFilesTests {
 		$output  = (string) Local_Urls::get_instance()->replace_urls( $tag );
 		$this->assertStringNotContainsString( $local_url, $output );
 		$this->assertEquals( $queries, $wpdb->num_queries );
+	}
+
+	/**
+	 * Return the amount of queries for local paths, which the given callback runs.
+	 *
+	 * @param callable $callback The callback.
+	 *
+	 * @return int
+	 */
+	private function count_path_queries( callable $callback ): int {
+		$count   = 0;
+		$counter = static function ( string $query ) use ( &$count ): string {
+			if ( str_contains( $query, "'" . Local_Urls::META . "'" ) && str_contains( $query, '`meta_value` IN' ) ) {
+				++$count;
+			}
+			return $query;
+		};
+		add_filter( 'query', $counter );
+		$callback();
+		remove_filter( 'query', $counter );
+		return $count;
+	}
+
+	/**
+	 * Test that the attachments of local files are kept in the object cache between requests (with a persistent
+	 * object cache), also for files without attachment, and that changes of local paths are used at once.
+	 *
+	 * @return void
+	 */
+	public function test_attachments_are_cached_between_requests(): void {
+		// create and export an image.
+		$attachment_id = $this->create_image();
+		$path          = Local_Urls::get_instance()->get_relative_path( (string) wp_get_attachment_url( $attachment_id ) );
+		$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+		$this->assertNotEmpty( $path );
+
+		// the first request loads the attachments.
+		$this->reset_cache();
+		$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( $path ) );
+		$this->assertSame( 0, Local_Urls::get_instance()->get_attachment_of_local_file( '2020/01/efml-not-exported.jpg' ) );
+
+		// the next request uses the object cache.
+		$this->reset_cache();
+		$this->assertSame(
+			0,
+			$this->count_path_queries(
+				function () use ( $attachment_id, $path ): void {
+					$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( $path ) );
+					$this->assertSame( 0, Local_Urls::get_instance()->get_attachment_of_local_file( '2020/01/efml-not-exported.jpg' ) );
+				}
+			)
+		);
+
+		// a new local path is found in the next request, also if it has been cached without attachment before.
+		Local_Urls::get_instance()->add_local_path( $attachment_id, '2020/01/efml-not-exported.jpg' );
+		$this->reset_cache();
+		$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( '2020/01/efml-not-exported.jpg' ) );
+
+		// a removed local path is not found anymore.
+		delete_post_meta( $attachment_id, Local_Urls::META );
+		$this->reset_cache();
+		$this->assertSame( 0, Local_Urls::get_instance()->get_attachment_of_local_file( $path ) );
 	}
 
 	/**
