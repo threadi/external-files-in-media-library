@@ -193,6 +193,71 @@ class MultisiteSync extends externalFilesTests {
 	}
 
 	/**
+	 * Test that the alternative text, the caption and the description of the files of the other website are used, and
+	 * that a synchronization updates them, except the values, which have been changed in the media library.
+	 *
+	 * @return void
+	 */
+	public function test_metadata_of_files(): void {
+		$red_id = $this->add_image_to_blog( 'example-red.jpg' );
+		switch_to_blog( $this->blog_id );
+		wp_update_post(
+			array(
+				'ID'           => $red_id,
+				'post_excerpt' => 'Red caption',
+				'post_content' => 'Red description',
+			)
+		);
+		update_post_meta( $red_id, '_wp_attachment_image_alt', 'Red alt' );
+		restore_current_blog();
+		$this->enable_synchronization();
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $user_id );
+		wp_set_current_user( $user_id );
+		add_filter( 'wp_doing_cron', '__return_true' );
+		Multisite::get_instance()->init();
+		remove_filter( 'wp_doing_cron', '__return_true' );
+		$url     = get_blogaddress_by_id( $this->blog_id );
+		$term_id = Taxonomy::get_instance()->add( 'multisite', $url, array( 'website' => array( 'value' => $this->blog_id ) ) );
+		$this->run_sync( 'cron', $url, $term_id );
+
+		// the values of the other website.
+		$ids = $this->get_ids_of_source( $term_id );
+		$this->assertCount( 1, $ids );
+		$post = get_post( $ids[0] );
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( 'Red caption', $post->post_excerpt );
+		$this->assertSame( 'Red description', $post->post_content );
+		$this->assertSame( 'Red alt', get_post_meta( $ids[0], '_wp_attachment_image_alt', true ) );
+
+		// change the caption in this media library and the description on the other website.
+		wp_update_post(
+			array(
+				'ID'           => $ids[0],
+				'post_excerpt' => 'My caption',
+			)
+		);
+		switch_to_blog( $this->blog_id );
+		wp_update_post(
+			array(
+				'ID'           => $red_id,
+				'post_content' => 'Changed description',
+			)
+		);
+		// a later date of the change, so the synchronization does not skip the file as unchanged (in the same second).
+		global $wpdb;
+		$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS ) ), array( 'ID' => $red_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		clean_post_cache( $red_id );
+		restore_current_blog();
+		$this->run_sync( 'cron', $url, $term_id );
+
+		$post = get_post( $ids[0] );
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( 'My caption', $post->post_excerpt );
+		$this->assertSame( 'Changed description', $post->post_content );
+	}
+
+	/**
 	 * Return the IDs of the files assigned to the given external source.
 	 *
 	 * @param int $term_id The term ID.

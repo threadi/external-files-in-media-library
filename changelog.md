@@ -7,6 +7,7 @@
 - Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
 - Added option to synchronize external sources without processing in the background: each synchronization imports all files in one request (disabled by default)
 - Added support for the folder plugin MediaCommander: import and synchronization in a chosen folder and the folder structure of subdirectories
+- Added import of alternative text, caption and description from other WordPress websites via their REST API and from other websites of the network; synchronizations update them, unless they have been changed in the media library; copies of a file (e.g. translations) keep their own values
 - Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size`, `efml_listed_file_not_loaded`, `efml_statistics_batch_size`, `efml_sync_run_timeout`, `efml_sync_lock_timeout` and `efml_import_run_max_attempts`
 
 ### Changed
@@ -58,6 +59,9 @@
 - Fixed escaping in some dialogs
 - Fixed request filters, which could stay active after errors
 - Fixed wrong placeholder for a link in site health
+- Fixed missing caption from the IPTC data of images, which are imported without proxy
+- Fixed caption from the IPTC data, which replaced a caption changed in the media library during synchronizations
+- Fixed caption, description, date and the post, to which a file is attached, which were emptied by synchronizations of files, which are not saved locally
 - Fixed name of the constant in the hint about the file system
 - Fixed missing log entries for errors of DropBox during the listing of directories and the check of the access token without the debug mode
 - Fixed error during the listing of DropBox directories and the check of the access token, if a folder does not exist or DropBox is not reachable

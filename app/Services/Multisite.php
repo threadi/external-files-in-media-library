@@ -612,6 +612,10 @@ class Multisite extends Service_Base implements Service {
 				$entry['efml-central-id']     = $post->ID;
 				$entry['efml-central-values'] = \ExternalFilesInMediaLibrary\Plugin\Network\Metadata::get_instance()->get_values( $post->ID );
 				$entry['efml-central-hash']   = (string) get_post_meta( $post->ID, \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::META_HASH, true );
+			} else {
+				// use the alternative text, the caption and the description of the file of another website (the
+				// files of the central media library use their own handling of these values).
+				$entry[ \ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata::FILE_DATA_KEY ] = \ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata::get_instance()->get_values( $post->ID );
 			}
 
 			// add it to the list.

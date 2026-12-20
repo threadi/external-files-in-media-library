@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\File_Types_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Http;
+use ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 
@@ -189,13 +190,10 @@ class Image extends File_Types_Base {
 		// save the resulting image-data.
 		wp_update_attachment_metadata( $external_file_obj->get_id(), $image_meta );
 
-		// if caption is set in image meta, use it.
+		// use the caption of the image metadata like WordPress does it for uploads (not changed in the media library).
+		// the title is not used, as it is the file name, which the proxy uses in its URL.
 		if ( isset( $image_meta['image_meta']['caption'] ) && is_string( $image_meta['image_meta']['caption'] ) && '' !== trim( $image_meta['image_meta']['caption'] ) ) {
-			$query = array(
-				'ID'           => $external_file_obj->get_id(),
-				'post_excerpt' => $image_meta['image_meta']['caption'],
-			);
-			wp_update_post( $query );
+			Source_Metadata::get_instance()->apply( $external_file_obj->get_id(), array( 'caption' => $image_meta['image_meta']['caption'] ) );
 		}
 
 		// show deprecated hint for the old hook.
@@ -212,8 +210,8 @@ class Image extends File_Types_Base {
 	}
 
 	/**
-	 * Return the metadata of the given image, which is delivered without proxy: its dimensions and, if its content
-	 * exists completely during the import, its image metadata (like EXIF and IPTC).
+	 * Return the metadata of the given image, which is delivered without proxy: its dimensions and its image metadata
+	 * (like EXIF and IPTC, which are normally at the start of the file).
 	 *
 	 * The content is taken from the temporary file of the import, if it exists (e.g. after the download from an FTP
 	 * server). Otherwise, only the start of the file is loaded via HTTP, which contains the dimensions.
@@ -240,8 +238,17 @@ class Image extends File_Types_Base {
 		// get the dimensions.
 		$size = wp_getimagesize( $tmp_file );
 
-		// get the image metadata from the complete file.
-		$image_meta = $complete && function_exists( 'wp_read_image_metadata' ) ? wp_read_image_metadata( $tmp_file ) : false;
+		// get the image metadata (EXIF and IPTC): also from the start of the file, which contains them normally, without
+		// the warnings about the missing rest of the file.
+		$image_meta = false;
+		if ( is_array( $size ) && function_exists( 'wp_read_image_metadata' ) ) {
+			set_error_handler( '__return_true' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+			try {
+				$image_meta = wp_read_image_metadata( $tmp_file );
+			} finally {
+				restore_error_handler();
+			}
+		}
 
 		// delete the file, which has been loaded here.
 		if ( ! $complete ) {

@@ -1715,6 +1715,20 @@ class Synchronization extends Tools_Base {
 		// add the ID.
 		$post_array['ID'] = $external_file_object->get_id();
 
+		// keep the data of the attachment, which the import does not set: the update of the attachment would empty
+		// them otherwise (e.g. its caption and description or the post it is attached to).
+		$post = get_post( $external_file_object->get_id() );
+		if ( $post instanceof WP_Post ) {
+			$post_array += array(
+				'post_excerpt'  => $post->post_excerpt,
+				'post_content'  => $post->post_content,
+				'post_parent'   => $post->post_parent,
+				'post_date'     => $post->post_date,
+				'post_date_gmt' => $post->post_date_gmt,
+				'menu_order'    => $post->menu_order,
+			);
+		}
+
 		// return resulting array.
 		return $post_array;
 	}

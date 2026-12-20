@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\Services\Multisite;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Http;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -167,6 +168,9 @@ class Protocol extends Protocol_Base {
 
 		// use its title in URL infos.
 		$url_info['title'] = $post_obj->post_title;
+
+		// use its alternative text, caption and description.
+		$url_info[ Source_Metadata::FILE_DATA_KEY ] = Source_Metadata::get_instance()->get_values( $post_obj->ID );
 
 		// return to our blog.
 		restore_current_blog();
@@ -343,6 +347,7 @@ class Protocol extends Protocol_Base {
 		$post     = get_post( $file['attachment_id'] );
 		$metadata = wp_get_attachment_metadata( $file['attachment_id'] );
 		$name     = Multisite::get_instance()->get_file_name( $file['attachment_id'] );
+		$values   = Source_Metadata::get_instance()->get_values( $file['attachment_id'] );
 		restore_current_blog();
 
 		// bail if the attachment could not be loaded.
@@ -359,6 +364,11 @@ class Protocol extends Protocol_Base {
 			'url'           => $url,
 			'last-modified' => absint( strtotime( $post->post_modified_gmt ) ),
 		);
+
+		// use its alternative text, caption and description.
+		if ( ! empty( $values ) ) {
+			$results[ Source_Metadata::FILE_DATA_KEY ] = $values;
+		}
 
 		// save the file locally, if the settings of this website require it for its type (like for other URLs).
 		$http_protocol_handler = new Http( $url );

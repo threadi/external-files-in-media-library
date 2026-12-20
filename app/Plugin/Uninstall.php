@@ -439,6 +439,9 @@ class Uninstall {
 		delete_post_meta_by_key( \ExternalFilesInMediaLibrary\ExternalFiles\Sizes::RETRY_META );
 		delete_post_meta_by_key( \ExternalFilesInMediaLibrary\ExternalFiles\Sizes::KEPT_ORIGINAL_META );
 
+		// remove the values of the last import of the metadata of the files from their source.
+		\ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata::get_instance()->uninstall();
+
 		// remove the cached state of local copies of exported files.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Local_Copies::get_instance()->reset_cache();
 

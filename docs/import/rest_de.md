@@ -16,6 +16,10 @@ auf Medien > Externe Dateien hinzufügen und klicke dort auf den Service "WordPr
 oder den Pfad zur REST API des anderen Projektes an. Warte bis die Ansicht geladen hat. Anschließend kannst du die
 gewünschten Dateien einzeln für deine eigene Mediathek auswählen.
 
+### Alternativtext, Beschriftung und Beschreibung
+
+Die Dateien bekommen den Alternativtext, die Beschriftung und die Beschreibung aus dem anderen WordPress-Projekt. Ihr Titel ist ihr Dateiname, da der Proxy ihn in der URL der Datei nutzt. Eine Synchronisierung aktualisiert diese Werte, außer sie wurden in deiner Mediathek geändert.
+
 ### Hinweis
 
 Der Ladevorgang kann ggfs. abbrechen falls die externe Mediathek sehr groß ist. Hier greifen dann Timeouts deines Hostings,

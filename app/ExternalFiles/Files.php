@@ -106,6 +106,9 @@ class Files {
 		// initialize the migrations from other offload plugins.
 		Migrations::get_instance()->init();
 
+		// initialize the use of the metadata of files from their source (alternative text, caption, description).
+		Source_Metadata::get_instance()->init();
+
 		// initialize the replacement of local URLs of exported and migrated files in contents.
 		Local_Urls::get_instance()->init();
 		Url_Index::get_instance()->init();
