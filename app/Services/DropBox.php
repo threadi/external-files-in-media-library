@@ -267,10 +267,11 @@ class DropBox extends Service_Base implements Service {
 				// create the dialog.
 				$dialog = $this->get_disconnect_dialog();
 
-				$field = new Button( $settings_obj );
+				// the infos about the account need a request to DropBox: load them only for the output of the field.
+				$field = new \ExternalFilesInMediaLibrary\Plugin\Fields\Button( $settings_obj );
 				$field->set_title( __( 'API connection', 'external-files-in-media-library' ) );
 				$field->set_button_title( __( 'Disconnect', 'external-files-in-media-library' ) );
-				$field->set_description( $this->get_connect_info() );
+				$field->set_description_callback( array( $this, 'get_connect_info' ) );
 				$field->add_class( 'easy-dialog-for-wordpress' );
 				$field->add_data( 'dialog', Helper::get_json( $dialog ) );
 			}
@@ -975,9 +976,11 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Return info about the active connection.
 	 *
+	 * Needs a request to DropBox: use it only for an output, not during the registration of the settings.
+	 *
 	 * @return string
 	 */
-	private function get_connect_info(): string {
+	public function get_connect_info(): string {
 		// get the client.
 		$client = $this->get_client();
 
