@@ -10,6 +10,8 @@ External Files in Media Library does more than adding single URLs to your media 
 
 Add files via their URLs or choose a service, e.g. FTP, Dropbox, YouTube, another WordPress website or, with extensions, AWS S3, Google Drive or WebDAV. The files are used like local files, but stay on their external source.
 
+Images, which browsers load directly from their external source (without the proxy of your website), get their dimensions during the import: only the start of the file is loaded for it (or the file, which the import loads anyway, e.g. from an FTP server). Their sizes (thumbnail, medium, the sizes of your theme …) use the original image with the dimensions, which WordPress would calculate for the size, so `<img>` tags, SEO plugins and the REST API get the right width and height. Images, which have been imported without proxy before version 6.2.0, have no dimensions saved: their sizes use the dimensions of the sizes in the settings like before.
+
 * In the backend: Media → "Add external files" or "Add New Media File"
 * Documentation: [Quick start](quickstart.md), [protocols](protocols.md), [import of single files and directories](import/directories.md)
 * In the media dialog of the editors: the tabs "Insert from URL" and "From external source", see [media dialog](media-dialog.md)

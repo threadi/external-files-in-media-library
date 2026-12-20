@@ -72,6 +72,14 @@ class File {
 	private string $mime_type = '';
 
 	/**
+	 * The temporary files with the content of files during their import, with the attachment ID as key (not saved;
+	 * for all objects of a file, as each request of a file returns a new object).
+	 *
+	 * @var array<int,string>
+	 */
+	private static array $temp_files = array();
+
+	/**
 	 * Constructor for this object.
 	 *
 	 * @param int $attachment_id    The ID of the attachment.
@@ -389,6 +397,39 @@ class File {
 	 */
 	public function is_valid(): bool {
 		return ! empty( $this->get_url( true ) );
+	}
+
+	/**
+	 * Set the temporary file with the content of this file, which exists during its import (e.g. after the download
+	 * from an FTP server). It is not saved: file types could use it to read the metadata of the file.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $temp_file The absolute path of the temporary file, an empty string to remove it.
+	 *
+	 * @return void
+	 */
+	public function set_temp_file( string $temp_file ): void {
+		// remove it.
+		if ( '' === $temp_file ) {
+			unset( self::$temp_files[ $this->get_id() ] );
+			return;
+		}
+
+		// set it.
+		self::$temp_files[ $this->get_id() ] = $temp_file;
+	}
+
+	/**
+	 * Return the temporary file with the content of this file, if it exists during its import.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	public function get_temp_file(): string {
+		$temp_file = self::$temp_files[ $this->get_id() ] ?? '';
+		return '' !== $temp_file && file_exists( $temp_file ) ? $temp_file : '';
 	}
 
 	/**

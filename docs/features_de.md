@@ -10,6 +10,8 @@ External Files in Media Library kann mehr, als einzelne URLs in deine Mediathek 
 
 Füge Dateien über ihre URL hinzu oder wähle einen Dienst, z. B. FTP, Dropbox, YouTube, eine andere WordPress-Website oder mit Erweiterungen AWS S3, Google Drive oder WebDAV. Die Dateien nutzt du wie lokale Dateien, sie bleiben aber an ihrer externen Quelle.
 
+Bilder, die Browser direkt von ihrer externen Quelle laden (ohne den Proxy deiner Website), bekommen ihre Maße beim Import: Dafür wird nur der Anfang der Datei geladen (oder die Datei, die der Import ohnehin lädt, z. B. von einem FTP-Server). Ihre Größen (Vorschaubild, Mittel, die Größen deines Themes …) nutzen das Originalbild mit den Maßen, die WordPress für die Größe berechnen würde. So bekommen `<img>`-Tags, SEO-Plugins und die REST API die richtige Breite und Höhe. Bei Bildern, die vor Version 6.2.0 ohne Proxy importiert wurden, sind keine Maße gespeichert: Ihre Größen nutzen wie bisher die Maße der Größen aus den Einstellungen.
+
 * Im Backend: Medien → „Externe Dateien hinzufügen“ oder „Neue Mediendatei hinzufügen“
 * Dokumentation: [Schnellstart](quickstart_de.md), [Protokolle](protocols_de.md), [Import einzelner Dateien und Verzeichnisse](import/directories_de.md)
 * Im Medien-Dialog der Editoren: die Reiter „Von URL einfügen“ und „Aus externer Quelle“, siehe [Medien-Dialog](media-dialog_de.md)

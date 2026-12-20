@@ -89,6 +89,10 @@
 - Fixed import via the dialog with an external source of another user, which the actual user could not use: the files are not assigned to it anymore
 - Fixed intervals of the check of files and of the queue, which were reset to hourly (also a disabled check), if the update to 4.0.0 or newer ran again after an interruption
 - Fixed HTML of the button "Configure" in the column of the synchronization in the list of external sources
+- Fixed missing dimensions of external images without proxy: the import saves their width and height, loading only the start of the file
+- Fixed dimensions of the sizes of external images without proxy: they are calculated from the original like WordPress does it (cropped or proportional, also for the sizes of themes and other plugins), the size "full" returns the dimensions of the original instead of 0 x 0
+- Fixed temporary files of imports from FTP and SFTP servers, which were not deleted, if the files remain external
+- Fixed warning during the import of images without caption in their metadata
 - Fixed request of the DropBox account infos during each request (also in the frontend and for AJAX requests) of users with access to DropBox, if DropBox is connected for the website: they are loaded only for the output in the settings
 
 ## [6.1.0] - 05.12.2026

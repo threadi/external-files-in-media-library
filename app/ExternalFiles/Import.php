@@ -543,6 +543,9 @@ class Import extends Directory_Listing_Base {
 				// add the error object to the list of errors.
 				Results::get_instance()->add( $error_obj );
 
+				// delete the temporary file of this file, as it will not be used.
+				$this->delete_temp_file( $file_data );
+
 				// show progress.
 				$progress ? $progress->tick() : '';
 
@@ -620,8 +623,10 @@ class Import extends Directory_Listing_Base {
 			// save the credentials on the object, if set.
 			$external_file_obj->set_fields( $this->get_fields() );
 
-			// save file-type-specific meta-data.
+			// save file-type-specific meta-data (with the temporary file of the import, if it exists).
+			$external_file_obj->set_temp_file( ! empty( $file_data['tmp-file'] ) && is_string( $file_data['tmp-file'] ) ? $file_data['tmp-file'] : '' );
 			$external_file_obj->set_metadata();
+			$external_file_obj->set_temp_file( '' );
 
 			// add the file to local cache, if necessary.
 			$external_file_obj->add_to_proxy();
@@ -648,6 +653,10 @@ class Import extends Directory_Listing_Base {
 			 * @param string $file_url The source URL.
 			 */
 			do_action( 'efml_after_file_save', $external_file_obj, $file_data, $file_url );
+
+			// delete the temporary file of an external file (e.g. after the download from an FTP server), as it is
+			// not used anymore.
+			$this->delete_temp_file( $file_data );
 
 			// show progress.
 			$progress ? $progress->tick() : '';

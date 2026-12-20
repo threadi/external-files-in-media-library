@@ -1045,6 +1045,69 @@ class Files {
 	}
 
 	/**
+	 * Return the URL of the original of the given image, which is delivered without proxy, with the dimensions of the
+	 * requested size: calculated from the dimensions of the original like WordPress calculates its sizes (cropped or
+	 * proportional, never larger than the original).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param File              $external_file_obj The external file.
+	 * @param array<int>|string $size              The requested size: its name or width and height.
+	 *
+	 * @return array{0: string, 1: int, 2: int, 3: bool}
+	 */
+	private function get_size_without_proxy( File $external_file_obj, array|string $size ): array {
+		// get the URL and the dimensions of the original.
+		$url      = $external_file_obj->get_url();
+		$metadata = (array) wp_get_attachment_metadata( $external_file_obj->get_id() );
+		$width    = absint( $metadata['width'] ?? 0 );
+		$height   = absint( $metadata['height'] ?? 0 );
+
+		// get the requested dimensions and whether the size is cropped.
+		$crop = false;
+		if ( is_array( $size ) ) {
+			$max_width  = absint( $size[0] ?? 0 );
+			$max_height = absint( $size[1] ?? 0 );
+		} else {
+			// get the registered sizes (from the settings, the theme and other plugins).
+			$sizes = wp_get_registered_image_subsizes();
+
+			// the original for "full" and unknown sizes.
+			if ( ! isset( $sizes[ $size ] ) ) {
+				return array( $url, $width, $height, false );
+			}
+
+			// get the dimensions of the size.
+			$max_width  = absint( $sizes[ $size ]['width'] );
+			$max_height = absint( $sizes[ $size ]['height'] );
+			$crop       = $sizes[ $size ]['crop'];
+		}
+
+		// without dimensions of the original (e.g. for files of former versions) use the requested dimensions.
+		if ( 0 === $width || 0 === $height ) {
+			return array( $url, $max_width, $max_height, false );
+		}
+
+		// the original, if no dimensions are requested.
+		if ( 0 === $max_width && 0 === $max_height ) {
+			return array( $url, $width, $height, false );
+		}
+
+		// a cropped size (the original, if it is not larger).
+		if ( ! empty( $crop ) ) {
+			$dimensions = image_resize_dimensions( $width, $height, $max_width, $max_height, $crop );
+			if ( ! is_array( $dimensions ) ) {
+				return array( $url, $width, $height, false );
+			}
+			return array( $url, absint( $dimensions[4] ), absint( $dimensions[5] ), false );
+		}
+
+		// a proportional size.
+		list( $new_width, $new_height ) = wp_constrain_dimensions( $width, $height, $max_width, $max_height );
+		return array( $url, absint( $new_width ), absint( $new_height ), false );
+	}
+
+	/**
 	 * Provide image downsizing for external images.
 	 *
 	 * @source https://developer.wordpress.org/reference/hooks/image_downsize/
@@ -1075,21 +1138,17 @@ class Files {
 			return $exported_size;
 		}
 
+		// if file type has proxy not enabled and this file is not saved locally, return the original URL with the
+		// dimensions of the requested size.
+		if ( ! $external_file_obj->is_locally_saved() && ! $external_file_obj->get_file_type_obj()->is_proxy_enabled() ) {
+			return $this->get_size_without_proxy( $external_file_obj, $size );
+		}
+
 		// if requested size is a string, get its sizes.
 		if ( is_string( $size ) ) {
 			$size = array(
 				absint( get_option( $size . '_size_w' ) ),
 				absint( get_option( $size . '_size_h' ) ),
-			);
-		}
-
-		// if file type has proxy not enabled and this file is not saved locally,
-		// we just return the original URL with requested sizes.
-		if ( ! $external_file_obj->is_locally_saved() && ! $external_file_obj->get_file_type_obj()->is_proxy_enabled() ) {
-			return array(
-				$external_file_obj->get_url(),
-				$size[0],
-				$size[1],
 			);
 		}
 
