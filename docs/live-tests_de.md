@@ -2,7 +2,8 @@
 
 Die Live-Tests prüfen das Plugin und seine Erweiterungen mit deinen echten Konten der Dienste: die Verbindung, die
 Verzeichnisansicht, den Import, die Synchronisierung, den Export (öffentlich und privat), die Auslieferung an Besucher
-und die Berechtigungen. Sie ersetzen die üblichen Tests von Hand nach einer Änderung.
+und die Berechtigungen. Sie ersetzen die üblichen Tests von Hand nach einer Änderung. Die Tests ohne echte Konten
+beschreibt [Unit-Tests](tests_de.md).
 
 Es gibt zwei Arten von Live-Tests, beide nutzen dieselbe Datei `.env.live`:
 

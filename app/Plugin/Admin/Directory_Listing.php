@@ -19,6 +19,7 @@ use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Roles;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Setup;
@@ -39,6 +40,15 @@ use WP_Term;
  * Initialize the directory listing support.
  */
 class Directory_Listing {
+	/**
+	 * The settings with the roles, which could manage, read and delete external sources.
+	 *
+	 * Their save callback sets the capabilities, see set_capabilities().
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const SOURCE_PERMISSION_SETTINGS = array( 'eml_sources_manage', 'eml_sources_read', 'eml_sources_delete' );
+
 
 	/**
 	 * The nonce name.
@@ -290,7 +300,7 @@ class Directory_Listing {
 		}
 
 		// get method from request.
-		$method = filter_input( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$method = Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// show hint if method is not set.
 		if ( is_null( $method ) ) {
@@ -428,7 +438,7 @@ class Directory_Listing {
 			$config['nonce'] = wp_create_nonce( $this->get_nonce_name() );
 
 			// get directory to connect to from request.
-			$term_id = absint( filter_input( INPUT_GET, 'term', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+			$term_id = absint( Request::get( INPUT_GET, 'term', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 			if ( $term_id > 0 ) {
 				// bail if the actual user is not allowed to use this entry (not saved by this user, no administrator and setting is disabled).
 				if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
@@ -777,10 +787,10 @@ class Directory_Listing {
 		);
 
 		// get the url.
-		$url = filter_input( INPUT_POST, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$url = Request::get( INPUT_POST, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get the type.
-		$type = filter_input( INPUT_POST, 'type', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$type = Request::get( INPUT_POST, 'type', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get the fields.
 		$fields = isset( $_POST['fields'] ) ? map_deep( wp_unslash( $_POST['fields'] ), 'sanitize_text_field' ) : array();
@@ -792,7 +802,7 @@ class Directory_Listing {
 		}
 
 		// get the credentials from the used term.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 		if ( $term_id > 0 ) {
 			// bail if the actual user is not allowed to use this external source.
 			if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
@@ -901,7 +911,7 @@ class Directory_Listing {
 		);
 
 		// get the term ID.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if term ID is not given.
 		if ( 0 === $term_id ) {
@@ -912,6 +922,13 @@ class Directory_Listing {
 		// bail if the actual user is not allowed to use this external source.
 		if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
 			$result_dialog['detail']['texts'][] = '<p><strong>' . __( 'Access not allowed!', 'external-files-in-media-library' ) . '</strong> ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ) . '</p>';
+			wp_send_json( $result_dialog );
+		}
+
+		// bail if the external source could not be deleted (e.g. files have been exported to it).
+		$problem = \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->get_source_deletion_problem( $term_id );
+		if ( '' !== $problem ) {
+			$result_dialog['detail']['texts'][] = '<p>' . esc_html( $problem ) . '</p>';
 			wp_send_json( $result_dialog );
 		}
 
@@ -1250,7 +1267,7 @@ class Directory_Listing {
 		);
 
 		// get the term ID.
-		$term_id = absint( filter_input( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no term ID is given.
 		if ( 0 === $term_id ) {
@@ -1267,7 +1284,7 @@ class Directory_Listing {
 		}
 
 		// get the new name.
-		$name = filter_input( INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$name = Request::get( INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no name is given.
 		if ( empty( $name ) ) {

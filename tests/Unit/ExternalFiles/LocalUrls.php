@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Tests\Unit\ExternalFiles;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Local_Urls;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 use ReflectionProperty;
 use WP_REST_Request;
 
@@ -17,13 +18,7 @@ use WP_REST_Request;
  * Object to test the replacement of local URLs of exported files in contents.
  */
 class LocalUrls extends externalFilesTests {
-
-	/**
-	 * The directory we use as export target.
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
+	use LocalExportTrait;
 
 	/**
 	 * Prepare the test environment for each test.
@@ -36,29 +31,8 @@ class LocalUrls extends externalFilesTests {
 		// run as administrator.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		// create the directory we use as export target and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-local-urls-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// make sure the local service is used as export object.
-		if ( false === has_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) );
-		}
-
-		// create the external source and enable the export for it.
-		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		$this->assertGreaterThan( 0, $term_id );
-		update_option( 'eml_export_main_source', 0 );
-		Export::get_instance()->set_state_for_term( $term_id, 1 );
-		update_term_meta( $term_id, 'efml_export_url', 'https://example.com/export/' );
-
-		// enable the export, which deletes the local files.
-		update_option( 'eml_export', 1 );
-		update_option( 'eml_export_local_files', 1 );
-		update_option( 'eml_export_do_not_delete_local_files', 0 );
-		update_option( 'eml_export_folders', 0 );
-		update_option( 'eml_export_in_background', 0 );
+		// create a local directory as external source with enabled export.
+		$this->enable_local_export( array(), 'efml-local-urls-' );
 
 		// start with an empty cache.
 		$this->reset_cache();
@@ -71,20 +45,10 @@ class LocalUrls extends externalFilesTests {
 	 */
 	public function tear_down(): void {
 		remove_all_filters( 'efml_local_urls_backfill_size' );
-		remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
 		wp_clear_scheduled_hook( Local_Urls::CRON_HOOK );
 		delete_option( Local_Urls::BACKFILL_OPTION );
-		\ExternalFilesInMediaLibrary\Plugin\Helper::delete_directory_recursively( $this->export_directory );
+		$this->disable_local_export();
 		parent::tear_down();
-	}
-
-	/**
-	 * Return the export directory.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
 	}
 
 	/**
@@ -232,6 +196,23 @@ class LocalUrls extends externalFilesTests {
 		$this->assertEquals( $local_url, $mods['header_image'] );
 		remove_theme_mod( 'header_image' );
 		remove_theme_mod( 'background_image' );
+	}
+
+	/**
+	 * Test that local URLs in template parts of block themes (e.g. header and footer) are replaced.
+	 *
+	 * @return void
+	 */
+	public function test_replacement_in_template_parts(): void {
+		$attachment_id = $this->create_image();
+		$local_url     = (string) wp_get_attachment_url( $attachment_id );
+		$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+		$this->reset_cache();
+
+		// initialize the replacement again, as it is active now.
+		Local_Urls::get_instance()->init();
+		$html = '<header class="wp-block-template-part"><figure class="wp-block-image"><img src="' . $local_url . '" alt=""></figure></header>';
+		$this->assertEquals( str_replace( $local_url, (string) wp_get_attachment_url( $attachment_id ), $html ), apply_filters( 'render_block_core/template-part', $html, array( 'blockName' => 'core/template-part' ) ) );
 	}
 
 	/**
@@ -394,6 +375,68 @@ class LocalUrls extends externalFilesTests {
 		$output  = (string) Local_Urls::get_instance()->replace_urls( $tag );
 		$this->assertStringNotContainsString( $local_url, $output );
 		$this->assertEquals( $queries, $wpdb->num_queries );
+	}
+
+	/**
+	 * Return the amount of queries for local paths, which the given callback runs.
+	 *
+	 * @param callable $callback The callback.
+	 *
+	 * @return int
+	 */
+	private function count_path_queries( callable $callback ): int {
+		$count   = 0;
+		$counter = static function ( string $query ) use ( &$count ): string {
+			if ( str_contains( $query, "'" . Local_Urls::META . "'" ) && str_contains( $query, '`meta_value` IN' ) ) {
+				++$count;
+			}
+			return $query;
+		};
+		add_filter( 'query', $counter );
+		$callback();
+		remove_filter( 'query', $counter );
+		return $count;
+	}
+
+	/**
+	 * Test that the attachments of local files are kept in the object cache between requests (with a persistent
+	 * object cache), also for files without attachment, and that changes of local paths are used at once.
+	 *
+	 * @return void
+	 */
+	public function test_attachments_are_cached_between_requests(): void {
+		// create and export an image.
+		$attachment_id = $this->create_image();
+		$path          = Local_Urls::get_instance()->get_relative_path( (string) wp_get_attachment_url( $attachment_id ) );
+		$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+		$this->assertNotEmpty( $path );
+
+		// the first request loads the attachments.
+		$this->reset_cache();
+		$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( $path ) );
+		$this->assertSame( 0, Local_Urls::get_instance()->get_attachment_of_local_file( '2020/01/efml-not-exported.jpg' ) );
+
+		// the next request uses the object cache.
+		$this->reset_cache();
+		$this->assertSame(
+			0,
+			$this->count_path_queries(
+				function () use ( $attachment_id, $path ): void {
+					$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( $path ) );
+					$this->assertSame( 0, Local_Urls::get_instance()->get_attachment_of_local_file( '2020/01/efml-not-exported.jpg' ) );
+				}
+			)
+		);
+
+		// a new local path is found in the next request, also if it has been cached without attachment before.
+		Local_Urls::get_instance()->add_local_path( $attachment_id, '2020/01/efml-not-exported.jpg' );
+		$this->reset_cache();
+		$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( '2020/01/efml-not-exported.jpg' ) );
+
+		// a removed local path is not found anymore.
+		delete_post_meta( $attachment_id, Local_Urls::META );
+		$this->reset_cache();
+		$this->assertSame( 0, Local_Urls::get_instance()->get_attachment_of_local_file( $path ) );
 	}
 
 	/**

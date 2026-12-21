@@ -72,6 +72,8 @@ Parameter:
 Parameter
 * <Names> - The names of the external sources to delete.
 
+External sources, to which files of the media library have been exported, are not deleted: a warning names them.
+
 ## Synchronize external sources
 
 Runs the synchronization of the given external sources directly. The synchronization must be enabled in the settings.
@@ -80,6 +82,8 @@ Runs the synchronization of the given external sources directly. The synchroniza
 
 Parameter:
 * <Names> - The names of the external sources, as used for adding them (e.g. the URL of the directory).
+
+External sources, whose synchronization is already running, are skipped with a warning.
 
 ## Delete synchronized files
 

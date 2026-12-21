@@ -158,7 +158,7 @@ class Http extends Protocol_Base {
 		if ( isset( $response_headers['content-type'] ) && ! empty( $response_headers['content-type'] && apply_filters( 'efml_http_check_content_type', $true, $url ) ) && false === in_array( Helper::get_content_type_from_string( $response_headers['content-type'] ), Helper::get_allowed_mime_types(), true ) ) {
 			// log this event.
 			/* translators: %1$s will be replaced by its Mime-Type */
-			Log::get_instance()->create( sprintf( __( 'Specified URL response with a not allowed mime-type %1$s.', 'external-files-in-media-library' ), '<code>' . esc_html( is_string( $response_headers['content-type'] ) ? $response_headers['content-type'] : (string) wp_json_encode( $response_headers['content-type'] ) ) . '</code>' ), esc_url( $url ), 'error', 0, Import::get_instance()->get_identifier() );
+			Log::get_instance()->create( sprintf( __( 'Specified URL response with a not allowed mime-type %1$s.', 'external-files-in-media-library' ), '<code>' . esc_html( is_string( $response_headers['content-type'] ) ? $response_headers['content-type'] : (string) wp_json_encode( $response_headers['content-type'] ) ) . '</code>' ) . Helper::get_allowed_mime_types_hint(), esc_url( $url ), 'error', 0, Import::get_instance()->get_identifier() );
 
 			// return false as file has wrong content type.
 			return false;
@@ -885,6 +885,65 @@ class Http extends Protocol_Base {
 		// external files of this plugin are no local files (also found via their URL),
 		// their duplicates are checked via check_for_duplicate(), which is disabled during synchronization.
 		return empty( get_post_meta( $attachment_id, EFML_POST_META_URL, true ) );
+	}
+
+	/**
+	 * Load the start of the file of the given URL with a range request and save it as temporary file.
+	 *
+	 * Used to read the dimensions of images without loading them completely. Servers without support of ranges send
+	 * the complete file, which is cut after the requested length.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $url    The URL.
+	 * @param int    $length The number of bytes to load.
+	 *
+	 * @return string The absolute path of the temporary file (the caller must delete it), an empty string on errors.
+	 */
+	public function get_start_of_file( string $url, int $length ): string {
+		// bail on URLs, which are not loaded via HTTP.
+		if ( ! $this->is_http_url( $url ) || $length <= 0 ) {
+			return '';
+		}
+
+		// get the arguments of the requests of this URL with the range.
+		$args                        = $this->get_header_args( $url );
+		$args['headers']             = array_merge( isset( $args['headers'] ) && is_array( $args['headers'] ) ? $args['headers'] : array(), array( 'Range' => 'bytes=0-' . ( $length - 1 ) ) );
+		$args['limit_response_size'] = $length;
+
+		// request the start of the file.
+		$response = wp_safe_remote_get( $url, $args );
+
+		// bail on errors.
+		if ( is_wp_error( $response ) || ! in_array( wp_remote_retrieve_response_code( $response ), array( 200, 206 ), true ) ) {
+			return '';
+		}
+
+		// get the content.
+		$content = wp_remote_retrieve_body( $response );
+		if ( '' === $content ) {
+			return '';
+		}
+
+		// save it as temporary file.
+		$tmp_file = wp_tempnam( basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) );
+		if ( ! Helper::get_wp_filesystem()->put_contents( $tmp_file, substr( $content, 0, $length ) ) ) {
+			return '';
+		}
+
+		// return the temporary file.
+		return $tmp_file;
+	}
+
+	/**
+	 * Return whether the given URL is loaded via HTTP or HTTPS.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return bool
+	 */
+	private function is_http_url( string $url ): bool {
+		return in_array( strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ), array( 'http', 'https' ), true );
 	}
 
 	/**

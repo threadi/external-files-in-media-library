@@ -17,6 +17,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Upgrader_Skin;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Zip\Zip;
 use WP_Post;
@@ -210,7 +211,7 @@ class Plugin_Installation extends Extension_Base {
 		}
 
 		// get the attachment ID from request.
-		$attachment_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no attachment ID is given.
 		if ( 0 === $attachment_id ) {

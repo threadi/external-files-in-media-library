@@ -602,6 +602,14 @@ class Cli {
 				continue;
 			}
 
+			// bail if the external source could not be deleted (e.g. files have been exported to it).
+			$problem = \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->get_source_deletion_problem( $result->terms[0]->term_id );
+			if ( '' !== $problem ) {
+				/* translators: %1$s will be replaced by the name of an external source, %2$s by the reason. */
+				\WP_CLI::warning( sprintf( __( 'The external source %1$s has not been deleted: %2$s', 'external-files-in-media-library' ), $name, $problem ) );
+				continue;
+			}
+
 			// delete the entry.
 			$taxonomy_obj->delete( $result->terms[0]->term_id );
 		}
@@ -671,6 +679,13 @@ class Cli {
 
 			// get the term data.
 			$term_data = $taxonomy_obj->get_entry( $term_id );
+
+			// bail if the synchronisation of this external source is already running.
+			$problem = $sync_obj->get_running_problem( $term_id );
+			if ( '' !== $problem ) {
+				\WP_CLI::warning( $name . ': ' . $problem );
+				continue;
+			}
 
 			// run the synchronisation for this external source.
 			$sync_obj->sync( $name, $term_data, $term_id );

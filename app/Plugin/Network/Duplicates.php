@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Network;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Error;
 use WP_Post;
 
@@ -184,8 +185,8 @@ class Duplicates {
 	 */
 	public function show_page(): void {
 		// get the result of a merge.
-		$merged = filter_input( INPUT_GET, 'efml_merged', FILTER_SANITIZE_NUMBER_INT );
-		$error  = filter_input( INPUT_GET, 'efml_error', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$merged = Request::get( INPUT_GET, 'efml_merged', FILTER_SANITIZE_NUMBER_INT );
+		$error  = Request::get( INPUT_GET, 'efml_error', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		?>
 		<div class="wrap">
@@ -254,7 +255,7 @@ class Duplicates {
 		check_admin_referer( self::ACTION );
 
 		// get the files.
-		$keep = absint( filter_input( INPUT_POST, 'keep', FILTER_SANITIZE_NUMBER_INT ) );
+		$keep = absint( Request::get( INPUT_POST, 'keep', FILTER_SANITIZE_NUMBER_INT ) );
 		$ids  = isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? array_map( 'absint', wp_unslash( $_POST['ids'] ) ) : array();
 
 		// merge each other file, if the user is allowed to delete it.

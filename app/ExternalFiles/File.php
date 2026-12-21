@@ -72,6 +72,14 @@ class File {
 	private string $mime_type = '';
 
 	/**
+	 * The temporary files with the content of files during their import, with the attachment ID as key (not saved;
+	 * for all objects of a file, as each request of a file returns a new object).
+	 *
+	 * @var array<int,string>
+	 */
+	private static array $temp_files = array();
+
+	/**
 	 * Constructor for this object.
 	 *
 	 * @param int $attachment_id    The ID of the attachment.
@@ -389,6 +397,39 @@ class File {
 	 */
 	public function is_valid(): bool {
 		return ! empty( $this->get_url( true ) );
+	}
+
+	/**
+	 * Set the temporary file with the content of this file, which exists during its import (e.g. after the download
+	 * from an FTP server). It is not saved: file types could use it to read the metadata of the file.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $temp_file The absolute path of the temporary file, an empty string to remove it.
+	 *
+	 * @return void
+	 */
+	public function set_temp_file( string $temp_file ): void {
+		// remove it.
+		if ( '' === $temp_file ) {
+			unset( self::$temp_files[ $this->get_id() ] );
+			return;
+		}
+
+		// set it.
+		self::$temp_files[ $this->get_id() ] = $temp_file;
+	}
+
+	/**
+	 * Return the temporary file with the content of this file, if it exists during its import.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	public function get_temp_file(): string {
+		$temp_file = self::$temp_files[ $this->get_id() ] ?? '';
+		return '' !== $temp_file && file_exists( $temp_file ) ? $temp_file : '';
 	}
 
 	/**
@@ -1127,6 +1168,9 @@ class File {
 		// set our local relative path on metadata.
 		$temp_meta_data['file'] = $local_path;
 
+		// remember the former metadata, to restore them if the local file is missing at the end.
+		$former_meta_data = get_post_meta( $this->get_id(), '_wp_attachment_metadata', true );
+
 		// copy the relevant settings of the new uploaded file to the original file.
 		wp_update_attachment_metadata( $this->get_id(), $temp_meta_data );
 
@@ -1136,30 +1180,48 @@ class File {
 		// set setting for this file to local.
 		$this->set_is_local_saved( true );
 
-		// secure the attached (and already updated) thumbnail files of this file.
-		$files     = array( trailingslashit( $upload_dir['basedir'] ) . $local_path );
-		$meta_data = wp_get_attachment_metadata( $this->get_id() );
-		if ( ! empty( $meta_data['sizes'] ) ) {
-			foreach ( $meta_data['sizes'] as $meta_file ) {
+		// get the absolute path of the local file.
+		$local_file = get_attached_file( $temp_attachment_id, true );
 
-				// add the file to the list.
-				$files[] = trailingslashit( $upload_dir['basedir'] ) . trailingslashit( dirname( $local_path ) ) . $meta_file['file'];
-			}
+		// delete the temporary attachment without its files, which this file uses now (the file itself, its sizes and
+		// its original image): WordPress deletes only the files, which are named in the post meta of the attachment.
+		foreach ( array( '_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_backup_sizes' ) as $meta_key ) {
+			delete_post_meta( $temp_attachment_id, $meta_key );
 		}
-
-		// secure the files of this attachment by copying them to the tmp directory.
-		foreach ( $files as $file ) {
-			$destination = trailingslashit( get_temp_dir() ) . basename( $file );
-			$wp_filesystem->copy( $file, $destination, true );
-		}
-
-		// delete the temporary uploaded file.
 		wp_delete_attachment( $temp_attachment_id, true );
 
-		// move the secured files back.
-		foreach ( $files as $file ) {
-			$source = trailingslashit( get_temp_dir() ) . basename( $file );
-			$wp_filesystem->move( $source, $file, true );
+		// bail if the local file does not exist (e.g. as another plugin has deleted it together with the temporary
+		// attachment): the file stays an external file.
+		if ( ! is_string( $local_file ) || ! $wp_filesystem->exists( $local_file ) ) {
+			// delete the remaining local files of the sizes.
+			if ( is_string( $local_file ) ) {
+				wp_delete_attachment_files( $this->get_id(), $temp_meta_data, array(), $local_file );
+			}
+
+			// restore the external file.
+			if ( ! empty( $attached_file ) ) {
+				update_post_meta( $this->get_id(), '_wp_attached_file', $attached_file );
+			}
+			if ( is_array( $former_meta_data ) ) {
+				update_post_meta( $this->get_id(), '_wp_attachment_metadata', $former_meta_data );
+			} else {
+				delete_post_meta( $this->get_id(), '_wp_attachment_metadata' );
+			}
+			$this->set_is_local_saved( false );
+
+			// log this event.
+			Log::get_instance()->create( __( 'The local file does not exist after its download. The file stays an external file.', 'external-files-in-media-library' ), $this->get_url( true ), 'error' );
+
+			/**
+			 * Run additional tasks if the switch to local hosting of an external file failed.
+			 *
+			 * @since 5.5.0 Available since 5.5.0.
+			 * @param File $instance The file object.
+			 */
+			do_action( 'efml_switch_to_local_failed', $instance );
+
+			// do nothing more.
+			return false;
 		}
 
 		// clear cache.

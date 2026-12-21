@@ -97,7 +97,8 @@ def start_http(root, host, port_number, login, password):
             if not os.path.isdir(local):
                 self.send_json(404, {'code': 'rest_no_route', 'message': 'No route was found.'})
                 return
-            names = sorted(name for name in os.listdir(local) if os.path.isfile(os.path.join(local, name)))
+            # hidden files (e.g. ".example.jpg.json" with the metadata of "example.jpg") are not listed.
+            names = sorted(name for name in os.listdir(local) if os.path.isfile(os.path.join(local, name)) and not name.startswith('.'))
             per_page = int(query.get('per_page', ['10'])[0])
             if per_page < 1 or per_page > 100:
                 # like WordPress: per_page must be between 1 and 100.
@@ -114,13 +115,26 @@ def start_http(root, host, port_number, login, password):
             items = []
             for index, name in enumerate(names[(page - 1) * per_page:page * per_page], start=(page - 1) * per_page + 1):
                 path = os.path.join(local, name)
+                # the metadata of the file: from ".<name>.json", if it exists (keys "alt", "caption", "description").
+                meta = {}
+                meta_path = os.path.join(local, '.' + name + '.json')
+                if os.path.isfile(meta_path):
+                    with open(meta_path, encoding='utf-8') as meta_file:
+                        meta = json.load(meta_file)
+                source_url = base_url + files_path + urllib.parse.quote(name)
+                # like WordPress: the rendered caption with paragraph, the rendered description with the image before it.
+                caption = meta.get('caption', '')
+                description = meta.get('description', '')
                 items.append({
+                    'alt_text': meta.get('alt', ''),
+                    'caption': {'rendered': ('<p>' + caption + '</p>\n') if caption else ''},
+                    'description': {'rendered': '<p class="attachment"><a href=\'' + source_url + '\'><img src="' + source_url + '" alt="" /></a></p>\n' + (('<p>' + description + '</p>\n') if description else '')},
                     'id': index,
                     'date': '2026-01-%02dT10:00:00' % min(28, index),
                     'type': 'attachment',
                     'title': {'rendered': name},
                     'mime_type': mimetypes.guess_type(path)[0] or 'application/octet-stream',
-                    'source_url': base_url + files_path + urllib.parse.quote(name),
+                    'source_url': source_url,
                     'media_details': {'filesize': os.path.getsize(path)},
                 })
             self.send_json(200, items, headers)

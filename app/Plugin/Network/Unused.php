@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Network;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Query;
 
 /**
@@ -259,7 +260,7 @@ class Unused {
 		// get the value.
 		$filter = $query->get( 'efml_media_filter' );
 		if ( ! is_string( $filter ) || '' === $filter ) {
-			$filter = $query->is_main_query() ? (string) filter_input( INPUT_GET, 'admin_filter_media_external_files', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) : '';
+			$filter = $query->is_main_query() ? (string) Request::get( INPUT_GET, 'admin_filter_media_external_files', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) : '';
 		}
 
 		// bail if it is not ours.

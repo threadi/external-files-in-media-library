@@ -17,6 +17,7 @@ use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Section;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
+use ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Http;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -26,6 +27,7 @@ use ExternalFilesInMediaLibrary\Plugin\Settings;
 use JsonException;
 use WP_Error;
 use WP_Image_Editor;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle support for REST-based directory listing.
@@ -775,7 +777,7 @@ class Rest extends Service_Base implements Service {
 	 */
 	public function get_translations( array $translations ): array {
 		// get the method.
-		$method = filter_input( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$method = Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no method is called.
 		if ( is_null( $method ) ) {
@@ -990,6 +992,9 @@ class Rest extends Service_Base implements Service {
 						'tmp-file'      => $local ? $this->get_http_object_for_file( $file['source_url'], $directory, $http_obj )->get_temp_file( $file['source_url'], Helper::get_wp_filesystem() ) : '',
 						'last-modified' => absint( strtotime( $file['date'] ) ),
 					);
+
+					// use the alternative text, the caption and the description of the file.
+					$entry[ Source_Metadata::FILE_DATA_KEY ] = $this->get_source_metadata( $file );
 
 					$response_headers = array();
 
@@ -1231,6 +1236,11 @@ class Rest extends Service_Base implements Service {
 
 			// add each file from response to the list of all files.
 			foreach ( $files as $file ) {
+				// use the alternative text, the caption and the description of the requested file.
+				if ( is_array( $file ) && ! empty( $results['url'] ) && isset( $file['source_url'] ) && $file['source_url'] === $results['url'] ) {
+					$results[ Source_Metadata::FILE_DATA_KEY ] = $this->get_source_metadata( $file );
+				}
+
 				/**
 				 * Filter the REST API file results.
 				 *
@@ -1251,6 +1261,52 @@ class Rest extends Service_Base implements Service {
 
 			return array();
 		}
+	}
+
+	/**
+	 * Return the alternative text, the caption and the description of the given file of the REST API.
+	 *
+	 * The REST API returns caption and description rendered for the output: the caption in a paragraph and the
+	 * description after the image of the file, which are removed.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<string,mixed> $file The file of the REST API.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_source_metadata( array $file ): array {
+		// get the rendered values.
+		$caption     = is_array( $file['caption'] ?? null ) && is_string( $file['caption']['rendered'] ?? null ) ? $file['caption']['rendered'] : '';
+		$description = is_array( $file['description'] ?? null ) && is_string( $file['description']['rendered'] ?? null ) ? $file['description']['rendered'] : '';
+
+		// remove the image, which WordPress adds before the description of attachments.
+		$description = (string) preg_replace( '#<p class=["\']attachment["\']>.*?</p>#s', '', $description );
+
+		// return the values.
+		return array(
+			'alt'         => is_string( $file['alt_text'] ?? null ) ? $file['alt_text'] : '',
+			'caption'     => $this->remove_single_paragraph( $caption ),
+			'description' => $this->remove_single_paragraph( $description ),
+		);
+	}
+
+	/**
+	 * Return the given HTML without the paragraph around it, if it is a single paragraph (like WordPress renders texts
+	 * without paragraphs).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $html The HTML.
+	 *
+	 * @return string
+	 */
+	private function remove_single_paragraph( string $html ): string {
+		$html = trim( $html );
+		if ( 1 === preg_match( '#^<p>(.*)</p>$#s', $html, $matches ) && ! str_contains( $matches[1], '<p>' ) ) {
+			return trim( $matches[1] );
+		}
+		return $html;
 	}
 
 	/**

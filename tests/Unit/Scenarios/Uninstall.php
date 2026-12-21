@@ -104,6 +104,78 @@ class Uninstall extends externalFilesTests {
 	}
 
 	/**
+	 * Test that the deletion of external files takes precedence over their switch to local hosting, if both options
+	 * are enabled (as described in the settings).
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_with_deletion_and_switch(): void {
+		update_option( 'eml_delete_on_deinstallation', 1 );
+		update_option( 'eml_switch_on_uninstallation', 1 );
+
+		// add a test file.
+		\ExternalFilesInMediaLibrary\ExternalFiles\Import::get_instance()->add_url( self::get_test_file( 'pdf', 'http' ) );
+		$this->assertNotEmpty( \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_files() );
+
+		// run the uninstallation.
+		$this->uninstallation();
+
+		// the file has been deleted, not switched.
+		$this->assertEmpty( \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_files() );
+	}
+
+	/**
+	 * Test that the settings of all users are deleted during the uninstallation, and options of others with the same
+	 * beginning are kept.
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_deletes_settings_of_users(): void {
+		global $wpdb;
+
+		update_option( 'eml_delete_on_deinstallation', 1 );
+
+		// add settings for several users.
+		$user_ids = self::factory()->user->create_many( 3 );
+		foreach ( $user_ids as $user_id ) {
+			update_user_meta( $user_id, 'efml_hide_dialog', 1 );
+			update_user_meta( $user_id, 'efml_no_privacy_hint', 1 );
+			update_user_meta( $user_id, 'efml_last_job_id', 'abc' );
+			update_user_meta( $user_id, 'efml_ftp_server', 'ftp://example.com' );
+			update_option( 'eml_import_running_' . $user_id, 1 );
+			update_option( 'eml_import_url_count_' . $user_id, 5 );
+			update_option( 'efml_import_results_' . $user_id, array( 'x' ) );
+		}
+
+		// an option of another plugin with the same beginning, which must be kept.
+		update_option( 'eml_import_running_other', 'keep' );
+
+		// run the uninstallation without loading the users.
+		$queries = array();
+		$logger  = static function ( string $query ) use ( &$queries ): string {
+			$queries[] = $query;
+			return $query;
+		};
+		add_filter( 'query', $logger );
+		$this->uninstallation();
+		remove_filter( 'query', $logger );
+		$this->assertEmpty( preg_grep( '/FROM `?' . preg_quote( $wpdb->users, '/' ) . '`?\s/', $queries ) );
+
+		// nothing is left of the settings of the users.
+		foreach ( $user_ids as $user_id ) {
+			wp_cache_delete( $user_id, 'user_meta' );
+			foreach ( array( 'efml_hide_dialog', 'efml_no_privacy_hint', 'efml_last_job_id', 'efml_ftp_server' ) as $meta_key ) {
+				$this->assertSame( '', get_user_meta( $user_id, $meta_key, true ), $meta_key );
+			}
+			foreach ( array( 'eml_import_running_', 'eml_import_url_count_', 'efml_import_results_' ) as $prefix ) {
+				$this->assertFalse( get_option( $prefix . $user_id ), $prefix );
+			}
+		}
+		$this->assertSame( 'keep', get_option( 'eml_import_running_other' ) );
+		delete_option( 'eml_import_running_other' );
+	}
+
+	/**
 	 * Cleanup after each test.
 	 *
 	 * @return void

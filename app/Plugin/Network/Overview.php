@@ -7,6 +7,8 @@
 
 namespace ExternalFilesInMediaLibrary\Plugin\Network;
 
+use ExternalFilesInMediaLibrary\Plugin\Request;
+
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
@@ -154,12 +156,12 @@ class Overview {
 		}
 
 		// show the results of the actions.
-		$existing = filter_input( INPUT_GET, 'efml_existing', FILTER_SANITIZE_NUMBER_INT );
+		$existing = Request::get( INPUT_GET, 'efml_existing', FILTER_SANITIZE_NUMBER_INT );
 		if ( ! is_null( $existing ) ) {
 			/* translators: %1$d will be replaced by a number. */
 			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( _n( 'The transfer of the local files has been started for %1$d website.', 'The transfer of the local files has been started for %1$d websites.', absint( $existing ), 'external-files-in-media-library' ), absint( $existing ) ) ) . '</p></div>';
 		}
-		$fixed = filter_input( INPUT_GET, 'efml_fixed', FILTER_SANITIZE_NUMBER_INT );
+		$fixed = Request::get( INPUT_GET, 'efml_fixed', FILTER_SANITIZE_NUMBER_INT );
 		if ( ! is_null( $fixed ) ) {
 			/* translators: %1$d will be replaced by a number. */
 			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( _n( '%1$d file uses the actual address now.', '%1$d files use the actual address now.', absint( $fixed ), 'external-files-in-media-library' ), absint( $fixed ) ) ) . '</p></div>';

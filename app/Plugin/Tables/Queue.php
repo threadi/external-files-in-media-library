@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Tables;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WP_List_Table;
 
@@ -39,7 +40,7 @@ class Queue extends WP_List_Table {
 	 * @return string
 	 */
 	private function get_state_filter(): string {
-		return 1 === absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '';
+		return 1 === absint( Request::get( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '';
 	}
 
 	/**
@@ -279,7 +280,7 @@ class Queue extends WP_List_Table {
 		$url = remove_query_arg( array( 'errors' ) );
 
 		// get called error-parameter.
-		$errors = absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) );
+		$errors = absint( Request::get( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// define initial list.
 		$list = array(

@@ -9,7 +9,6 @@
 
 namespace ExternalFilesInMediaLibrary\Tests\Unit\Services;
 
-use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
@@ -32,9 +31,9 @@ use ExternalFilesInMediaLibrary\Plugin\Network\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Network\Usage;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Update;
-use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Services\Multisite;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
 use WP_HTTP_Requests_Response;
 
@@ -42,6 +41,7 @@ use WP_HTTP_Requests_Response;
  * Object to test the central media library of a multisite network.
  */
 class MultisiteNetwork extends externalFilesTests {
+	use LocalExportTrait;
 	use SynchronizationTrait;
 
 	/**
@@ -80,13 +80,6 @@ class MultisiteNetwork extends externalFilesTests {
 	private static bool $created = false;
 
 	/**
-	 * The directory, to which the central media library exports its files (empty if it does not export).
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
-
-	/**
 	 * Create the websites one time for all tests of this class.
 	 *
 	 * The test framework changes "CREATE TABLE" to "CREATE TEMPORARY TABLE" during a test. MySQL could not use a
@@ -108,7 +101,12 @@ class MultisiteNetwork extends externalFilesTests {
 		$existing = array_values( array_map( 'absint', get_sites( array( 'fields' => 'ids', 'site__not_in' => array( get_current_blog_id() ), 'orderby' => 'id', 'number' => 2 ) ) ) );
 
 		foreach ( array( 0, 1 ) as $index ) {
-			$blog_id = $factory->blog->create();
+			// the factory throws an exception for a website, which exists already (newer versions of the test library).
+			try {
+				$blog_id = $factory->blog->create();
+			} catch ( \Exception $e ) {
+				$blog_id = new \WP_Error( 'efml_test_site_exists', $e->getMessage() );
+			}
 			if ( is_wp_error( $blog_id ) && isset( $existing[ $index ] ) ) {
 				self::$sites[ $index ] = $existing[ $index ];
 				continue;
@@ -218,11 +216,7 @@ class MultisiteNetwork extends externalFilesTests {
 		Propagation::get_instance()->process();
 
 		// remove the export directory of the central media library.
-		if ( '' !== $this->export_directory ) {
-			remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-			Helper::delete_directory_recursively( $this->export_directory );
-			$this->export_directory = '';
-		}
+		$this->disable_local_export();
 
 		remove_filter( 'pre_http_request', array( $this, 'answer_requests_to_blogs' ), 5 );
 		remove_filter( 'wp_doing_cron', '__return_true' );
@@ -754,6 +748,36 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that a size, which the proxy creates for an external image of the central media library (e.g. when a
+	 * visitor loads it), is no change of the file for the websites: they keep their cache.
+	 *
+	 * @return void
+	 */
+	public function test_proxy_size_in_central_media_library_is_no_change_of_the_file(): void {
+		update_option( 'eml_images_mode', 'external' );
+		update_option( 'eml_images_proxy', 1 );
+
+		// an external image of the central media library in the cache of the proxy.
+		$central_id        = $this->add_image( $this->central, 'example-red.jpg' );
+		$external_file_obj = Files::get_instance()->get_file( $central_id );
+		$external_file_obj->set_url( 'https://example.com/efml-central-proxy.jpg' );
+		$external_file_obj->set_mime_type( 'image/jpeg' );
+		$external_file_obj->set_availability( true );
+		$external_file_obj->set_is_local_saved( false );
+		$this->assertTrue( $external_file_obj->get_file_type_obj()->is_proxy_enabled() );
+		wp_mkdir_p( dirname( $external_file_obj->get_cache_file() ) );
+		copy( trailingslashit( TESTS_PLUGIN_DIR ) . 'tests/Data/live-example.jpg', $external_file_obj->get_cache_file() );
+		Propagation::get_instance()->process();
+
+		// the proxy creates a size.
+		$this->assertIsArray( @wp_get_attachment_image_src( $central_id, 'medium' ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+		// the websites get no change of the file.
+		$updates = ( new \ReflectionProperty( Propagation::class, 'updates' ) )->getValue( Propagation::get_instance() );
+		$this->assertFalse( $updates[ $this->central ][ $central_id ] ?? false );
+	}
+
+	/**
 	 * Test the migration of the origin of uploads, which have been exported before the origin has been saved.
 	 *
 	 * @return void
@@ -963,6 +987,73 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that an upload with the same content as an existing file of the central media library uses the address of
+	 * this file, also if the addresses of the uploads of the central media library differ in the request of the
+	 * website.
+	 *
+	 * WordPress uses the constant WP_CONTENT_URL of the actual request for the uploads of the main website, also after
+	 * switch_to_blog(): in a request of a website with a subdirectory, wp_get_attachment_url() returns the address in
+	 * this subdirectory (e.g. "/website/wp-content/uploads/…") for files of the main website.
+	 *
+	 * @return void
+	 */
+	public function test_duplicate_upload_uses_address_of_existing_file(): void {
+		$central_id = $this->export( $this->site_a, $this->add_image( $this->site_a, 'example-blue.png' ) );
+		switch_to_blog( $this->central );
+		$expected = Multisite::get_instance()->get_file_url( $this->central, $central_id );
+		restore_current_blog();
+
+		// use the addresses of the uploads of the main website like in a request of the second website.
+		$site_url = (string) get_blogaddress_by_id( $this->site_b );
+		$filter   = static function ( array $uploads ) use ( $site_url ): array {
+			if ( is_main_site() ) {
+				$uploads['baseurl'] = str_replace( trailingslashit( (string) network_home_url() ), $site_url, $uploads['baseurl'] );
+				$uploads['url']     = str_replace( trailingslashit( (string) network_home_url() ), $site_url, $uploads['url'] );
+			}
+			return $uploads;
+		};
+		add_filter( 'upload_dir', $filter );
+		try {
+			$upload_id = $this->add_image( $this->site_b, 'example-blue.png' );
+			$this->assertSame( $central_id, $this->export( $this->site_b, $upload_id ) );
+		} finally {
+			remove_filter( 'upload_dir', $filter );
+		}
+
+		// the upload uses the address of the existing file.
+		switch_to_blog( $this->site_b );
+		$this->assertSame( $expected, get_post_meta( $upload_id, EFML_POST_META_URL, true ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * Test that the update to 6.2.0 uses the address of the existing file for uploads, which have been linked to a file
+	 * with the same content with the address in the subdirectory of the website (see the test above).
+	 *
+	 * @return void
+	 */
+	public function test_update_fixes_address_of_linked_upload(): void {
+		$central_id = $this->export( $this->site_a, $this->add_image( $this->site_a, 'example-blue.png' ) );
+		switch_to_blog( $this->central );
+		$expected = Multisite::get_instance()->get_file_url( $this->central, $central_id );
+		restore_current_blog();
+		$upload_id = $this->add_image( $this->site_b, 'example-blue.png' );
+		$this->assertSame( $central_id, $this->export( $this->site_b, $upload_id ) );
+
+		// save the address in the subdirectory of the website like versions before 6.2.0.
+		switch_to_blog( $this->site_b );
+		$wrong = str_replace( trailingslashit( (string) network_home_url() ), (string) get_blogaddress_by_id( $this->site_b ), $expected );
+		$this->assertNotSame( $expected, $wrong );
+		update_post_meta( $upload_id, EFML_POST_META_URL, $wrong );
+
+		// run the update in this website.
+		update_option( 'efmlVersion', '6.1.0' );
+		Update::get_instance()->run( '6.2.0' );
+		$this->assertSame( $expected, get_post_meta( $upload_id, EFML_POST_META_URL, true ) );
+		restore_current_blog();
+	}
+
+	/**
 	 * Test that the uploads of a deleted website are kept by default and belong to the central media library.
 	 *
 	 * @return void
@@ -1033,6 +1124,44 @@ class MultisiteNetwork extends externalFilesTests {
 		$this->assertSame( 'attachment', get_post_type( $own_id ) );
 		$this->assertSame( 'attachment', get_post_type( $unused_id ) );
 		$this->assertSame( 0, Media_Library::get_instance()->get_origin_blog( $own_id ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * Test that a website, which leaves its group, keeps the external source of the central media library, if an own
+	 * upload could not be saved as local file: it stays exported there, and the separation ends without an error.
+	 *
+	 * @return void
+	 */
+	public function test_leaving_keeps_source_of_own_upload_which_stays_exported(): void {
+		$upload_id = $this->add_image( $this->site_a, 'example-blue.png' );
+		$this->export( $this->site_a, $upload_id );
+		$this->sync( $this->site_a );
+		switch_to_blog( $this->site_a );
+		$term_id = Media_Library::get_instance()->get_central_term_id();
+		restore_current_blog();
+		$this->assertGreaterThan( 0, $term_id );
+
+		// the local file of the upload is lost during its switch to local hosting (e.g. by another plugin).
+		$callback = static function ( int $post_id ) use ( $upload_id ): void {
+			if ( $post_id === $upload_id ) {
+				return;
+			}
+			$file = get_attached_file( $upload_id, true );
+			if ( is_string( $file ) && is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+		};
+		add_action( 'delete_attachment', $callback );
+
+		$this->assertTrue( Api::get_instance()->set_group( $this->site_a, 0 ) );
+		$this->assertTrue( Membership::get_instance()->run_leave( $this->site_a, 60 ) );
+		remove_action( 'delete_attachment', $callback );
+
+		// the upload stays exported and its external source is kept.
+		switch_to_blog( $this->site_a );
+		$this->assertTrue( Files::get_instance()->get_file( $upload_id )->is_valid() );
+		$this->assertInstanceOf( \WP_Term::class, get_term( $term_id ) );
 		restore_current_blog();
 	}
 
@@ -1620,34 +1749,15 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
-	 * Return the directory, to which the central media library exports its files.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
-	}
-
-	/**
 	 * Enable the export of the central media library to a local directory with a public URL and return the ID of its
 	 * external source.
 	 *
 	 * @return int
 	 */
 	private function enable_export_in_central(): int {
-		// create the directory and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-network-export-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// use the local service as export object.
-		if ( false === has_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( Local::get_instance(), 'change_export_object' ) );
-		}
-
 		// create the external source in the central media library and enable the export like in its settings.
 		switch_to_blog( $this->central );
-		$term_id = Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
+		$term_id = $this->add_local_export_source( 'efml-network-export-' );
 		update_option( 'eml_export_main_source', 0 );
 		Export::get_instance()->set_state_for_term( $term_id, 1 );
 		update_term_meta( $term_id, 'efml_export_url', 'https://example.com/export/' );

@@ -12,8 +12,11 @@ use ExternalFilesInMediaLibrary\ExternalFiles\ExportDialog;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Commands;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\Unit\Services\DropboxAccountInfoClient;
 use WPAjaxDieContinueException;
 use WP_REST_Request;
+
+require_once dirname( __DIR__ ) . '/Services/DropboxSettings.php';
 
 /**
  * Object to test the setup.
@@ -434,7 +437,13 @@ class Setup extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_access_step_of_connected_service(): void {
-		// DropBox is connected for the website (OAuth requires SSL).
+		// DropBox is connected for the website (OAuth requires SSL), requests to DropBox are simulated.
+		add_filter(
+			'efml_dropbox_client',
+			function () {
+				return new DropboxAccountInfoClient( 'test-token' );
+			}
+		);
 		$_SERVER['HTTPS'] = 'on';
 		update_option( 'eml_dropbox_credentials_vault', 'global' );
 		update_option( 'efml_dropbox_access_tokens', \easyDirectoryListingForWordPress\Crypt::get_instance()->encrypt( (string) wp_json_encode( array( 'access_token' => 'test-token', 'expires' => time() + HOUR_IN_SECONDS ) ) ) );

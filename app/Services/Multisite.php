@@ -22,6 +22,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Services\Multisite\Export;
 use WP_Filesystem_Base;
 use WP_Post;
@@ -505,7 +506,7 @@ class Multisite extends Service_Base implements Service {
 		}
 
 		// get the term ID from the request or, during a synchronization, from the import object.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 		if ( 0 === $term_id ) {
 			$term_id = Import::get_instance()->get_term_id();
 		}
@@ -611,6 +612,10 @@ class Multisite extends Service_Base implements Service {
 				$entry['efml-central-id']     = $post->ID;
 				$entry['efml-central-values'] = \ExternalFilesInMediaLibrary\Plugin\Network\Metadata::get_instance()->get_values( $post->ID );
 				$entry['efml-central-hash']   = (string) get_post_meta( $post->ID, \ExternalFilesInMediaLibrary\Plugin\Network\Media_Library::META_HASH, true );
+			} else {
+				// use the alternative text, the caption and the description of the file of another website (the
+				// files of the central media library use their own handling of these values).
+				$entry[ \ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata::FILE_DATA_KEY ] = \ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata::get_instance()->get_values( $post->ID );
 			}
 
 			// add it to the list.

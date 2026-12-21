@@ -14,6 +14,7 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Post;
 
 /**
@@ -233,7 +234,7 @@ class Restore {
 		}
 
 		// start the restore.
-		$result = Import_Runs::get_instance()->start_localize( 1 === absint( filter_input( INPUT_GET, 'delete', FILTER_SANITIZE_NUMBER_INT ) ) );
+		$result = Import_Runs::get_instance()->start_localize( 1 === absint( Request::get( INPUT_GET, 'delete', FILTER_SANITIZE_NUMBER_INT ) ) );
 
 		// show the result (not, if all files have been restored already: the hint of the finished run shows it then).
 		if ( '' !== $result['message'] ) {

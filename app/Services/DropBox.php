@@ -30,6 +30,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Setup;
 use ExternalFilesInMediaLibrary\Services\DropBox\Export;
@@ -39,7 +40,6 @@ use Throwable;
 use WP_Error;
 use WP_Image_Editor;
 use WP_User;
-use WP_User_Query;
 
 /**
  * Object to handle support for this platform.
@@ -267,10 +267,11 @@ class DropBox extends Service_Base implements Service {
 				// create the dialog.
 				$dialog = $this->get_disconnect_dialog();
 
-				$field = new Button( $settings_obj );
+				// the infos about the account need a request to DropBox: load them only for the output of the field.
+				$field = new \ExternalFilesInMediaLibrary\Plugin\Fields\Button( $settings_obj );
 				$field->set_title( __( 'API connection', 'external-files-in-media-library' ) );
 				$field->set_button_title( __( 'Disconnect', 'external-files-in-media-library' ) );
-				$field->set_description( $this->get_connect_info() );
+				$field->set_description_callback( array( $this, 'get_connect_info' ) );
 				$field->add_class( 'easy-dialog-for-wordpress' );
 				$field->add_data( 'dialog', Helper::get_json( $dialog ) );
 			}
@@ -386,7 +387,7 @@ class DropBox extends Service_Base implements Service {
 		// - we are on a user profile and location is set to "user"
 		// - we are on plugin settings and location is set to "global".
 		$use_it = false;
-		$page   = filter_input( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$page   = Request::get( INPUT_GET, 'page', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( 'eml_settings' === $page && 'global' === $this->get_mode() ) {
 			$use_it = true;
 		}
@@ -446,10 +447,10 @@ class DropBox extends Service_Base implements Service {
 		$api_via_constants = $this->is_api_defined_via_constants();
 
 		// get the API key.
-		$api_key = $api_via_constants ? $this->get_api_key() : filter_input( INPUT_POST, 'api_key', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$api_key = $api_via_constants ? $this->get_api_key() : Request::get( INPUT_POST, 'api_key', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get the API secret.
-		$api_secret = $api_via_constants ? $this->get_api_secret() : filter_input( INPUT_POST, 'api_secret', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$api_secret = $api_via_constants ? $this->get_api_secret() : Request::get( INPUT_POST, 'api_secret', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if any value is missing.
 		if ( empty( $api_key ) || empty( $api_secret ) ) {
@@ -975,9 +976,11 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Return info about the active connection.
 	 *
+	 * Needs a request to DropBox: use it only for an output, not during the registration of the settings.
+	 *
 	 * @return string
 	 */
-	private function get_connect_info(): string {
+	public function get_connect_info(): string {
 		// get the client.
 		$client = $this->get_client();
 
@@ -1556,20 +1559,9 @@ class DropBox extends Service_Base implements Service {
 		// remove the global token.
 		$this->delete_access_token();
 
-		// get all users with a token and delete their tokens.
-		$query = array(
-			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filter for additional data.
-				array(
-					'key'     => 'efml_dropbox_api_key',
-					'compare' => 'EXISTS',
-				),
-			),
-		);
-		$users = new WP_User_Query( $query );
-		foreach ( $users->get_results() as $user ) {
-			delete_user_meta( $user->ID, 'efml_dropbox_api_key' );
-			delete_user_meta( $user->ID, 'efml_dropbox_api_secret' );
-			delete_user_meta( $user->ID, 'efml_dropbox_access_tokens' );
+		// delete the tokens of all users (with one query per key, independent of the number of users).
+		foreach ( array( 'efml_dropbox_api_key', 'efml_dropbox_api_secret', 'efml_dropbox_access_tokens' ) as $meta_key ) {
+			delete_metadata( 'user', 0, $meta_key, '', true );
 		}
 	}
 
@@ -2019,7 +2011,7 @@ class DropBox extends Service_Base implements Service {
 		}
 
 		// get the code.
-		$code = filter_input( INPUT_GET, 'code', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$code = Request::get( INPUT_GET, 'code', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no code is set.
 		if ( empty( $code ) ) {
@@ -2032,7 +2024,7 @@ class DropBox extends Service_Base implements Service {
 		}
 
 		// get the state from the request and the state we saved for the actual user as we started the connection.
-		$state          = filter_input( INPUT_GET, 'state', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$state          = Request::get( INPUT_GET, 'state', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		$expected_state = get_user_meta( get_current_user_id(), 'efml_dropbox_oauth_state', true );
 
 		// bail if the state does not match: this request has not been started by this user.

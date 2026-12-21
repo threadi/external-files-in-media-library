@@ -123,6 +123,9 @@ Hint: this check runs against the VIP-GO-platform, not our target for this plugi
 
 Needs the PHP extension pcov, e.g. on Debian: `apt install php-pcov`
 
+`composer test-coverage-full` merges the coverage of the tests of a single website and of the tests for multisites
+(report in `coverage/`). See [Unit tests](docs/tests.md) for the helpers for new tests.
+
 ### Tests for multisite
 
 `composer test-multisite`

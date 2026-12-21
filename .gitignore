@@ -12,3 +12,5 @@ languages/*.json
 /dist/
 /.env.live
 /tests/Live/Playwright/.auth/
+/coverage/
+__pycache__/

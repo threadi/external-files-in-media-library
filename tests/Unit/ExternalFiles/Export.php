@@ -8,25 +8,13 @@
 namespace ExternalFilesInMediaLibrary\Tests\Unit\ExternalFiles;
 
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 
 /**
  * Object to test functions in class ExternalFilesInMediaLibrary\ExternalFiles\Export.
  */
 class Export extends externalFilesTests {
-
-	/**
-	 * The directory we use as export target.
-	 *
-	 * @var string
-	 */
-	private string $export_directory = '';
-
-	/**
-	 * The term ID of the external source we use as export target.
-	 *
-	 * @var int
-	 */
-	private int $term_id = 0;
+	use LocalExportTrait;
 
 	/**
 	 * Prepare the test environment for each test.
@@ -39,20 +27,9 @@ class Export extends externalFilesTests {
 		// run as administrator.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		// create the directory we use as export target and allow it as base directory for local files.
-		$this->export_directory = trailingslashit( get_temp_dir() ) . 'efml-export-' . uniqid() . '/';
-		wp_mkdir_p( $this->export_directory );
-		add_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-
-		// make sure the local service is used as export object.
-		if ( false === has_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) ) ) {
-			add_filter( 'efml_export_object', array( \ExternalFilesInMediaLibrary\Services\Local::get_instance(), 'change_export_object' ) );
-		}
-
-		// create the external source and enable the export for it.
-		$this->term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'local', 'file://' . $this->export_directory, array( 'path' => array( 'value' => $this->export_directory ) ) );
-		$this->assertGreaterThan( 0, $this->term_id );
-		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->set_state_for_term( $this->term_id, 1 );
+		// create a local directory as external source and enable the export for it, without further settings.
+		$this->add_local_export_source();
+		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->set_state_for_term( $this->export_term_id, 1 );
 	}
 
 	/**
@@ -61,18 +38,8 @@ class Export extends externalFilesTests {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		remove_filter( 'efml_file_base', array( $this, 'get_export_directory' ) );
-		\ExternalFilesInMediaLibrary\Plugin\Helper::delete_directory_recursively( $this->export_directory );
+		$this->disable_local_export();
 		parent::tear_down();
-	}
-
-	/**
-	 * Return the export directory.
-	 *
-	 * @return string
-	 */
-	public function get_export_directory(): string {
-		return $this->export_directory;
 	}
 
 	/**
@@ -107,7 +74,7 @@ class Export extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_get_export_terms(): void {
-		$this->assertContains( $this->term_id, \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->get_export_terms() );
+		$this->assertContains( $this->export_term_id, \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->get_export_terms() );
 	}
 
 	/**
@@ -140,7 +107,7 @@ class Export extends externalFilesTests {
 
 		// mark the file as exported to our external source.
 		update_post_meta( $attachment_id, 'eml_exported_file', time() );
-		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->term_id ) );
+		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->export_term_id ) );
 
 		// run the task.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->delete_exported_file( $attachment_id );
@@ -162,7 +129,7 @@ class Export extends externalFilesTests {
 		$attachment_id = $this->add_external_file();
 		$path          = $this->create_file_on_export_target( $attachment_id );
 		update_post_meta( $attachment_id, 'eml_exported_file', time() );
-		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->term_id ) );
+		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->export_term_id ) );
 		$export = \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance();
 
 		// use the hooks of the enabled export like a request.
@@ -170,12 +137,12 @@ class Export extends externalFilesTests {
 		$export->init();
 
 		// during a synchronization the file is kept.
-		do_action( 'efml_before_sync', 'file://' . $this->export_directory, array(), $this->term_id );
+		do_action( 'efml_before_sync', 'file://' . $this->export_directory, array(), $this->export_term_id );
 		$export->delete_exported_file( $attachment_id );
 		$this->assertFileExists( $path );
 
 		// after the synchronization it is deleted.
-		do_action( 'efml_after_sync', 'file://' . $this->export_directory, array(), $this->term_id );
+		do_action( 'efml_after_sync', 'file://' . $this->export_directory, array(), $this->export_term_id );
 		$export->delete_exported_file( $attachment_id );
 		$this->assertFileDoesNotExist( $path );
 	}
@@ -191,7 +158,7 @@ class Export extends externalFilesTests {
 
 		// mark the file as exported to another external source.
 		update_post_meta( $attachment_id, 'eml_exported_file', time() );
-		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->term_id + 1000 ) );
+		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->export_term_id + 1000 ) );
 
 		// run the task.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->delete_exported_file( $attachment_id );
@@ -209,13 +176,13 @@ class Export extends externalFilesTests {
 
 		// mark the file as exported to our external source.
 		update_post_meta( $attachment_id, 'eml_exported_file', time() );
-		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->term_id ) );
+		update_post_meta( $attachment_id, 'efml_export_sources', array( $this->export_term_id ) );
 
 		// run the cleanup, which is used after the switch to local hosting.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->cleanup_exported_file( $attachment_id );
 		$this->assertEmpty( get_post_meta( $attachment_id, 'eml_exported_file', true ) );
 		$this->assertEmpty( get_post_meta( $attachment_id, 'efml_export_sources', true ) );
-		$this->assertEquals( array( $this->term_id ), get_post_meta( $attachment_id, 'efml_former_export_sources', true ) );
+		$this->assertEquals( array( $this->export_term_id ), get_post_meta( $attachment_id, 'efml_former_export_sources', true ) );
 		$this->assertFileExists( $path );
 
 		// the deletion must still delete the exported copy.
@@ -361,7 +328,7 @@ class Export extends externalFilesTests {
 		// enable the export with folders.
 		update_option( 'eml_export', 1 );
 		update_option( 'eml_export_do_not_delete_local_files', 1 );
-		update_term_meta( $this->term_id, 'efml_export_url', 'https://example.com/export/' );
+		update_term_meta( $this->export_term_id, 'efml_export_url', 'https://example.com/export/' );
 		$this->enable_folders( 'files/%timestamp%' );
 		$callback = static function (): string {
 			return 'files/fixed';
@@ -372,7 +339,7 @@ class Export extends externalFilesTests {
 		$this->assertTrue( \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->export_file( $attachment_id ) );
 		$this->assertFileExists( $this->export_directory . 'files/fixed/' . $filename );
 		$this->assertFileDoesNotExist( $this->export_directory . $filename );
-		$this->assertEquals( array( $this->term_id => 'files/fixed' ), get_post_meta( $attachment_id, 'efml_export_folders', true ) );
+		$this->assertEquals( array( $this->export_term_id => 'files/fixed' ), get_post_meta( $attachment_id, 'efml_export_folders', true ) );
 
 		// the deletion uses the saved folder, even if the structure has been changed in the meantime.
 		remove_filter( 'efml_export_folder', $callback );
@@ -393,7 +360,7 @@ class Export extends externalFilesTests {
 		update_option( 'eml_export', 1 );
 		update_option( 'eml_export_do_not_delete_local_files', 1 );
 		update_option( 'eml_export_folders', 0 );
-		update_term_meta( $this->term_id, 'efml_export_url', 'https://example.com/export/' );
+		update_term_meta( $this->export_term_id, 'efml_export_url', 'https://example.com/export/' );
 
 		$this->assertTrue( \ExternalFilesInMediaLibrary\ExternalFiles\Export::get_instance()->export_file( $attachment_id ) );
 		$this->assertFileExists( $this->export_directory . $filename );
@@ -412,7 +379,7 @@ class Export extends externalFilesTests {
 		update_option( 'eml_export', 1 );
 		update_option( 'eml_export_do_not_delete_local_files', 1 );
 		update_option( 'eml_export_folders', 0 );
-		update_term_meta( $this->term_id, 'efml_export_url', 'https://example.com/export/' );
+		update_term_meta( $this->export_term_id, 'efml_export_url', 'https://example.com/export/' );
 
 		// a service, whose export fails, with the method of the extension for WebDAV.
 		$service  = new class() extends \ExternalFilesInMediaLibrary\Services\Service_Base {
@@ -478,7 +445,7 @@ class Export extends externalFilesTests {
 		update_option( 'eml_export_in_background', 0 );
 		update_option( 'eml_export_folders', 0 );
 		update_option( 'eml_export_main_source', 0 );
-		update_term_meta( $this->term_id, 'efml_export_url', 'https://example.com/export/' );
+		update_term_meta( $this->export_term_id, 'efml_export_url', 'https://example.com/export/' );
 
 		// test 1: an upload of this request is known as upload.
 		$this->assertTrue( $export_obj->is_upload( $attachment_id ) );

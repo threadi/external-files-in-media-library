@@ -236,6 +236,7 @@ class ThirdPartySupport {
 			'ExternalFilesInMediaLibrary\ThirdParty\ImageWatermark',
 			'ExternalFilesInMediaLibrary\ThirdParty\MediaBulkDownload',
 			'ExternalFilesInMediaLibrary\ThirdParty\MediaCleaner',
+			'ExternalFilesInMediaLibrary\ThirdParty\MediaCommander',
 			'ExternalFilesInMediaLibrary\ThirdParty\MediaFileRenamer',
 			'ExternalFilesInMediaLibrary\ThirdParty\PerfectImages',
 			'ExternalFilesInMediaLibrary\ThirdParty\RegenerateThumbnails',
@@ -260,6 +261,7 @@ class ThirdPartySupport {
 			'ExternalFilesInMediaLibrary\ThirdParty\WooCommerce',
 			'ExternalFilesInMediaLibrary\ThirdParty\WpConsentApi',
 			'ExternalFilesInMediaLibrary\ThirdParty\WpExtraFileTypes',
+			'ExternalFilesInMediaLibrary\ThirdParty\Wpml',
 			'ExternalFilesInMediaLibrary\ThirdParty\Yoast',
 		);
 

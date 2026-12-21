@@ -19,6 +19,7 @@ use easySettingsForWordPress\Page;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -915,7 +916,7 @@ class Services {
 		}
 
 		// get the term ID.
-		$term_id = absint( filter_input( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_GET, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if ID is not given or the actual user is not allowed to use this external source.
 		if ( 0 === $term_id || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {

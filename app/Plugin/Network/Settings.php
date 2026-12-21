@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Network;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object, which handles the settings for the multisite network of this plugin.
@@ -216,7 +217,7 @@ class Settings {
 		}
 
 		// get the actual tab.
-		$tab = 'overview' === filter_input( INPUT_GET, 'tab', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ? 'overview' : 'settings';
+		$tab = 'overview' === Request::get( INPUT_GET, 'tab', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ? 'overview' : 'settings';
 
 		?>
 		<div class="wrap">
@@ -226,11 +227,11 @@ class Settings {
 				<a href="<?php echo esc_url( $this->get_url( 'overview' ) ); ?>" class="nav-tab<?php echo 'overview' === $tab ? ' nav-tab-active' : ''; ?>"><?php echo esc_html__( 'Overview', 'external-files-in-media-library' ); ?></a>
 			</nav>
 			<?php
-			$error = filter_input( INPUT_GET, 'efml_error', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$error = Request::get( INPUT_GET, 'efml_error', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 			if ( ! empty( $error ) ) {
 				echo '<div class="notice notice-error"><p>' . esc_html( $error ) . '</p></div>';
 			}
-			if ( ! is_null( filter_input( INPUT_GET, 'updated', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+			if ( ! is_null( Request::get( INPUT_GET, 'updated', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'external-files-in-media-library' ) . '</p></div>';
 			}
 			if ( 'overview' === $tab ) {
@@ -477,7 +478,7 @@ class Settings {
 		$submitted_groups = isset( $_POST['efml_groups'] ) && is_array( $_POST['efml_groups'] ) ? map_deep( wp_unslash( $_POST['efml_groups'] ), 'sanitize_text_field' ) : array();
 		$submitted_sites  = isset( $_POST['efml_network_sites'] ) && is_array( $_POST['efml_network_sites'] ) ? map_deep( wp_unslash( $_POST['efml_network_sites'] ), 'sanitize_text_field' ) : array();
 		$submitted        = isset( $_POST['efml_settings'] ) && is_array( $_POST['efml_settings'] ) ? map_deep( wp_unslash( $_POST['efml_settings'] ), 'sanitize_text_field' ) : array();
-		$hide_options     = absint( filter_input( INPUT_POST, 'efml_hide_options', FILTER_SANITIZE_NUMBER_INT ) );
+		$hide_options     = absint( Request::get( INPUT_POST, 'efml_hide_options', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// save the further settings and the rules.
 		Media_Library::get_instance()->set_settings( $submitted );
@@ -612,7 +613,7 @@ class Settings {
 	 * @return void
 	 */
 	public function update_settings(): void {
-		$this->apply( absint( filter_input( INPUT_POST, 'efml_media_library_site_id', FILTER_SANITIZE_NUMBER_INT ) ), absint( filter_input( INPUT_POST, 'efml_hide_options', FILTER_SANITIZE_NUMBER_INT ) ) );
+		$this->apply( absint( Request::get( INPUT_POST, 'efml_media_library_site_id', FILTER_SANITIZE_NUMBER_INT ) ), absint( Request::get( INPUT_POST, 'efml_hide_options', FILTER_SANITIZE_NUMBER_INT ) ) );
 	}
 
 	/**

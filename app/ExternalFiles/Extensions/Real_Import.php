@@ -22,6 +22,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\ExternalFiles\SynchronizationDialog;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WP_Post;
 use WP_Query;
@@ -576,7 +577,7 @@ class Real_Import extends Extension_Base {
 		}
 
 		// get attachment ID.
-		$attachment_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if attachment ID is not given or the user is not allowed to edit this file.
 		if ( 0 === $attachment_id || ! current_user_can( 'edit_post', $attachment_id ) ) {

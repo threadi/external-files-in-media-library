@@ -72,6 +72,8 @@ Parameter:
 Parameter
 * <Namen> – Die Namen der zu löschenden externen Quellen.
 
+Externe Quellen, auf die Dateien der Mediathek exportiert wurden, werden nicht gelöscht: Eine Warnung nennt sie.
+
 ## Externe Quellen synchronisieren
 
 Führt die Synchronisation der angegebenen externen Quellen direkt aus. Die Synchronisation muss in den Einstellungen aktiviert sein.
@@ -80,6 +82,8 @@ Führt die Synchronisation der angegebenen externen Quellen direkt aus. Die Sync
 
 Parameter:
 * <Namen> – Die Namen der externen Quellen, wie sie beim Hinzufügen verwendet wurden (z. B. die URL des Verzeichnisses).
+
+Externe Quellen, deren Synchronisation bereits läuft, werden mit einer Warnung übersprungen.
 
 ## Synchronisierte Dateien löschen
 

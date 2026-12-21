@@ -23,6 +23,7 @@ use easySettingsForWordPress\Section;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Service_Plugin_Base;
@@ -163,7 +164,7 @@ class Plugins {
 		}
 
 		// get the requested service name.
-		$service_name = filter_input( INPUT_GET, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service_name = Request::get( INPUT_GET, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get service object by this given name.
 		$service_obj = $this->get_service_by_name( $service_name );
@@ -462,7 +463,7 @@ class Plugins {
 		}
 
 		// get the requested service name.
-		$service_name = filter_input( INPUT_GET, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service_name = Request::get( INPUT_GET, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get service object by this given name.
 		$service_obj = $this->get_service_by_name( $service_name );
@@ -579,7 +580,7 @@ class Plugins {
 		}
 
 		// get the requested service name.
-		$service_name = filter_input( INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$service_name = Request::get( INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// get service object by this given name.
 		$service_obj = $this->get_service_by_name( $service_name );
@@ -738,7 +739,7 @@ class Plugins {
 			);
 
 			// get the requested service name.
-			$service_name = filter_input( INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$service_name = Request::get( INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 			// Get the service object of the plugin, which has just been installed and activated.
 			// It is now a normal service, not a plugin service anymore.

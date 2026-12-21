@@ -205,7 +205,7 @@ class CapabilitySets {
 		}
 
 		// get the name of the set.
-		$set_name = filter_input( INPUT_GET, 'set_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$set_name = Request::get( INPUT_GET, 'set_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no name is given.
 		if ( empty( $set_name ) ) {

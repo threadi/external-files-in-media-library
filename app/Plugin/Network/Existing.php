@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Error;
 
 /**
@@ -130,7 +131,7 @@ class Existing {
 		}
 
 		// get the websites.
-		$blog_id = absint( filter_input( INPUT_POST, 'blog_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$blog_id = absint( Request::get( INPUT_POST, 'blog_id', FILTER_SANITIZE_NUMBER_INT ) );
 		$sites   = array( $blog_id );
 		if ( 0 === $blog_id ) {
 			$sites = array();

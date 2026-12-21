@@ -62,11 +62,28 @@ class Sizes {
 	public const RETRY_META = 'efml_sizes_retries';
 
 	/**
+	 * Name of the post meta, which marks an exported image, whose local original image is kept, as its export has
+	 * failed. It is deleted, after the original image has been exported again.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @var string
+	 */
+	public const KEPT_ORIGINAL_META = 'efml_kept_original';
+
+	/**
 	 * The attachments, whose sizes could not be exported completely in this request (attachment ID => true).
 	 *
 	 * @var array<int,bool>
 	 */
 	private array $failed = array();
+
+	/**
+	 * The attachments, whose original image could not be exported in this request (attachment ID => true).
+	 *
+	 * @var array<int,bool>
+	 */
+	private array $failed_originals = array();
 
 	/**
 	 * The attachments, whose next attempt has been planned in this request (attachment ID => true).
@@ -373,6 +390,11 @@ class Sizes {
 		if ( $attempts > $max_attempts ) {
 			delete_post_meta( $attachment_id, self::RETRY_META );
 			Log::get_instance()->create( __( 'The sizes of the image could not be exported completely, also after several attempts. Use "Export sizes now" in the export settings to try it again.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'error' );
+
+			// tell about the original image, which is still kept locally.
+			if ( 1 === absint( get_post_meta( $attachment_id, self::KEPT_ORIGINAL_META, true ) ) ) {
+				Log::get_instance()->create( __( 'The original image is still kept locally, as it could not be exported.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'error' );
+			}
 			return;
 		}
 
@@ -478,6 +500,59 @@ class Sizes {
 	}
 
 	/**
+	 * Return whether the original image of the given image could not be exported in this request.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return bool
+	 */
+	public function has_failed_original( int $attachment_id ): bool {
+		return isset( $this->failed_originals[ $attachment_id ] );
+	}
+
+	/**
+	 * Delete the kept local original image of an exported image, after it has been exported.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int    $attachment_id The attachment ID.
+	 * @param string $path          The absolute path to the local original image.
+	 *
+	 * @return void
+	 */
+	private function delete_kept_original( int $attachment_id, string $path ): void {
+		// bail if the original image is not kept because of a failed export.
+		if ( 0 === absint( get_post_meta( $attachment_id, self::KEPT_ORIGINAL_META, true ) ) ) {
+			return;
+		}
+
+		// bail if its export has failed again.
+		if ( $this->has_failed_original( $attachment_id ) ) {
+			return;
+		}
+
+		// bail if the local files should be kept anyway.
+		if ( 1 === absint( get_option( 'eml_export_do_not_delete_local_files' ) ) ) {
+			delete_post_meta( $attachment_id, self::KEPT_ORIGINAL_META );
+			return;
+		}
+
+		// delete the local file, only in the uploads directory.
+		$base_dir = trailingslashit( wp_get_upload_dir()['basedir'] );
+		if ( str_starts_with( $path, $base_dir ) && ! str_contains( $path, '..' ) ) {
+			wp_delete_file( $path );
+		}
+
+		// remove the marker.
+		delete_post_meta( $attachment_id, self::KEPT_ORIGINAL_META );
+
+		// log this event.
+		Log::get_instance()->create( __( 'The original image has been exported, its local file has been deleted.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 2 );
+	}
+
+	/**
 	 * Export the given files of an image from the given directory to the given external source and save them.
 	 *
 	 * @param int                               $attachment_id The attachment ID.
@@ -527,6 +602,15 @@ class Sizes {
 			// bail if it could not be exported: this size is created by the proxy as before and exported again later.
 			if ( ! is_string( $url ) || '' === $url ) {
 				$this->failed[ $attachment_id ] = true;
+
+				// remember a failed original image, so its local file is kept until it has been exported.
+				if ( self::ORIGINAL === $size_name ) {
+					$this->failed_originals[ $attachment_id ] = true;
+					/* translators: %1$s will be replaced by a file name. */
+					Log::get_instance()->create( sprintf( __( 'The original image %1$s could not be exported. It is kept locally and exported again later.', 'external-files-in-media-library' ), '<code>' . esc_html( (string) $size['file'] ) . '</code>' ), $target, 'error' );
+					continue;
+				}
+
 				/* translators: %1$s will be replaced by a file name. */
 				Log::get_instance()->create( sprintf( __( 'The size %1$s of the image could not be exported. It is created by the proxy as before.', 'external-files-in-media-library' ), '<code>' . esc_html( (string) $size['file'] ) . '</code>' ), $target, 'error' );
 				continue;
@@ -720,6 +804,44 @@ class Sizes {
 	}
 
 	/**
+	 * Assign the files of the given attachment on one external source to another external source (e.g. after the
+	 * central media library of a multisite network has been moved, its files are on the new one).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 * @param int $old_term_id   The ID of the former external source.
+	 * @param int $new_term_id   The ID of the new external source.
+	 *
+	 * @return void
+	 */
+	public function replace_source( int $attachment_id, int $old_term_id, int $new_term_id ): void {
+		// get the data.
+		$data = $this->get_data( $attachment_id );
+
+		// move the files of each part, if the new external source has none there yet.
+		$changed = false;
+		foreach ( array( 'terms', 'former', 'variants' ) as $key ) {
+			if ( isset( $data[ $key ][ $old_term_id ] ) ) {
+				if ( ! isset( $data[ $key ][ $new_term_id ] ) ) {
+					$data[ $key ][ $new_term_id ] = $data[ $key ][ $old_term_id ];
+				}
+				unset( $data[ $key ][ $old_term_id ] );
+				$changed = true;
+			}
+		}
+		if ( $old_term_id === $data['main'] ) {
+			$data['main'] = $new_term_id;
+			$changed      = true;
+		}
+
+		// save the data, if it has been changed.
+		if ( $changed ) {
+			$this->save_data( $attachment_id, $data );
+		}
+	}
+
+	/**
 	 * Return the entry of the given file name in the given list of files of an external source.
 	 *
 	 * @param array<string|int,array<string,mixed>> $files The files.
@@ -887,6 +1009,31 @@ class Sizes {
 		$data['main']              = $term_id;
 
 		// save them.
+		$this->save_data( $attachment_id, $data );
+	}
+
+	/**
+	 * Use the sizes of the given external source as the ones of the given attachment (e.g. after its export to
+	 * several external sources, as the sizes of the external source of the file are delivered).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 * @param int $term_id       The ID of the external source of the file.
+	 *
+	 * @return void
+	 */
+	public function set_main( int $attachment_id, int $term_id ): void {
+		// get the actual data.
+		$data = $this->get_data( $attachment_id );
+
+		// bail if it is the main external source already or no sizes or variants have been saved for it.
+		if ( $term_id === $data['main'] || ( empty( $data['terms'][ $term_id ] ) && empty( $data['variants'][ $term_id ] ) ) ) {
+			return;
+		}
+
+		// save it as main external source.
+		$data['main'] = $term_id;
 		$this->save_data( $attachment_id, $data );
 	}
 
@@ -1251,6 +1398,117 @@ class Sizes {
 	}
 
 	/**
+	 * Create the size of the given image with the given dimensions in the cache of the proxy from its cached
+	 * original image, if the size is not cached (e.g. as its exported size could not be loaded).
+	 *
+	 * Only known sizes of the image are created: its exported sizes and the sizes in its metadata. Other dimensions
+	 * in the requested URL are ignored, so visitors could not fill the cache with any sizes.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param File                  $external_file_obj The external file object.
+	 * @param array<int,int|string> $dimensions        The requested width and height.
+	 *
+	 * @return bool True, if the size is in the cache.
+	 */
+	public function create_size_from_original( File $external_file_obj, array $dimensions ): bool {
+		// bail if the dimensions are incomplete.
+		if ( ! isset( $dimensions[0], $dimensions[1] ) ) {
+			return false;
+		}
+
+		// get the requested dimensions as numbers.
+		$width  = absint( $dimensions[0] );
+		$height = absint( $dimensions[1] );
+
+		// bail if the dimensions are not usable or the file type has no sizes.
+		if ( 0 === $width || 0 === $height || ! $external_file_obj->get_file_type_obj()->has_thumbs() ) {
+			return false;
+		}
+
+		// get WP_Filesystem.
+		$wp_filesystem = Helper::get_wp_filesystem();
+
+		// bail if the size is already cached.
+		$cache_file = $external_file_obj->get_cache_file( array( $width, $height ) );
+		if ( $wp_filesystem->exists( $cache_file ) ) {
+			return true;
+		}
+
+		// bail if this is not a known size of the image.
+		if ( ! $this->is_known_size( $external_file_obj->get_id(), $width, $height ) ) {
+			return false;
+		}
+
+		// bail if the original image is not cached.
+		$original = $external_file_obj->get_cache_file();
+		if ( ! $wp_filesystem->exists( $original ) ) {
+			return false;
+		}
+
+		// get the image editor for the original image.
+		$editor = wp_get_image_editor( $original );
+		if ( is_wp_error( $editor ) ) {
+			return false;
+		}
+
+		// crop the image, if the size has another aspect ratio than the original image (e.g. a square thumbnail).
+		$original_size = $editor->get_size();
+		$crop          = false;
+		if ( ! empty( $original_size['width'] ) && ! empty( $original_size['height'] ) ) {
+			$crop = abs( (int) round( $original_size['height'] * $width / $original_size['width'] ) - $height ) > 1;
+		}
+
+		// resize and save it in the cache.
+		if ( is_wp_error( $editor->resize( $width, $height, $crop ) ) ) {
+			return false;
+		}
+		if ( ! is_array( Helper::save_image_in_its_format( $editor, $cache_file, $external_file_obj->get_mime_type() ) ) ) {
+			return false;
+		}
+
+		// log this event.
+		/* translators: %1$s will be replaced by the dimensions. */
+		Log::get_instance()->create( sprintf( __( 'The proxy has created the size %1$s of the image from the original image.', 'external-files-in-media-library' ), '<code>' . $width . 'x' . $height . '</code>' ), $external_file_obj->get_url( true ), 'info', 2 );
+
+		// return true as the size is cached now.
+		return true;
+	}
+
+	/**
+	 * Return whether the given dimensions are a known size of the given image: an exported size or a size in its
+	 * metadata (e.g. a size, which the proxy has created before).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 * @param int $width         The width.
+	 * @param int $height        The height.
+	 *
+	 * @return bool
+	 */
+	private function is_known_size( int $attachment_id, int $width, int $height ): bool {
+		// check the exported sizes.
+		if ( ! empty( $this->find_by_dimensions( $attachment_id, array( $width, $height ) ) ) ) {
+			return true;
+		}
+
+		// check the sizes in the metadata.
+		$metadata = wp_get_attachment_metadata( $attachment_id, true );
+		if ( ! is_array( $metadata ) || empty( $metadata['sizes'] ) ) {
+			return false;
+		}
+		foreach ( $metadata['sizes'] as $key => $size ) {
+			if ( $width . 'x' . $height === $key || ( absint( $size['width'] ) === $width && absint( $size['height'] ) === $height ) ) {
+				return true;
+			}
+		}
+
+		// return false as it is not known.
+		return false;
+	}
+
+	/**
 	 * Return the exported size of the given image with exactly the given dimensions.
 	 *
 	 * The actual sizes are searched first, then the former sizes, which contents could still use after the sizes
@@ -1560,6 +1818,9 @@ class Sizes {
 			return false;
 		}
 
+		// forget a failed export of the original image in this request, as it is exported again.
+		unset( $this->failed_originals[ $attachment_id ] );
+
 		// get the external sources of the export, which support sizes (the main export source as last one).
 		$sources = $this->get_export_sources_with_sizes( $attachment_id );
 
@@ -1655,6 +1916,11 @@ class Sizes {
 
 		// remove the local files of the exported variants.
 		Variants::get_instance()->delete_local_files( $attachment_id );
+
+		// remove the kept local original image, if it has been exported now.
+		if ( $has_original ) {
+			$this->delete_kept_original( $attachment_id, $local_orig );
+		}
 
 		// remove the temporary files.
 		Helper::delete_directory_recursively( $directory );

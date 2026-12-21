@@ -215,7 +215,7 @@ class Configurations {
 		}
 
 		// get the name of the set.
-		$configuration_name = filter_input( INPUT_GET, 'configuration_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$configuration_name = Request::get( INPUT_GET, 'configuration_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no name is given.
 		if ( empty( $configuration_name ) ) {

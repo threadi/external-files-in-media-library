@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Post;
 
 /**
@@ -95,8 +96,8 @@ class Permissions {
 			|| Helper::is_cli()
 			|| Synchronization::get_instance()->is_running()
 			// the deletion of an external source with its files.
-			|| ! is_null( filter_input( INPUT_POST, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) )
-			|| ! is_null( filter_input( INPUT_GET, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) )
+			|| ! is_null( Request::get( INPUT_POST, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) )
+			|| ! is_null( Request::get( INPUT_GET, 'tag_ID', FILTER_SANITIZE_NUMBER_INT ) )
 			// the deletion of the synchronized files of an external source.
 			|| in_array( $action, array( 'efml_delete_synced_files', 'efml_delete_synced_from_directory' ), true );
 	}
@@ -334,7 +335,7 @@ class Permissions {
 		// get the actual attachment on its edit page.
 		$attachment_id = 0;
 		if ( 'post.php' === $hook ) {
-			$attachment_id = absint( filter_input( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
+			$attachment_id = absint( Request::get( INPUT_GET, 'post', FILTER_SANITIZE_NUMBER_INT ) );
 			if ( 'attachment' !== get_post_type( $attachment_id ) || ! $this->is_network_deletion( $attachment_id ) ) {
 				$attachment_id = 0;
 			}

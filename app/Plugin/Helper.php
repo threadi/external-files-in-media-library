@@ -84,7 +84,8 @@ class Helper {
 	 * @return string
 	 */
 	public static function get_log_url( string $url = '' ): string {
-		return Settings::get_instance()->get_url( 'eml_logs', '', $url );
+		// without credentials in the URL, as they must not be part of links (and are not saved in the log).
+		return Settings::get_instance()->get_url( 'eml_logs', '', self::mask_credentials_in_url( $url ) );
 	}
 
 	/**
@@ -423,6 +424,19 @@ class Helper {
 		return $value;
 	}
 	/**
+	 * Return the hint with the link to the setting of the allowed mime types, for messages about a not allowed mime
+	 * type (e.g. in the log). It starts with a space to append it to the message.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return string
+	 */
+	public static function get_allowed_mime_types_hint(): string {
+		/* translators: %1$s will be replaced by the URL of the setting. */
+		return ' ' . sprintf( __( 'You can allow it <a href="%1$s">in the settings</a>.', 'external-files-in-media-library' ), esc_url( Settings::get_instance()->get_setting_url( 'eml_allowed_mime_types', 'eml_general' ) ) );
+	}
+
+	/**
 	 * Return the allowed mime types.
 	 *
 	 * @return array<string>
@@ -546,6 +560,42 @@ class Helper {
 			),
 			get_admin_url() . 'upload.php'
 		);
+	}
+
+	/**
+	 * Save the image of the given image editor in the given format, also if another plugin changes the output format
+	 * of the image editor (e.g. to WebP via the hook "image_editor_output_format").
+	 *
+	 * The proxy finds the sizes of an image by the file extension of the image and delivers them with its mime type,
+	 * so they must have its format.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param \WP_Image_Editor $editor    The image editor.
+	 * @param string           $file      The absolute path of the file.
+	 * @param string           $mime_type The mime type of the file.
+	 *
+	 * @return array<string,mixed>|WP_Error The data of the saved file or an error.
+	 */
+	public static function save_image_in_its_format( \WP_Image_Editor $editor, string $file, string $mime_type ): array|WP_Error {
+		// remove the change of the format for this mime type.
+		$keep_format = static function ( mixed $formats ) use ( $mime_type ): mixed {
+			if ( is_array( $formats ) ) {
+				unset( $formats[ $mime_type ] );
+			}
+			return $formats;
+		};
+		add_filter( 'image_editor_output_format', $keep_format, PHP_INT_MAX );
+
+		try {
+			// save the image.
+			$result = $editor->save( $file, '' !== $mime_type ? $mime_type : null );
+		} finally {
+			remove_filter( 'image_editor_output_format', $keep_format, PHP_INT_MAX );
+		}
+
+		// return the result.
+		return $result;
 	}
 
 	/**
@@ -991,6 +1041,11 @@ class Helper {
 	 * @return string
 	 */
 	public static function map_old_to_new_interval( string $old_interval_name ): string {
+		// keep the intervals of this plugin and the disabled state (e.g. if the update runs again after an interruption).
+		if ( str_starts_with( $old_interval_name, 'efml_' ) || str_starts_with( $old_interval_name, 'eml_disable' ) ) {
+			return $old_interval_name;
+		}
+
 		$new_interval_name = 'efml_hourly';
 		switch ( $old_interval_name ) {
 			case 'daily':
@@ -1403,7 +1458,29 @@ class Helper {
 	 * @return string
 	 */
 	public static function mask_credentials_in_url( string $url ): string {
-		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/@\s]+@#i', '$1', $url );
+		// remove everything up to the last "@" before the path, the query or the fragment, as passwords could contain
+		// an "@", too.
+		return (string) preg_replace( '#^([a-z][a-z0-9+.\-]*://)[^/?\#\s]*@#i', '$1', $url );
+	}
+
+	/**
+	 * Remove the credentials from all URLs in the given text (e.g. in the text of a log entry, which could contain
+	 * URLs in HTML).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param string $text The text.
+	 *
+	 * @return string
+	 */
+	public static function mask_credentials_in_text( string $text ): string {
+		// bail if the text could not contain a URL with credentials.
+		if ( ! str_contains( $text, '://' ) || ! str_contains( $text, '@' ) ) {
+			return $text;
+		}
+
+		// remove them from each URL: the credentials end before the path and never contain quotes or HTML.
+		return (string) preg_replace( '#([a-z][a-z0-9+.\-]*://)[^/?\#\s"\'<>]*@#i', '$1', $text );
 	}
 
 	/**

@@ -79,7 +79,7 @@ class FtpConstants extends externalFilesTests {
 
 		// enable the export.
 		update_option( 'eml_export', 1 );
-		add_action( 'delete_attachment', array( Export::get_instance(), 'delete_exported_file' ) );
+		\ExternalFilesInMediaLibrary\ExternalFiles\Deletion::get_instance()->init();
 	}
 
 	/**
@@ -90,7 +90,6 @@ class FtpConstants extends externalFilesTests {
 	public function tear_down(): void {
 		remove_filter( 'efml_service_field_constant_name', array( $this, 'set_constant_name' ) );
 		remove_filter( 'efml_service_connections_constant_name', array( $this, 'set_constant_name' ) );
-		remove_action( 'delete_attachment', array( Export::get_instance(), 'delete_exported_file' ) );
 		update_option( 'eml_export', 0 );
 		Ftp::get_instance()->set_fields( array() );
 		Import::get_instance()->set_fields( array() );

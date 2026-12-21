@@ -183,4 +183,93 @@ class Rest extends externalFilesTests {
 		$this->assertSame( $red->get_id(), Files::get_instance()->get_file_by_url( $files_url . 'example-red.jpg' )->get_id() );
 		$this->assertFalse( Files::get_instance()->get_file_by_url( $files_url . 'example-green.jpg' ) );
 	}
+
+	/**
+	 * Test that the alternative text, the caption and the description of the files on the website are used, and that
+	 * a synchronization updates them, except the values, which have been changed in the media library.
+	 *
+	 * @return void
+	 */
+	public function test_metadata_of_files(): void {
+		$server    = $this->get_server();
+		$directory = TestServers::create_directory( $server );
+		$url       = TestServers::get_url( $server, '/sites' . $directory );
+		$files_url = TestServers::get_url( $server, '/files' . $directory );
+		$meta_file = $server['root'] . $directory . '.example-red.jpg.json';
+		file_put_contents( $meta_file, (string) wp_json_encode( array( 'alt' => 'A red picture', 'caption' => 'Red & <em>bright</em>', 'description' => 'A description' ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->enable_synchronization();
+		add_filter( 'wp_doing_cron', '__return_true' );
+		\ExternalFilesInMediaLibrary\Services\Rest::get_instance()->init();
+		remove_filter( 'wp_doing_cron', '__return_true' );
+		$term_id = Taxonomy::get_instance()->add( 'rest', $url, array() );
+		$this->run_sync( 'cron', $url, $term_id );
+
+		// the values of the website.
+		$red = Files::get_instance()->get_file_by_url( $files_url . 'example-red.jpg' );
+		$this->assertInstanceOf( File::class, $red );
+		$post = get_post( $red->get_id() );
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( 'A red picture', get_post_meta( $red->get_id(), '_wp_attachment_image_alt', true ) );
+		$this->assertSame( 'Red &amp; <em>bright</em>', $post->post_excerpt );
+		$this->assertSame( 'A description', $post->post_content );
+		$this->assertSame( 'example-red.jpg', $post->post_title );
+
+		// change the alternative text in the media library and all values on the website.
+		update_post_meta( $red->get_id(), '_wp_attachment_image_alt', 'My alternative text' );
+		file_put_contents( $meta_file, (string) wp_json_encode( array( 'alt' => 'Changed alt', 'caption' => 'Changed caption', 'description' => '' ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->run_sync( 'cron', $url, $term_id );
+
+		// the own alternative text is kept, the other values follow the website.
+		$post = get_post( $red->get_id() );
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( 'My alternative text', get_post_meta( $red->get_id(), '_wp_attachment_image_alt', true ) );
+		$this->assertSame( 'Changed caption', $post->post_excerpt );
+		$this->assertSame( '', $post->post_content );
+	}
+
+	/**
+	 * Test that a synchronization keeps the data of the files in the media library, which the source does not have:
+	 * caption, description, the post they are attached to and their date.
+	 *
+	 * @return void
+	 */
+	public function test_synchronization_keeps_data_of_files(): void {
+		$server    = $this->get_server();
+		$directory = TestServers::create_directory( $server );
+		$url       = TestServers::get_url( $server, '/sites' . $directory );
+		$files_url = TestServers::get_url( $server, '/files' . $directory );
+		$this->enable_synchronization();
+		add_filter( 'wp_doing_cron', '__return_true' );
+		\ExternalFilesInMediaLibrary\Services\Rest::get_instance()->init();
+		remove_filter( 'wp_doing_cron', '__return_true' );
+		$term_id = Taxonomy::get_instance()->add( 'rest', $url, array() );
+		$this->run_sync( 'cron', $url, $term_id );
+		$green = Files::get_instance()->get_file_by_url( $files_url . 'example-green.jpg' );
+		$this->assertInstanceOf( File::class, $green );
+
+		// change the data in the media library.
+		$post_id = self::factory()->post->create();
+		wp_update_post(
+			array(
+				'ID'            => $green->get_id(),
+				'post_excerpt'  => 'My caption',
+				'post_content'  => 'My description',
+				'post_parent'   => $post_id,
+				'post_date'     => '2020-01-02 03:04:05',
+				'post_date_gmt' => '2020-01-02 03:04:05',
+			)
+		);
+
+		// the file changes on the website, so it is updated.
+		touch( $server['root'] . $directory . 'example-green.jpg', time() + HOUR_IN_SECONDS );
+		$this->run_sync( 'cron', $url, $term_id );
+
+		$post = get_post( $green->get_id() );
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( 'My caption', $post->post_excerpt );
+		$this->assertSame( 'My description', $post->post_content );
+		$this->assertSame( $post_id, $post->post_parent );
+		$this->assertSame( '2020-01-02 03:04:05', $post->post_date );
+		$this->assertSame( 'example-green.jpg', $post->post_title );
+	}
 }

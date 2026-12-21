@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Network;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Post;
 
 /**
@@ -216,7 +217,7 @@ class Visibility {
 		check_ajax_referer( 'efml-network', 'nonce' );
 
 		// get the file.
-		$attachment_id = absint( filter_input( INPUT_POST, 'attachment_id', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_POST, 'attachment_id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if this is not the central media library or if the user could not change the file.
 		if ( ! Media_Library::get_instance()->is_central() || 'attachment' !== get_post_type( $attachment_id ) || ! current_user_can( 'edit_post', $attachment_id ) || ! Upload::get_instance()->may_choose() ) {
@@ -348,7 +349,7 @@ class Visibility {
 		}
 
 		// get the files.
-		$ids = $this->get_requested_ids( (string) filter_input( INPUT_GET, 'ids', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$ids = $this->get_requested_ids( (string) Request::get( INPUT_GET, 'ids', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 
 		?>
 		<div class="wrap">
@@ -434,7 +435,7 @@ class Visibility {
 	 */
 	public function show_notice(): void {
 		// get the count of changed files.
-		$count = filter_input( INPUT_GET, 'efml_network_visibility', FILTER_SANITIZE_NUMBER_INT );
+		$count = Request::get( INPUT_GET, 'efml_network_visibility', FILTER_SANITIZE_NUMBER_INT );
 
 		// bail if not set.
 		if ( is_null( $count ) || false === $count ) {

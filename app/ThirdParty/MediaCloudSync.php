@@ -11,6 +11,7 @@ namespace ExternalFilesInMediaLibrary\ThirdParty;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use WP_Query;
 
 /**
@@ -150,6 +151,6 @@ class MediaCloudSync extends ThirdParty_Base implements ThirdParty {
 	 * @return bool
 	 */
 	public function is_import_running(): bool {
-		return 'eml_add_external_urls' === filter_input( INPUT_POST, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		return 'eml_add_external_urls' === Request::get( INPUT_POST, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 	}
 }

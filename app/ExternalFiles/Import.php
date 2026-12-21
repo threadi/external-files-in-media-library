@@ -17,6 +17,7 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle the import of any external file.
@@ -542,6 +543,9 @@ class Import extends Directory_Listing_Base {
 				// add the error object to the list of errors.
 				Results::get_instance()->add( $error_obj );
 
+				// delete the temporary file of this file, as it will not be used.
+				$this->delete_temp_file( $file_data );
+
 				// show progress.
 				$progress ? $progress->tick() : '';
 
@@ -619,8 +623,10 @@ class Import extends Directory_Listing_Base {
 			// save the credentials on the object, if set.
 			$external_file_obj->set_fields( $this->get_fields() );
 
-			// save file-type-specific meta-data.
+			// save file-type-specific meta-data (with the temporary file of the import, if it exists).
+			$external_file_obj->set_temp_file( ! empty( $file_data['tmp-file'] ) && is_string( $file_data['tmp-file'] ) ? $file_data['tmp-file'] : '' );
 			$external_file_obj->set_metadata();
+			$external_file_obj->set_temp_file( '' );
 
 			// add the file to local cache, if necessary.
 			$external_file_obj->add_to_proxy();
@@ -647,6 +653,10 @@ class Import extends Directory_Listing_Base {
 			 * @param string $file_url The source URL.
 			 */
 			do_action( 'efml_after_file_save', $external_file_obj, $file_data, $file_url );
+
+			// delete the temporary file of an external file (e.g. after the download from an FTP server), as it is
+			// not used anymore.
+			$this->delete_temp_file( $file_data );
 
 			// show progress.
 			$progress ? $progress->tick() : '';
@@ -994,6 +1004,35 @@ class Import extends Directory_Listing_Base {
 	}
 
 	/**
+	 * Return the ID of the external source, which the actual request (e.g. the import via AJAX) wants to use for the
+	 * import, or 0 if none is requested or the actual user could not use it.
+	 *
+	 * The external source is only used, if the actual user is allowed to use it and its service is not blocked by
+	 * constants for another server, like the import dialog checks it.
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @return int
+	 */
+	public function get_requested_term_id(): int {
+		// get the term ID from the request.
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+
+		// bail if none is requested.
+		if ( 0 === $term_id ) {
+			return 0;
+		}
+
+		// bail if the actual user could not use it.
+		if ( ! \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) || \ExternalFilesInMediaLibrary\Services\Services::get_instance()->is_source_blocked_by_constants( $term_id ) ) {
+			return 0;
+		}
+
+		// return the ID.
+		return $term_id;
+	}
+
+	/**
 	 * Set the external source, if given.
 	 *
 	 * @param File $external_file_obj The external file object.
@@ -1002,7 +1041,7 @@ class Import extends Directory_Listing_Base {
 	 */
 	public function set_external_source( File $external_file_obj ): void {
 		// get the term_id.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = $this->get_requested_term_id();
 
 		// check the object config if no term ID is set until now.
 		if ( 0 === $term_id ) {

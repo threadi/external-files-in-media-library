@@ -13,16 +13,18 @@ use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Folder_Structure;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
+use ExternalFilesInMediaLibrary\Tests\MediaCommanderTrait;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
 use ExternalFilesInMediaLibrary\ThirdParty\Folder_Structure_Interface;
 
 /**
  * Object to test the folder structure with the integrations of the folder plugins.
  *
- * The plugins with a taxonomy are simulated with their taxonomy. FileBird and CatFolders are simulated with
- * minimal versions of their classes (see tests/Fakes/), in separate processes.
+ * The plugins with a taxonomy are simulated with their taxonomy, MediaCommander with its tables. FileBird and
+ * CatFolders are simulated with minimal versions of their classes (see tests/Fakes/), in separate processes.
  */
 class FolderStructureIntegrations extends externalFilesTests {
+	use MediaCommanderTrait;
 	use SynchronizationTrait;
 
 	/**
@@ -245,6 +247,43 @@ class FolderStructureIntegrations extends externalFilesTests {
 	public function test_real_media_library(): void {
 		require_once trailingslashit( TESTS_PLUGIN_DIR ) . 'tests/Fakes/RealMediaLibrary.php';
 		$this->run_fake_plugin_test( 'real-media-library-lite/index.php', \ExternalFilesInMediaLibrary\ThirdParty\RealMediaLibrary::class, 'rml_folder', \MatthiasWeb\RealMediaLibrary\Core::class );
+	}
+
+	/**
+	 * Test the structure with MediaCommander (simulated with its tables) via cron, below a chosen common folder.
+	 *
+	 * @return void
+	 */
+	public function test_mediacommander(): void {
+		$this->enable_mediacommander();
+		$integration = $this->enable( 'mediacommander/mediacommander.php', \ExternalFilesInMediaLibrary\ThirdParty\MediaCommander::class );
+		$photos      = $this->add_mediacommander_folder( 'Photos' );
+		$source      = $this->create_source();
+		update_term_meta( $source['term_id'], 'mediacommander_folder', $photos );
+		$this->assertSame( $photos, $integration->get_target_folder( $source['term_id'] ) );
+
+		// synchronize twice: the folders are created only once.
+		$this->run_sync( 'cron', $source['url'], $source['term_id'] );
+		$this->run_sync( 'cron', $source['url'], $source['term_id'] );
+		$folders = $this->get_mediacommander_folders();
+		$this->assertCount( 3, $folders );
+
+		// the folders are common folders below the chosen folder.
+		$ids = array();
+		foreach ( $folders as $id => $folder ) {
+			$ids[ $folder['title'] ] = $id;
+			$this->assertSame( 0, $folder['owner'] );
+		}
+		$this->assertSame( $photos, $folders[ $ids['Holidays'] ]['parent'] );
+		$this->assertSame( $ids['Holidays'], $folders[ $ids['2024'] ]['parent'] );
+
+		// each file is only in the folder of its directory, the counters are right.
+		$this->assertSame( array( $photos => false ), $this->get_mediacommander_assignments( $this->get_attachment_id( $source['url'] . 'example-red.jpg' ) ) );
+		$this->assertSame( array( $ids['Holidays'] => false ), $this->get_mediacommander_assignments( $this->get_attachment_id( $source['url'] . 'Holidays/example-green.jpg' ) ) );
+		$this->assertSame( array( $ids['2024'] => false ), $this->get_mediacommander_assignments( $this->get_attachment_id( $source['url'] . 'Holidays/2024/example-blue.png' ) ) );
+		$this->assertSame( 1, $folders[ $photos ]['count'] );
+		$this->assertSame( 1, $folders[ $ids['Holidays'] ]['count'] );
+		$this->assertSame( 1, $folders[ $ids['2024'] ]['count'] );
 	}
 
 	/**

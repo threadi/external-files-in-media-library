@@ -41,6 +41,11 @@ the external source), no files are deleted.
 Large synchronizations are continued in the background. The hook `efml_after_sync` runs after each part of it, the new
 hook `efml_sync_completed` only after the end of the synchronization.
 
+With the setting "Synchronize without background processing" (settings → "Synchronization") each synchronization imports
+all files of its external source in one request instead. Use it only for external sources with few files or if the time
+limit of your hosting is high enough: otherwise the request is stopped and the synchronization stays incomplete. Via
+WP CLI synchronizations have no time limit.
+
 ## Subdirectories during the synchronization
 
 Each service has its own default, whether the files of subdirectories are synchronized:
@@ -89,9 +94,11 @@ the folder of its subdirectory in your folder plugin, below the folder chosen fo
 level, if none is chosen). Missing folders are created. The option is shown, if a supported folder plugin is active,
 and is only used, if subdirectories are synchronized.
 
-* Supported: FileBird, CatFolders, Folders, Folderly, Media Library Organizer, Media Library Assistant and Enhanced Media
-  Library. Real Media Library only in a version with subfolders (the Lite version does not support them). iFolders is
-  not supported.
+* Supported: FileBird, CatFolders, Folders, Folderly, MediaCommander, Media Library Organizer, Media Library Assistant
+  and Enhanced Media Library. Real Media Library only in a version with subfolders (the Lite version does not support
+  them). iFolders is not supported.
+* MediaCommander creates the folders with the owner of the chosen folder. Without chosen folder they are created on the
+  top level: with personal folders only if the synchronization runs with a user, not via cron.
 * For plugins with multiple categories per external source (Folderly, Media Library Organizer, Media Library Assistant,
   Enhanced Media Library) the structure is only used, if exactly one category is chosen.
 * The folders are saved per external source: they are found again during the next synchronization, also if you have

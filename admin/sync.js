@@ -67,12 +67,21 @@ jQuery(document).ready(function($) {
 });
 
 /**
+ * State of the request, which starts a synchronization: whether it has been finished or has failed, and the
+ * dialog with its result, if it returned one (e.g. if the synchronization continues in the background).
+ */
+let efml_sync_request = { done: false, failed: false, dialog: null };
+
+/**
  * Start sync of entries from given directory.
  *
  * @param method
  * @param term_id
  */
 function efml_sync_from_directory( method, term_id ) {
+  // reset the state of the request.
+  efml_sync_request = { done: false, failed: false, dialog: null };
+
   // send request.
   jQuery.ajax({
     url: efmlJsSyncVars.ajax_url,
@@ -84,7 +93,16 @@ function efml_sync_from_directory( method, term_id ) {
       nonce: efmlJsSyncVars.sync_nonce,
     },
     error: function( jqXHR, textStatus, errorThrown ) {
+      efml_sync_request.done = true;
+      efml_sync_request.failed = true;
       efml_ajax_error_dialog( errorThrown )
+    },
+    success: function( response ) {
+      // remember the end of the request and its dialog: it is shown, when the progress is not running anymore.
+      efml_sync_request.done = true;
+      if ( response && response.data && response.data.dialog ) {
+        efml_sync_request.dialog = response.data.dialog;
+      }
     },
     beforeSend: function() {
       // show progress.
@@ -138,13 +156,20 @@ function efml_sync_get_info() {
        * If import is not running and error occurred, show the error.
        * If import is not running and no error occurred, show ok-message.
        */
-      if ( running >= 1 ) {
+      // bail if the request to start the synchronization has failed: its error is shown.
+      if ( efml_sync_request.failed ) {
+        return;
+      }
+
+      // check again, while the synchronization is running or its request has not been finished.
+      if ( running >= 1 || ! efml_sync_request.done ) {
         setTimeout( function () {
           efml_sync_get_info()
         }, efmlJsSyncVars.info_timeout );
       }
       else {
-        efml_create_dialog( dialog_config );
+        // show the result: the one of the request (e.g. "continues in the background") or the one of the progress.
+        efml_create_dialog( efml_sync_request.dialog ? efml_sync_request.dialog : dialog_config );
       }
     }
   });

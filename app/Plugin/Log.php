@@ -67,6 +67,21 @@ class Log {
 	public const USER_OPTION_LAST_SEEN = 'efml_log_last_seen_error';
 
 	/**
+	 * Name of the option with the ID of the last error in the log (autoloaded, so the amount of new errors is only
+	 * counted, if there are new errors).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const OPTION_LAST_ERROR = 'efml_log_last_error_id';
+
+	/**
+	 * Name of the option with the time of the last cleanup of the log (autoloaded).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 */
+	public const OPTION_LAST_CLEANUP = 'efml_log_last_cleanup';
+
+	/**
 	 * Prefix for the categories of services.
 	 */
 	public const SERVICE_PREFIX = 'service_';
@@ -246,6 +261,8 @@ class Log {
 		// delete the options of the log.
 		delete_option( self::OPTION_SINCE );
 		delete_option( self::OPTION_TABLE_VERSION );
+		delete_option( self::OPTION_LAST_ERROR );
+		delete_option( self::OPTION_LAST_CLEANUP );
 
 		// delete the marker for seen errors of all users.
 		delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . self::USER_OPTION_LAST_SEEN, '', true );
@@ -369,11 +386,11 @@ class Log {
 		}
 
 		// collect the data of the entry. The message is reduced to the HTML we use ourselves, as it can contain data
-		// from external servers.
+		// from external servers. Credentials in URLs (e.g. "ftp://user:password@example.com/") are removed.
 		$data = array(
 			'time'       => gmdate( 'Y-m-d H:i:s' ),
-			'log'        => Helper::kses_log( $message ),
-			'url'        => $url,
+			'log'        => Helper::mask_credentials_in_text( Helper::kses_log( $message ) ),
+			'url'        => Helper::mask_credentials_in_url( $url ),
 			'state'      => $state,
 			'identifier' => $identifier,
 		);
@@ -385,13 +402,35 @@ class Log {
 		}
 
 		// add log entry.
-		$wpdb->insert( $wpdb->prefix . 'eml_logs', $data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$result = $wpdb->insert( $wpdb->prefix . 'eml_logs', $data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 
-		// forget the cached list of used categories and the counted amounts of new errors.
+		// forget the cached list of used categories and the counted amounts of new errors, and remember the ID of the
+		// last error.
 		wp_cache_delete( 'efml_log_used_categories', 'efml' );
 		if ( 'error' === $state ) {
 			$this->unseen_error_counts = array();
+			if ( false !== $result && $wpdb->insert_id > 0 ) {
+				update_option( self::OPTION_LAST_ERROR, absint( $wpdb->insert_id ), true );
+			}
 		}
+
+		// clean the log, at most once per hour.
+		$this->maybe_clean_log();
+	}
+
+	/**
+	 * Clean the log, if its last cleanup is at least one hour ago.
+	 *
+	 * @return void
+	 */
+	private function maybe_clean_log(): void {
+		// bail if the log has been cleaned within the last hour.
+		if ( absint( Helper::get_autoloaded_option( self::OPTION_LAST_CLEANUP, 0 ) ) > time() - HOUR_IN_SECONDS ) {
+			return;
+		}
+
+		// save the time before the cleanup, so further entries during it do not start it again.
+		update_option( self::OPTION_LAST_CLEANUP, time(), true );
 
 		// clean the log.
 		$this->clean_log();
@@ -937,8 +976,8 @@ class Log {
 	 */
 	public function get_filter_args_from_request(): array {
 		// get the requested category: a service is requested with the prefix of services.
-		$category = sanitize_key( (string) filter_input( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
-		$service  = sanitize_key( (string) filter_input( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$category = sanitize_key( (string) Request::get( INPUT_GET, 'category', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+		$service  = sanitize_key( (string) Request::get( INPUT_GET, 'service', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 		if ( str_starts_with( $category, self::SERVICE_PREFIX ) ) {
 			$service  = substr( $category, strlen( self::SERVICE_PREFIX ) );
 			$category = '';
@@ -946,14 +985,14 @@ class Log {
 
 		// return the arguments.
 		return array(
-			'state'      => 1 === absint( filter_input( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '',
-			'url'        => (string) filter_input( INPUT_GET, 's', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'state'      => 1 === absint( Request::get( INPUT_GET, 'errors', FILTER_SANITIZE_NUMBER_INT ) ) ? 'error' : '',
+			'url'        => (string) Request::get( INPUT_GET, 's', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
 			'url_like'   => true,
-			'identifier' => (string) filter_input( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'identifier' => (string) Request::get( INPUT_GET, 'identifier', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
 			'category'   => $category,
 			'service'    => $service,
-			'orderby'    => (string) filter_input( INPUT_GET, 'orderby', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
-			'order'      => (string) filter_input( INPUT_GET, 'order', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'orderby'    => (string) Request::get( INPUT_GET, 'orderby', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
+			'order'      => (string) Request::get( INPUT_GET, 'order', FILTER_SANITIZE_FULL_SPECIAL_CHARS ),
 		);
 	}
 
@@ -1268,7 +1307,19 @@ class Log {
 		$results = $wpdb->get_results( $wpdb->prepare( $sql, $values ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		// return an empty list if the query returned nothing usable.
-		return is_array( $results ) ? $results : array();
+		if ( ! is_array( $results ) ) {
+			return array();
+		}
+
+		// remove credentials in URLs of entries, which have been saved before they were removed during the saving
+		// (e.g. for the table and the CSV-file, until the update has changed them in the database).
+		foreach ( $results as $index => $entry ) {
+			$results[ $index ]['url'] = Helper::mask_credentials_in_url( (string) $entry['url'] );
+			$results[ $index ]['log'] = Helper::mask_credentials_in_text( (string) $entry['log'] );
+		}
+
+		// return the entries.
+		return $results;
 	}
 
 	/**
@@ -1317,8 +1368,9 @@ class Log {
 		$where  = array( '1 = %d' );
 		$values = array( 1 );
 
-		// filter by URL.
+		// filter by URL: without its credentials, as they are not saved.
 		if ( ! empty( $args['url'] ) ) {
+			$args['url'] = Helper::mask_credentials_in_url( (string) $args['url'] );
 			if ( ! empty( $args['url_like'] ) ) {
 				// search for the given value and for its variant with decoded entities, as the requested value
 				// could be entity-encoded by the sanitizing of the request (e.g. "&amp;" instead of "&").
@@ -1442,6 +1494,20 @@ class Log {
 	public function truncate_log(): void {
 		global $wpdb;
 		$wpdb->query( 'TRUNCATE TABLE ' . $wpdb->prefix . 'eml_logs' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+
+		// the IDs of new entries start at 1 again: reset the ID of the last error and the seen errors of all users, so
+		// new errors are counted.
+		update_option( self::OPTION_LAST_ERROR, 0, true );
+		$user_ids = get_users(
+			array(
+				'meta_key' => $wpdb->get_blog_prefix() . self::USER_OPTION_LAST_SEEN, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'fields'   => 'ID',
+			)
+		);
+		foreach ( $user_ids as $user_id ) {
+			update_user_option( absint( $user_id ), self::USER_OPTION_LAST_SEEN, 0 );
+		}
+		$this->unseen_error_counts = array();
 	}
 
 	/**
@@ -1495,17 +1561,22 @@ class Log {
 			return 0;
 		}
 
-		// bail if the table does not exist.
-		if ( ! Helper::is_table_available( 'eml_logs' ) ) {
-			return 0;
-		}
-
-		// get the ID of the last seen error.
+		// get the ID of the last seen error (from the loaded data of the user).
 		$last_seen = get_user_option( self::USER_OPTION_LAST_SEEN, $user_id );
 
 		// start with the actual entries, if the user has never seen the log, so older errors are not counted.
 		if ( false === $last_seen ) {
 			$this->mark_errors_as_seen();
+			return 0;
+		}
+
+		// bail without any query, if there is no newer error (e.g. on each page of the backend).
+		if ( $this->get_last_error_id() <= absint( $last_seen ) ) {
+			return 0;
+		}
+
+		// bail if the table does not exist.
+		if ( ! Helper::is_table_available( 'eml_logs' ) ) {
 			return 0;
 		}
 
@@ -1526,22 +1597,49 @@ class Log {
 	 * @return void
 	 */
 	public function mark_errors_as_seen(): void {
-		global $wpdb;
-
 		// bail if no user is logged in.
 		$user_id = get_current_user_id();
 		if ( 0 === $user_id ) {
 			return;
 		}
 
-		// get the highest ID.
-		$max_id = absint( $wpdb->get_var( 'SELECT MAX(`id`) FROM ' . $wpdb->prefix . 'eml_logs' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-
-		// save it for this user on this website.
-		update_user_option( $user_id, self::USER_OPTION_LAST_SEEN, $max_id );
+		// save the ID of the last error for this user on this website.
+		update_user_option( $user_id, self::USER_OPTION_LAST_SEEN, $this->get_last_error_id() );
 
 		// forget the counted amounts.
 		$this->unseen_error_counts = array();
+	}
+
+	/**
+	 * Return the ID of the last error in the log.
+	 *
+	 * It is saved as autoloaded option, if an error is logged. For logs of former versions, it is loaded from the log
+	 * once.
+	 *
+	 * @return int
+	 */
+	private function get_last_error_id(): int {
+		global $wpdb;
+
+		// return the saved ID.
+		$last_error_id = get_option( self::OPTION_LAST_ERROR, false );
+		if ( false !== $last_error_id ) {
+			return absint( $last_error_id );
+		}
+
+		// get it from the log once.
+		$last_error_id = 0;
+		if ( Helper::is_table_available( 'eml_logs' ) ) {
+			$last_error_id = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(`id`) FROM %i WHERE `state` = %s', $wpdb->prefix . 'eml_logs', 'error' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		// save it as autoloaded option, if possible.
+		if ( ! defined( 'EFML_DEINSTALLATION_RUNNING' ) && ! wp_installing() ) {
+			add_option( self::OPTION_LAST_ERROR, $last_error_id, '', true );
+		}
+
+		// return the ID.
+		return $last_error_id;
 	}
 
 	/**

@@ -502,6 +502,12 @@ class Export extends Export_Base {
 			// delete the file.
 			$client->delete( str_replace( 'DropBox', '', $target ) );
 		} catch ( Exception $e ) {
+			// return true, if the file does not exist anymore in DropBox: the aim of the deletion is reached.
+			if ( str_contains( $e->getMessage(), 'not_found' ) ) {
+				Log::get_instance()->create( __( 'The file to delete does not exist anymore in DropBox. It is treated as deleted.', 'external-files-in-media-library' ), $target, 'info', 1 );
+				return true;
+			}
+
 			// log this event.
 			Log::get_instance()->create( __( 'Error occurred during request to delete a file from DropBox:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $target, 'error' );
 			return false;
@@ -559,6 +565,13 @@ class Export extends Export_Base {
 			$message = $e->getMessage();
 			if ( '' === $message && $e instanceof BadRequest ) {
 				$message = (string) $e->response->getBody();
+			}
+
+			// return true, if the file does not exist anymore in DropBox (e.g. it has been deleted there): the aim of the
+			// deletion is reached, so it must not be tried again.
+			if ( str_contains( $message, 'not_found' ) ) {
+				Log::get_instance()->create( __( 'The file to delete does not exist anymore in DropBox. It is treated as deleted.', 'external-files-in-media-library' ), $url, 'info', 1 );
+				return true;
 			}
 
 			// log this event.

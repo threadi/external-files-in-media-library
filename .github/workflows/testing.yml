@@ -121,6 +121,78 @@ jobs:
         if: always()
         run: bash bin/test-servers.sh stop
 
+  coverage:
+    name: Coverage of the PHPUnit tests
+    runs-on: ubuntu-latest
+    # informative only: the job does not fail because of the coverage. The runs with coverage need longer.
+    timeout-minutes: 40
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: wordpress_tests
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          tools: phpunit-polyfills:1.1
+          extensions: mbstring, xml, zip, intl, pdo, mysql, ftp, ssh2
+          coverage: pcov
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Build block editor script and commands
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install SVN and Python modules for the test servers
+        run: sudo apt-get update && sudo apt-get install -y subversion python3-pyftpdlib python3-openssl python3-paramiko ghostscript
+
+      - name: Setup tests
+        run: bash bin/install-wp-tests.sh wordpress_tests root root 127.0.0.1 latest true
+
+      - name: Start test servers
+        run: bash bin/test-servers.sh start
+
+      # single site and multisite, merged into one report (see bin/coverage-merge.php).
+      - name: Measure the coverage
+        run: composer test-coverage-full | tee coverage-summary.txt
+
+      - name: Show the summary
+        if: always()
+        run: |
+          {
+            echo '### Coverage of the PHPUnit tests'
+            echo '```'
+            grep -A4 'Summary:' coverage-summary.txt || echo 'No summary found.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop test servers
+        if: always()
+        run: bash bin/test-servers.sh stop
+
   playwright:
     name: Playwright
     runs-on: ubuntu-latest

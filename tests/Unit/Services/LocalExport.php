@@ -97,6 +97,30 @@ class LocalExport extends externalFilesTests {
 	}
 
 	/**
+	 * Test if a file, which does not exist anymore in the allowed directory, is treated as deleted.
+	 *
+	 * @return void
+	 */
+	public function test_delete_missing_file_in_allowed_directory(): void {
+		// in an existing folder and in a folder, which has been deleted, too.
+		$this->assertTrue( \ExternalFilesInMediaLibrary\Services\Local\Export::get_instance()->delete_exported_file( 'file://' . $this->allowed_directory . 'missing.pdf', array(), 0 ) );
+		$this->assertTrue( \ExternalFilesInMediaLibrary\Services\Local\Export::get_instance()->delete_exported_file( 'file://' . $this->allowed_directory . '2026/11/missing.pdf', array(), 0 ) );
+
+		// the same for a size of an image.
+		$this->assertTrue( \ExternalFilesInMediaLibrary\Services\Local\Export::get_instance()->delete_size( 0, 'file://' . $this->allowed_directory . 'missing-150x150.jpg', '', array() ) );
+	}
+
+	/**
+	 * Test if a file, which does not exist outside the allowed directory, is not treated as deleted.
+	 *
+	 * @return void
+	 */
+	public function test_delete_missing_file_outside_allowed_directory(): void {
+		$this->assertFalse( \ExternalFilesInMediaLibrary\Services\Local\Export::get_instance()->delete_exported_file( 'file://' . $this->forbidden_directory . 'missing.pdf', array(), 0 ) );
+		$this->assertFalse( \ExternalFilesInMediaLibrary\Services\Local\Export::get_instance()->delete_exported_file( 'file://' . $this->allowed_directory . '../' . basename( $this->forbidden_directory ) . '/missing.pdf', array(), 0 ) );
+	}
+
+	/**
 	 * Test if a directory is never deleted.
 	 *
 	 * @return void

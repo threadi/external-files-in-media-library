@@ -4,59 +4,95 @@
 
 ### Added
 
-- Added option to allow files from private networks (enabled for existing installations; websites of a multisite use the setting of the main website)
-- Added hooks `efml_allow_private_networks`, `efml_protocol_import_allowed`, `efml_targzip_max_extracted_size`, `efml_listed_file_not_loaded` and `efml_statistics_batch_size`
+- Added option to allow files from private networks (enabled for existing installations, in multisites with the setting of the main website)
+- Added option to synchronize external sources without processing in the background (disabled by default)
+- Added support for MediaCommander: import and synchronization into a chosen folder, folder structure of subdirectories
+- Added support for WPML: translations of external files as copies of the external file, updated and deleted with it
+- Added import of alternative text, caption and description from other WordPress websites via REST API and from other websites of the network
+- Added update of these values by synchronizations, except values changed in the media library
+- Added link to the setting of the allowed mime types in log entries and hints about not allowed mime types
+- Added documentation for the PHP Unit tests
+- Added new hooks and PHP Unit tests
 
 ### Changed
 
-- Local files, FTP and SFTP require the permission for their service, also via URL and queue
-- Listing of local directories shows only files in the allowed base directory
-- Uploaded XML files with executable content are rejected
-- Site Health checks use the hook `https_local_ssl_verify` of WordPress
-- Archives are loaded only once per import or synchronization
-- Imports of directories find existing files via the index of their URLs, without loading the URLs of all external files
-- Uninstallation in multisites runs for every website
-- Uninstallation is aborted with a hint, if not all exported files could be restored or external files switched to local hosting in the available time: it could be repeated or the plugin deleted nevertheless
-- Scripts of the intro are only loaded while its welcome hint is shown
-- Scripts and styles for dialogs and hints are only loaded on pages, which use them: the pages of this plugin, its external sources (not the categories and tags of posts), the list of plugins and pages with a hint of this plugin
-- The number and the size of all external files in the statistics are calculated from the files instead of counters, which are changed on each import and deletion; together with the sizes per service in one pass in batches, only in the tab of the statistics
-- The media library does not load all external files anymore to hide the checkbox of synchronized files, which could not be deleted: they are marked in the column of the plugin and hidden via CSS
-- The search of a file by its title (e.g. in the proxy) loads at most two files
-- Marks, icons, the help tab in the settings, the switches in the list of external sources and focus outlines use the color of the admin color scheme; states use the colors of WordPress
-- Delayed exports of uploads and further attempts to export sizes use one event in WP-Cron for all files instead of one per file
+- Permission for their service required for local files, FTP and SFTP, also via URL and queue
+- Listing of local directories limited to the allowed base directory
+- Rejection of uploaded XML files with executable content
+- Site Health checks with the setting of WordPress for the SSL verification of local requests
+- Archives loaded only once per import or synchronization
+- Faster search of existing files during imports of directories
+- Uninstallation in multisites for every website
+- Uninstallation aborted with a hint, if not all exported files could be restored or switched to local hosting in the available time
+- Scripts and styles only loaded on the pages which use them, also for the intro
+- Statistics calculated from the files in batches, only in their tab
+- Faster media library without loading all external files
+- Search of a file by its title (e.g. in the proxy) limited to two files
+- Colors of the admin color scheme for marks, icons, help tab, switches and focus outlines
+- One event in WP-Cron for all delayed exports and further attempts of sizes instead of one per file
+- Files exported to an external source loaded only once per request in the list of external sources
+- New errors in the log only counted after new errors instead of on each page of the backend
+- Cleaning of the log at most once per hour
+- Renamed "Delete all data on uninstallation" to "Delete external files on uninstallation", as settings, logs and external sources are always deleted
+- Uninstallation and the list of users in the settings without loading all users
+- Attachments of local URLs in contents kept in the object cache
+- Own helper for the values of requests with the same filters as filter_input()
+- Updated the settings library easy-settings-for-wordpress
 
 ### Fixed
 
 - Fixed import as real files by users without the permission for it
-- Fixed missing button to add an external file in the browser uploader for users without the permission for real imports
+- Fixed missing button to add external files in the browser uploader for users without the permission for real imports
 - Fixed external URL of images in their metadata and in the REST API, although the proxy is used for them
 - Fixed downloads of WooCommerce products from the external URL, although the proxy is used for their file type
-- Fixed fatal error, if the update to version 5.2.3 or newer runs again after an interrupted update
-- Fixed deletion of synchronized files, which could not be loaded during a synchronization (e.g. because of a temporary error of their server)
-- Fixed deletion of all files of an external source, which could not be read during its synchronization, if another external source has been synchronized before in the same request (e.g. via WP-Cron)
-- Fixed temporary files of files, whose import has been prevented via the hook `efml_prevent_file_import`
-- Fixed post meta of files from lists of URLs and from Instant Images, which stayed after the restore or the switch to local hosting
-- Fixed file type of a file, whose MIME type has been changed in the same request
+- Fixed fatal error during a repeated update to version 5.2.3 or newer after an interrupted update
+- Fixed reset of the intervals of the check of files and of the queue during a repeated update to version 4.0.0 or newer
+- Fixed deletion of synchronized files, which could not be loaded for a moment
+- Fixed deletion of all files of an unreadable external source after the synchronization of another external source in the same request
+- Fixed parallel synchronizations of the same external source, which could delete existing files and import them again
+- Fixed synchronizations of large external sources, which were never completed, as each new start cancelled the running one
+- Fixed endless import runs for files, whose processing has been aborted again and again
+- Fixed protection of synchronized files against their deletion, which could be bypassed via the parameter "tag_ID"
+- Fixed dialog after "Now" in the list of external sources for synchronizations in the background or already running
+- Fixed endless attempts to delete exported files, which do not exist anymore on the external source
+- Fixed possible loss of the local file during the switch to local hosting
+- Fixed temporary files, which were not deleted (prevented imports, archives, imports from FTP and SFTP, images with proxy)
+- Fixed post meta of files from lists of URLs and from Instant Images after the restore or the switch to local hosting
+- Fixed file type of a file with a MIME type changed in the same request
 - Fixed switch to local hosting via REST API, abilities, WP-CLI and cron
-- Fixed temporary files of archives, which were not deleted
 - Fixed installation of plugins from the WordPress repository
 - Fixed missing end of requests after some redirects
 - Fixed logins with special characters during imports
-- Fixed error of the REST API endpoint "file" with invalid URL
-- Fixed documented parameters "login" and "password" of the REST API endpoint "file", which have not been used
-- Fixed credentials in the URL of the response of the REST API endpoint "file"
+- Fixed REST API endpoint "file": error with invalid URL, unused parameters "login" and "password", credentials in the URL of its response
+- Fixed credentials in URLs in the log, also in existing entries
 - Fixed escaping in some dialogs
 - Fixed request filters, which could stay active after errors
-- Fixed wrong placeholder for a link in site health
+- Fixed wrong placeholder for a link in Site Health
 - Fixed name of the constant in the hint about the file system
-- Fixed missing log entries for errors of DropBox during the listing of directories and the check of the access token without the debug mode
-- Fixed error during the listing of DropBox directories and the check of the access token, if a folder does not exist or DropBox is not reachable
-- Fixed exports to DropBox, which could wait endlessly for an answer of DropBox
-- Fixed wrong number of external files in the statistics after the deletion of files, which have not been counted (e.g. 1 instead of 0), and after parallel imports
-- Fixed permission of a service for requests during the export of a file (e.g. of WebDAV for servers in private networks), which stayed active for further requests of the same request, if the export failed
-- Fixed errors during imports and synchronizations from DropBox, if DropBox is not reachable or answers with a server error: they are logged and the import in the background continues
-- Fixed errors during the download of single files from DropBox (e.g. for the proxy), if a file does not exist anymore or DropBox is not reachable
-- Fixed link to the log for errors during the import of a DropBox file and the error message in its log entry
+- Fixed errors of DropBox: missing log entries, errors if DropBox is not reachable, endless waiting during exports, missing files for the proxy
+- Fixed request of the DropBox account infos during each request
+- Fixed wrong number of external files in the statistics after deletions and parallel imports
+- Fixed permission for requests of a service, which stayed active after a failed export
+- Fixed export to several external sources, which reached only the first one
+- Fixed loss of the original image of a scaled image after a failed export
+- Fixed deletion of external sources with exported files via bulk action, AJAX, REST API, WP-CLI and ability
+- Fixed search of the files exported to an external source, which found also files of other external sources
+- Fixed sizes of exported images, whose files could not be loaded from the external source
+- Fixed path in the log entry for files missing in the cache of the proxy
+- Fixed amount of new errors in the log, which stayed hidden after emptying the log
+- Fixed local URLs of exported and migrated files in template parts of block themes
+- Fixed uploads of websites after the move of the central media library of a network
+- Fixed separation of a website from the central media library, if its own uploads could not be saved as local files
+- Fixed address of uploads of websites with the same content as an existing file of the central media library in a network with subdirectories, also for existing uploads
+- Fixed missing capabilities of the default roles for external sources until the settings have been saved
+- Fixed assignment of files imported via the dialog to external sources of other users
+- Fixed HTML of the button "Configure" in the list of external sources
+- Fixed missing dimensions of external images without proxy, also of their sizes
+- Fixed sizes of external images via the proxy: cropping, sizes of themes and other plugins, missing height, other output formats, parallel requests, cache of the websites removed by sizes in the central media library, choice of the sizes in the media library like for local images
+- Fixed warning during the import of images without caption in their metadata
+- Fixed missing caption from the IPTC data of images without proxy and replacement of a caption changed in the media library
+- Fixed caption, description, date and parent post of external files, which were emptied by synchronizations
+- Fixed search of external files by their URL with plugins, which filter queries by language
 
 ## [6.1.0] - 05.12.2026
 

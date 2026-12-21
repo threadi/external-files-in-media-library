@@ -83,9 +83,11 @@ class Import_Runs {
 	/**
 	 * Version of the database structure for the runs (incl. the columns in the queue).
 	 *
+	 * 2: column "updated" with the time of the last work on the run.
+	 *
 	 * @var string
 	 */
-	private const DB_VERSION = '1';
+	private const DB_VERSION = '2';
 
 	/**
 	 * Time in seconds after the last request of the dialog, after which its run is processed in the background.
@@ -210,6 +212,7 @@ class Import_Runs {
 		$sql = 'CREATE TABLE ' . $this->get_table_name() . " (
 			`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			`time` datetime DEFAULT '1970-01-01 00:00:00' NOT NULL,
+			`updated` datetime DEFAULT '1970-01-01 00:00:00' NOT NULL,
 			`type` varchar(20) DEFAULT 'import' NOT NULL,
 			`url` text NOT NULL,
 			`url_hash` char(32) DEFAULT '' NOT NULL,
@@ -297,6 +300,11 @@ class Import_Runs {
 			return false;
 		}
 
+		// bail if synchronizations should import all files in one request (instead of in parts in the background).
+		if ( Synchronization::get_instance()->get_running_term_id() > 0 && 1 === absint( get_option( 'eml_sync_without_background' ) ) ) {
+			return false;
+		}
+
 		// make sure the database structure exists.
 		$this->maybe_install();
 
@@ -327,7 +335,8 @@ class Import_Runs {
 		// check for an unfinished run for this URL.
 		$run = $this->get_active_run_by_url( $url, $type );
 
-		// a synchronization starts always a new run, as the markers of the synced files have been reset.
+		// a synchronization starts always a new run: a running synchronization of the same external source is not
+		// started again (see Synchronization::sync()), so this is a run, which has not been processed for a long time.
 		if ( ! empty( $run ) && 'sync' === $type ) {
 			$this->cancel( $run );
 			$run = array();
@@ -1114,6 +1123,52 @@ class Import_Runs {
 	}
 
 	/**
+	 * Return the unfinished run of the synchronization of the given external source (empty array, if none exists).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_active_sync_run( int $term_id ): array {
+		global $wpdb;
+
+		// make sure the database structure exists.
+		$this->maybe_install();
+
+		// return the newest unfinished run of this external source.
+		return Helper::get_db_result( $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE `term_id` = %d AND `type` = %s AND `state` IN (%s, %s) ORDER BY `id` DESC LIMIT 1', array( $this->get_table_name(), $term_id, 'sync', 'listing', 'processing' ) ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Return whether the given unfinished run has not been processed for a long time (e.g. as WP-Cron does not run).
+	 *
+	 * @since 6.2.0 Available since 6.2.0.
+	 *
+	 * @param array<string,mixed> $run The run.
+	 *
+	 * @return bool
+	 */
+	public function is_stale( array $run ): bool {
+		// get the time of the last work on it (or of its start, if it has not been processed yet).
+		$last_activity = max( absint( strtotime( (string) ( $run['time'] ?? '' ) . ' UTC' ) ), absint( strtotime( (string) ( $run['updated'] ?? '' ) . ' UTC' ) ) );
+
+		/**
+		 * Filter the time in seconds without work on an unfinished synchronization, after which a new synchronization of
+		 * the same external source cancels it and starts again. Until then, the new synchronization is skipped.
+		 *
+		 * @since 6.2.0 Available since 6.2.0.
+		 * @param int                 $timeout The time in seconds.
+		 * @param array<string,mixed> $run     The run.
+		 */
+		$timeout = absint( apply_filters( 'efml_sync_run_timeout', DAY_IN_SECONDS, $run ) );
+
+		// return whether the last work is older than the timeout.
+		return $last_activity < time() - $timeout;
+	}
+
+	/**
 	 * Return the list of unfinished runs.
 	 *
 	 * @return array<int,array<string,mixed>>
@@ -1160,6 +1215,7 @@ class Import_Runs {
 			$this->get_table_name(),
 			array(
 				'time'       => gmdate( 'Y-m-d H:i:s' ),
+				'updated'    => gmdate( 'Y-m-d H:i:s' ),
 				'type'       => $type,
 				'url'        => $url,
 				'url_hash'   => md5( $url ),
@@ -1214,8 +1270,8 @@ class Import_Runs {
 	 * @return int
 	 */
 	private function get_term_id_for_import(): int {
-		// get the term ID from request.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		// get the term ID from request, if the actual user could use it.
+		$term_id = Import::get_instance()->get_requested_term_id();
 
 		// use the term ID of the import object, if none is in the request.
 		if ( 0 === $term_id ) {
@@ -1339,6 +1395,9 @@ class Import_Runs {
 		if ( $is_dialog ) {
 			$this->update( $run_id, array( 'time' => gmdate( 'Y-m-d H:i:s' ) ) );
 		}
+
+		// mark the work on this run (e.g. to detect a synchronization, whose run is not processed anymore).
+		$this->update( $run_id, array( 'updated' => gmdate( 'Y-m-d H:i:s' ) ) );
 
 		// work on the run.
 		while ( microtime( true ) < $deadline ) {
@@ -2391,9 +2450,13 @@ class Import_Runs {
 			Log::get_instance()->create_summary( sprintf( __( 'Import of the directory has been finished: %1$d files imported, %2$d errors, %3$d files skipped.', 'external-files-in-media-library' ), absint( $run['processed'] ), absint( $run['errors'] ), absint( $run['skipped'] ) ), (string) $run['url'], 'cancelled' === $state || absint( $run['errors'] ) > 0 ? 'error' : 'success', Import::get_instance()->get_identifier() );
 		}
 
-		// complete the synchronization, if it is not done by the call of the synchronization itself.
+		// complete the synchronization, if it is not done by the call of the synchronization itself: with the saved start
+		// of the synchronization, which has started this run (not for runs of older versions, which reset the markers of
+		// the files at their start instead).
 		if ( 'sync' === $run['type'] && ! $this->in_sync_call ) {
-			Synchronization::get_instance()->complete( (string) $run['url'], absint( $run['term_id'] ), $this->is_listing_complete( $run ) );
+			$run_started = absint( strtotime( (string) $run['time'] . ' UTC' ) );
+			$started     = Synchronization::get_instance()->get_started( absint( $run['term_id'] ) );
+			Synchronization::get_instance()->complete( (string) $run['url'], absint( $run['term_id'] ), $this->is_listing_complete( $run ), false, $started > 0 && $started < $run_started + 1 ? $started : 0.0 );
 		}
 
 		/**
@@ -2778,13 +2841,63 @@ class Import_Runs {
 	}
 
 	/**
-	 * Reset entries, whose processing has been aborted more than 30 minutes ago (e.g. by a timeout).
+	 * Reset entries, whose processing has been aborted more than 30 minutes ago (e.g. by a timeout), so they are
+	 * processed again.
+	 *
+	 * Each reset counts as attempt. An entry, whose processing has been aborted too often (e.g. as the file stops PHP
+	 * reliably), is marked as error: otherwise its run would never be finished.
 	 *
 	 * @return void
 	 */
 	private function reset_aborted_entries(): void {
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET `state` = %s WHERE `state` = %s AND `run_id` > 0 AND `time` < %s', array( $this->get_queue_table_name(), 'new', 'processing', gmdate( 'Y-m-d H:i:s', time() - 30 * MINUTE_IN_SECONDS ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// get the aborted entries.
+		$entries = Helper::get_db_results( $wpdb->get_results( $wpdb->prepare( 'SELECT `id`, `run_id`, `url`, `attempts` FROM %i WHERE `state` = %s AND `run_id` > 0 AND `time` < %s', array( $this->get_queue_table_name(), 'processing', gmdate( 'Y-m-d H:i:s', time() - 30 * MINUTE_IN_SECONDS ) ) ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// bail if there are none.
+		if ( empty( $entries ) ) {
+			return;
+		}
+
+		/**
+		 * Filter the maximum number of attempts for an entry of an import run, whose processing has been aborted
+		 * (e.g. by a timeout). After them, the entry is marked as error and the run continues with the other entries.
+		 *
+		 * @since 6.2.0 Available since 6.2.0.
+		 * @param int $max_attempts The maximum number of attempts.
+		 */
+		$max_attempts = max( 1, absint( apply_filters( 'efml_import_run_max_attempts', 3 ) ) );
+
+		// reset each entry or mark it as error.
+		foreach ( $entries as $entry ) {
+			// count this attempt.
+			$attempts = absint( $entry['attempts'] ) + 1;
+
+			// reset it, if attempts are left: only if it is still aborted (another request could have reset it).
+			if ( $attempts < $max_attempts ) {
+				$wpdb->query( $wpdb->prepare( 'UPDATE %i SET `state` = %s, `attempts` = %d WHERE `id` = %d AND `state` = %s', array( $this->get_queue_table_name(), 'new', $attempts, absint( $entry['id'] ), 'processing' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				continue;
+			}
+
+			// mark it as error and count it as error of its run.
+			if ( 1 !== $wpdb->query( $wpdb->prepare( 'UPDATE %i SET `state` = %s, `attempts` = %d WHERE `id` = %d AND `state` = %s', array( $this->get_queue_table_name(), 'error', $attempts, absint( $entry['id'] ), 'processing' ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				continue;
+			}
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET `errors` = `errors` + 1 WHERE `id` = %d', array( $this->get_table_name(), absint( $entry['run_id'] ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			// get the run.
+			$run = $this->get_run( absint( $entry['run_id'] ) );
+
+			// log this event.
+			/* translators: %1$d will be replaced by a number. */
+			Log::get_instance()->create( sprintf( __( 'The processing of this file has been aborted %1$d times (e.g. by a timeout or an error of PHP). It is skipped.', 'external-files-in-media-library' ), $attempts ), (string) $entry['url'], 'error', 0, Import::get_instance()->get_identifier() );
+
+			// keep an existing file of a synchronization, as it is still listed on its external source.
+			if ( ! empty( $run ) && 'sync' === $run['type'] ) {
+				Synchronization::get_instance()->keep_file_not_loaded( (string) $entry['url'], absint( $run['term_id'] ) );
+			}
+		}
 	}
 
 	/**

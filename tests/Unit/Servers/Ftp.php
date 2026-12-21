@@ -267,7 +267,12 @@ class Ftp extends externalFilesTests {
 		$this->assertTrue( @$export->delete_exported_file( $target, $credentials, $attachment_id ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		$this->assertFileDoesNotExist( $server['root'] . $directory . 'exported.jpg' );
 
-		// deleting it again fails.
+		// deleting it again succeeds, as the file does not exist anymore: it must not be tried again via the queue.
+		$this->assertTrue( @$export->delete_exported_file( $target, $credentials, $attachment_id ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$this->assertTrue( @$export->delete_size( $attachment_id, $target, '', $credentials ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+		// without a connection to the server, the deletion fails.
+		$credentials = array( 'fields' => TestServers::get_fields( $server, 'wrong-password' ) );
 		$this->assertFalse( @$export->delete_exported_file( $target, $credentials, $attachment_id ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 	}
 

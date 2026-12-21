@@ -127,6 +127,7 @@ class Background_Events {
 				Migrations::CRON_HOOK,
 				Queue::EXPORT_HOOK,
 				Update::CRON_METADATA_FILE,
+				Update::CRON_LOG_CREDENTIALS,
 			)
 		);
 	}

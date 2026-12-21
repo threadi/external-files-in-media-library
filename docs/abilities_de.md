@@ -99,8 +99,10 @@ Jede Ability prüft die Berechtigungen, die auch im Backend verwendet werden:
 * Alle Abilities erfordern die Berechtigung zum Verwalten externer Dateien (`eml_manage_files`).
 * `get-log`, `queue-process` und `queue-cleanup` erfordern zusätzlich `manage_options` (wie die Warteschlange in den Einstellungen).
 * `sync-source` und `delete-synced-files` erfordern die Berechtigung für die Synchronisation.
+* `sync-source` lehnt eine externe Quelle ab, deren Synchronisation bereits läuft (Fehler `efml_sync_running`, Status 409).
 * `export-file` und `set-export-state` erfordern die Berechtigung für den Export.
 * `add-source` und `delete-source` erfordern die Berechtigungen zum Verwalten bzw. Löschen externer Quellen.
+* `delete-source` lehnt eine externe Quelle ab, auf die Dateien der Mediathek exportiert wurden (Fehler `efml_source_has_exported_files`, Status 409).
 * `network-status` erfordert `manage_network_options`, `network-file-usage` und `network-set-visibility` erfordern dies oder das Recht, die Datei in der zentralen Mediathek zu bearbeiten. Sie gibt es nur, wenn eine zentrale Mediathek genutzt wird (siehe [Multisite](multisite_de.md)).
 * `import` mit `real_import` erfordert die Berechtigung für den echten Import.
 * `delete` prüft, ob der Benutzer den Anhang löschen darf, `export-file`, `switch-to-local`, `switch-to-external`, `reset-thumbnails` und `check-availability` (für eine einzelne Datei), ob er ihn bearbeiten darf.

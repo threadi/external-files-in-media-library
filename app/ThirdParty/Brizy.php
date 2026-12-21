@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle support for this plugin.
@@ -98,7 +99,7 @@ class Brizy extends ThirdParty_Base implements ThirdParty {
 		}
 
 		// bail if parameter brizy_media is not set in request.
-		$brizy_media = filter_input( INPUT_GET, 'brizy_media', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$brizy_media = Request::get( INPUT_GET, 'brizy_media', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( is_null( $brizy_media ) ) {
 			return $image;
 		}

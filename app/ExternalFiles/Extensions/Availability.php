@@ -20,6 +20,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Intervals;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Schedules\Check_Files;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 
@@ -246,7 +247,7 @@ class Availability extends Extension_Base {
 		);
 
 		// get ID.
-		$attachment_id = absint( filter_input( INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT ) );
+		$attachment_id = absint( Request::get( INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if no file is given or the user is not allowed to edit this file.
 		if ( 0 === $attachment_id || ! current_user_can( 'edit_post', $attachment_id ) ) {

@@ -19,6 +19,7 @@ use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Services\Services;
 use WP_Screen;
 
@@ -348,7 +349,7 @@ class Forms {
 		update_option( 'eml_import_title_' . $user_id, __( 'Importing URLs will now begin ..', 'external-files-in-media-library' ) );
 
 		// get the URLs from request.
-		$urls = filter_input( INPUT_POST, 'urls', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$urls = Request::get( INPUT_POST, 'urls', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( is_string( $urls ) ) {
 			$urls = html_entity_decode( $urls, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		}
@@ -381,27 +382,27 @@ class Forms {
 		}
 
 		// get the credential marker.
-		$eml_use_credentials = absint( filter_input( INPUT_POST, 'use_credentials', FILTER_SANITIZE_NUMBER_INT ) );
+		$eml_use_credentials = absint( Request::get( INPUT_POST, 'use_credentials', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// get the credentials, if enabled.
 		$fields = array();
 		if ( 1 === $eml_use_credentials ) {
 			// get login from request.
-			$login = filter_input( INPUT_POST, 'login', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$login = Request::get( INPUT_POST, 'login', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 			if ( ! is_string( $login ) ) {
 				$login = '';
 			}
 			$login = html_entity_decode( $login );
 
 			// get password from request.
-			$password = filter_input( INPUT_POST, 'password', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$password = Request::get( INPUT_POST, 'password', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 			if ( ! is_string( $password ) ) {
 				$password = '';
 			}
 			$password = html_entity_decode( $password );
 
 			// get the fields JSON string.
-			$fields_json = filter_input( INPUT_POST, 'fields', FILTER_UNSAFE_RAW );
+			$fields_json = Request::get( INPUT_POST, 'fields', FILTER_UNSAFE_RAW );
 
 			// if fields is not empty, convert it from JSON to array.
 			if ( ! empty( $fields_json ) ) {
@@ -438,7 +439,7 @@ class Forms {
 		}
 
 		// get the term for credentials from Directory Listing Archive, if set.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// do not use the external source if the actual user is not allowed to use it (e.g., saved by another user).
 		if ( $term_id > 0 && ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
@@ -755,7 +756,7 @@ class Forms {
 		define( 'EFML_URL_IMPORT_RUNNING', true );
 
 		// get the URLs from request.
-		$urls = filter_input( INPUT_POST, 'urls', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$urls = Request::get( INPUT_POST, 'urls', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		if ( is_string( $urls ) ) {
 			$urls = html_entity_decode( $urls, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		}
@@ -792,7 +793,7 @@ class Forms {
 		}
 
 		// get the credential marker.
-		$eml_use_credentials = absint( filter_input( INPUT_POST, 'use_credentials', FILTER_SANITIZE_NUMBER_INT ) );
+		$eml_use_credentials = absint( Request::get( INPUT_POST, 'use_credentials', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// get the credentials, if enabled.
 		$fields = array();
@@ -816,7 +817,7 @@ class Forms {
 		}
 
 		// get the term for credentials from Directory Listing Archive, if set.
-		$term_id = absint( filter_input( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
+		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// do not use the external source if the actual user is not allowed to use it (e.g., saved by another user).
 		if ( $term_id > 0 && ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {

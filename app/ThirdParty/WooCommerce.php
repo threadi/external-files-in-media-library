@@ -22,6 +22,7 @@ use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use WC_Product;
 use WC_Product_CSV_Importer_Controller;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle support for this plugin.
@@ -293,15 +294,15 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		check_admin_referer( 'woocommerce-csv-importer-efml' );
 
 		// save the import setting.
-		update_option( 'eml_woocommerce', 1 === absint( filter_input( INPUT_POST, 'efml_import', FILTER_SANITIZE_NUMBER_INT ) ) );
+		update_option( 'eml_woocommerce', 1 === absint( Request::get( INPUT_POST, 'efml_import', FILTER_SANITIZE_NUMBER_INT ) ) );
 
 		// get the credentials, if enabled.
-		if ( 1 === absint( filter_input( INPUT_POST, 'efml_import_credentials', FILTER_SANITIZE_NUMBER_INT ) ) ) {
+		if ( 1 === absint( Request::get( INPUT_POST, 'efml_import_credentials', FILTER_SANITIZE_NUMBER_INT ) ) ) {
 			// get the login.
-			$login = html_entity_decode( (string) filter_input( INPUT_POST, 'efml_import_login', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
+			$login = html_entity_decode( (string) Request::get( INPUT_POST, 'efml_import_login', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 
 			// get the password.
-			$password = filter_input( INPUT_POST, 'efml_import_password', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			$password = Request::get( INPUT_POST, 'efml_import_password', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 			$password = html_entity_decode( (string) $password );
 
 			// bail if one of the credentials is missing.

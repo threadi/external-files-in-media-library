@@ -99,8 +99,10 @@ Each ability checks the capabilities which are also used in the backend:
 * All abilities require the capability to manage external files (`eml_manage_files`).
 * `get-log`, `queue-process` and `queue-cleanup` additionally require `manage_options` (like the queue in the settings).
 * `sync-source` and `delete-synced-files` require the capability for the synchronization.
+* `sync-source` refuses an external source, whose synchronization is already running (error `efml_sync_running`, status 409).
 * `export-file` and `set-export-state` require the capability for the export.
 * `add-source` and `delete-source` require the capabilities to manage and to delete external sources.
+* `delete-source` refuses an external source, to which files of the media library have been exported (error `efml_source_has_exported_files`, status 409).
 * `network-status` requires `manage_network_options`, `network-file-usage` and `network-set-visibility` require it or the right to edit the file in the central media library. They exist only if a central media library is used (see [multisite](multisite.md)).
 * `import` with `real_import` requires the capability for the real import.
 * `delete` checks whether the user is allowed to delete the attachment, `export-file`, `switch-to-local`, `switch-to-external`, `reset-thumbnails` and `check-availability` (for a single file) whether the user is allowed to edit it.

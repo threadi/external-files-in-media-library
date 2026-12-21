@@ -11,7 +11,10 @@ namespace ExternalFilesInMediaLibrary\ExternalFiles\File_Types;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\File_Types_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Http;
+use ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Log;
 
 /**
  * Object to handle images.
@@ -73,7 +76,7 @@ class Image extends File_Types_Base {
 	}
 
 	/**
-	 * Set metadata for the file if it is hosted extern and with proxy.
+	 * Set metadata for the file if it is hosted extern: with proxy also its sizes, without proxy its dimensions.
 	 *
 	 * @return void
 	 */
@@ -91,8 +94,17 @@ class Image extends File_Types_Base {
 			return;
 		}
 
-		// bail if proxy is not enabled for images.
+		// without proxy only the dimensions and the metadata of the original are saved (the sizes are calculated).
 		if ( ! $this->is_proxy_enabled() ) {
+			$image_meta = $this->get_metadata_without_proxy( $external_file_obj );
+
+			// bail if the dimensions could not be detected.
+			if ( empty( $image_meta ) ) {
+				return;
+			}
+
+			// save them.
+			$this->save_metadata( $external_file_obj, $image_meta );
 			return;
 		}
 
@@ -107,8 +119,9 @@ class Image extends File_Types_Base {
 		// get WP Filesystem-handler.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
-		// get the temporary file.
-		$tmp_file = $protocol_handler->get_temp_file( $external_file_obj->get_url( true ), $wp_filesystem );
+		// get the temporary file: the one of the import, if it exists, otherwise it is loaded now.
+		$import_file = $external_file_obj->get_temp_file();
+		$tmp_file    = '' !== $import_file ? $import_file : $protocol_handler->get_temp_file( $external_file_obj->get_url( true ), $wp_filesystem );
 
 		// bail if no tmp file returned.
 		if ( ! is_string( $tmp_file ) ) {
@@ -117,6 +130,13 @@ class Image extends File_Types_Base {
 
 		// create the image meta data.
 		$image_meta = wp_create_image_subsizes( $tmp_file, $external_file_obj->get_id() );
+
+		// delete the files, which WordPress has created beside the temporary file (the sizes and a scaled image),
+		// and the temporary file, if it has been loaded here: the proxy creates the sizes itself.
+		$this->delete_files_beside( $tmp_file, $image_meta );
+		if ( '' === $import_file ) {
+			wp_delete_file( $tmp_file );
+		}
 
 		// set the URL, which this website uses for the file, as file (not the URL on the external source, as the
 		// metadata is part of public outputs, e.g. "media_details" in the REST API).
@@ -130,15 +150,50 @@ class Image extends File_Types_Base {
 		}
 
 		// save the resulting image-data.
+		$this->save_metadata( $external_file_obj, $image_meta );
+	}
+
+	/**
+	 * Delete the files, which WordPress has created beside the given temporary image: its sizes and its scaled image.
+	 *
+	 * @param string              $tmp_file   The temporary image.
+	 * @param array<string,mixed> $image_meta The metadata, which WordPress has created for it.
+	 *
+	 * @return void
+	 */
+	private function delete_files_beside( string $tmp_file, array $image_meta ): void {
+		// get the directory of the temporary file.
+		$directory = trailingslashit( dirname( $tmp_file ) );
+
+		// the files of the sizes.
+		foreach ( (array) ( $image_meta['sizes'] ?? array() ) as $size_data ) {
+			if ( is_array( $size_data ) && ! empty( $size_data['file'] ) && is_string( $size_data['file'] ) ) {
+				wp_delete_file( $directory . wp_basename( $size_data['file'] ) );
+			}
+		}
+
+		// the scaled image of large images.
+		if ( ! empty( $image_meta['original_image'] ) && ! empty( $image_meta['file'] ) && is_string( $image_meta['file'] ) && wp_basename( $image_meta['file'] ) !== wp_basename( $tmp_file ) ) {
+			wp_delete_file( $directory . wp_basename( $image_meta['file'] ) );
+		}
+	}
+
+	/**
+	 * Save the metadata of the given image and run the tasks for them.
+	 *
+	 * @param \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj The external file.
+	 * @param array<string,mixed>                             $image_meta        The metadata.
+	 *
+	 * @return void
+	 */
+	private function save_metadata( \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj, array $image_meta ): void {
+		// save the resulting image-data.
 		wp_update_attachment_metadata( $external_file_obj->get_id(), $image_meta );
 
-		// if caption is set in image meta, use it.
-		if ( ! empty( trim( $image_meta['image_meta']['caption'] ) ) ) {
-			$query = array(
-				'ID'           => $external_file_obj->get_id(),
-				'post_excerpt' => $image_meta['image_meta']['caption'],
-			);
-			wp_update_post( $query );
+		// use the caption of the image metadata like WordPress does it for uploads (not changed in the media library).
+		// the title is not used, as it is the file name, which the proxy uses in its URL.
+		if ( isset( $image_meta['image_meta']['caption'] ) && is_string( $image_meta['image_meta']['caption'] ) && '' !== trim( $image_meta['image_meta']['caption'] ) ) {
+			Source_Metadata::get_instance()->apply( $external_file_obj->get_id(), array( 'caption' => $image_meta['image_meta']['caption'] ) );
 		}
 
 		// show deprecated hint for the old hook.
@@ -152,6 +207,117 @@ class Image extends File_Types_Base {
 		 * @param array $image_meta The image meta data.
 		 */
 		do_action( 'efml_image_meta_data', $external_file_obj, $image_meta );
+	}
+
+	/**
+	 * Return the metadata of the given image, which is delivered without proxy: its dimensions and its image metadata
+	 * (like EXIF and IPTC, which are normally at the start of the file).
+	 *
+	 * The content is taken from the temporary file of the import, if it exists (e.g. after the download from an FTP
+	 * server). Otherwise, only the start of the file is loaded via HTTP, which contains the dimensions.
+	 *
+	 * @param \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj The external file.
+	 *
+	 * @return array<string,mixed> The metadata, an empty array if the dimensions could not be detected.
+	 */
+	private function get_metadata_without_proxy( \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj ): array {
+		// use the temporary file of the import, if it exists.
+		$tmp_file = $external_file_obj->get_temp_file();
+		$complete = '' !== $tmp_file;
+
+		// otherwise get the dimensions from the start of the file.
+		if ( ! $complete ) {
+			$tmp_file = $this->get_start_of_file( $external_file_obj );
+		}
+
+		// bail if no file is available.
+		if ( '' === $tmp_file ) {
+			return array();
+		}
+
+		// get the dimensions.
+		$size = wp_getimagesize( $tmp_file );
+
+		// get the image metadata (EXIF and IPTC): also from the start of the file, which contains them normally, without
+		// the warnings about the missing rest of the file.
+		$image_meta = false;
+		if ( is_array( $size ) && function_exists( 'wp_read_image_metadata' ) ) {
+			set_error_handler( '__return_true' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+			try {
+				$image_meta = wp_read_image_metadata( $tmp_file );
+			} finally {
+				restore_error_handler();
+			}
+		}
+
+		// delete the file, which has been loaded here.
+		if ( ! $complete ) {
+			wp_delete_file( $tmp_file );
+		}
+
+		// bail if the dimensions could not be detected.
+		if ( ! is_array( $size ) || empty( $size[0] ) || empty( $size[1] ) ) {
+			Log::get_instance()->create( __( 'The dimensions of the image could not be detected.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 1 );
+			return array();
+		}
+
+		// add the dimensions to the existing metadata (e.g. with the file size).
+		$metadata = wp_get_attachment_metadata( $external_file_obj->get_id(), true );
+		if ( ! is_array( $metadata ) ) {
+			$metadata = array();
+		}
+		$metadata['width']      = absint( $size[0] );
+		$metadata['height']     = absint( $size[1] );
+		$metadata['file']       = $external_file_obj->get_url();
+		$metadata['image_meta'] = is_array( $image_meta ) ? $image_meta : array();
+		if ( ! isset( $metadata['sizes'] ) ) {
+			$metadata['sizes'] = array();
+		}
+
+		// return the metadata.
+		return $metadata;
+	}
+
+	/**
+	 * Load the start of the given image via HTTP and return it as temporary file, which the caller must delete.
+	 *
+	 * The dimensions are normally in the first bytes. Images with large metadata before them (e.g. embedded previews
+	 * or color profiles) need a larger part.
+	 *
+	 * @param \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj The external file.
+	 *
+	 * @return string
+	 */
+	private function get_start_of_file( \ExternalFilesInMediaLibrary\ExternalFiles\File $external_file_obj ): string {
+		// get the protocol handler.
+		$protocol_handler = $external_file_obj->get_protocol_handler_obj();
+
+		// bail if the file is not loaded via HTTP.
+		if ( ! $protocol_handler instanceof Http ) {
+			return '';
+		}
+
+		// try the start of the file with increasing length.
+		foreach ( array( 65536, 1048576 ) as $length ) {
+			// load the part.
+			$tmp_file = $protocol_handler->get_start_of_file( $external_file_obj->get_url( true ), $length );
+
+			// bail if it could not be loaded.
+			if ( '' === $tmp_file ) {
+				return '';
+			}
+
+			// return it, if it contains the dimensions or the file is not larger.
+			if ( is_array( wp_getimagesize( $tmp_file ) ) || (int) wp_filesize( $tmp_file ) < $length ) {
+				return $tmp_file;
+			}
+
+			// delete it to try a larger part.
+			wp_delete_file( $tmp_file );
+		}
+
+		// return nothing if the dimensions are not in the start of the file.
+		return '';
 	}
 
 	/**

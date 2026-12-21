@@ -43,11 +43,56 @@ prepare() {
   "$COMPOSER_CMD" dump-autoload -oa --no-dev
 }
 
+# the paths of the PHP packages of the release: all installed packages without the dev packages, so updates of the
+# packages (e.g. with other dependencies) need no change here. The packages of threadi only with the parts, which
+# the plugin uses. Stops, if the dev packages are installed (see "prepare").
+vendor_paths() {
+  "${PHP_BIN:-php}" -r '
+    $installed = json_decode( (string) file_get_contents( "vendor/composer/installed.json" ), true );
+    if ( ! is_array( $installed ) || ! isset( $installed["packages"] ) ) {
+      fwrite( STDERR, "Error: vendor/composer/installed.json could not be read - run \"bin/build-release.sh prepare\" before.\n" );
+      exit( 1 );
+    }
+    if ( ! empty( $installed["dev"] ) ) {
+      fwrite( STDERR, "Error: the dev packages are installed - run \"bin/build-release.sh prepare\" before.\n" );
+      exit( 1 );
+    }
+    $parts = array(
+      "threadi/crypt-for-wordpress"                  => array( "src" ),
+      "threadi/easy-dialog-for-wordpress"            => array( "build" ),
+      "threadi/easy-directory-listing-for-wordpress" => array( "build", "lib" ),
+      "threadi/easy-setup-for-wordpress"             => array( "build", "lib" ),
+      // its classes are shipped in app/Dependencies (see "prepare").
+      "threadi/easy-transients-for-wordpress"        => array(),
+    );
+    $dev = isset( $installed["dev-package-names"] ) ? $installed["dev-package-names"] : array();
+    foreach ( $installed["packages"] as $package ) {
+      $name = $package["name"];
+      if ( in_array( $name, $dev, true ) ) {
+        continue;
+      }
+      foreach ( isset( $parts[ $name ] ) ? $parts[ $name ] : array( "" ) as $part ) {
+        echo rtrim( "vendor/" . $name . "/" . $part, "/" ) . "\n";
+      }
+    }
+  '
+}
+
 collect() {
   local version="${1:-}"
   if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
     error "'$version' is not a version number like 5.5.0 or 5.5.0-beta.1."
   fi
+
+  # get the PHP packages of the release.
+  local vendor
+  vendor=$(vendor_paths) || exit 1
+  # as list (without "mapfile", which the bash 3 of macOS does not know).
+  local -a vendor_list=()
+  local line
+  while IFS= read -r line; do
+    [ -n "$line" ] && vendor_list+=("$line")
+  done <<< "$vendor"
 
   # start with an empty directory.
   rm -rf "dist/${SLUG}"
@@ -62,14 +107,7 @@ collect() {
     blocks/build \
     js/commands \
     vendor/autoload.php vendor/composer \
-    vendor/graham-campbell vendor/guzzlehttp vendor/psr vendor/ralouphie vendor/spatie vendor/symfony \
-    vendor/threadi/crypt-for-wordpress/src \
-    vendor/threadi/easy-dialog-for-wordpress/build \
-    vendor/threadi/easy-directory-listing-for-wordpress/build \
-    vendor/threadi/easy-directory-listing-for-wordpress/lib \
-    vendor/threadi/easy-settings-for-wordpress \
-    vendor/threadi/easy-setup-for-wordpress/build \
-    vendor/threadi/easy-setup-for-wordpress/lib \
+    "${vendor_list[@]}" \
     "$DIST/"
 
   # Driver.js is copied to admin/driverjs by "npm run build". Without it the intro would be missing silently.

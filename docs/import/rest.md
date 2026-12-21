@@ -16,6 +16,10 @@ select Media > Add External Files, and click on the “WordPress REST API” ser
 or path to the REST API of the other project in the field. Wait until the view has loaded. You can then
 select the desired files individually for your own media library.
 
+### Alternative text, caption and description
+
+The files get the alternative text, the caption and the description of the other WordPress project. Their title is their file name, as the proxy uses it in the URL of the file. A synchronization updates these values, unless they have been changed in your media library.
+
 ### Note
 
 The loading process may be interrupted if the external media library is very large. In this case, your hosting timeouts will apply,

@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 
 /**
  * Object to handle support for this plugin.
@@ -234,7 +235,7 @@ class RealMediaLibrary extends ThirdParty_Base implements ThirdParty, Folder_Str
 		}
 
 		// get the chosen folder.
-		$rml_folder = absint( filter_input( INPUT_POST, 'rml_folder', FILTER_SANITIZE_NUMBER_INT ) );
+		$rml_folder = absint( Request::get( INPUT_POST, 'rml_folder', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// bail if it is 0.
 		if ( 0 === $rml_folder ) {

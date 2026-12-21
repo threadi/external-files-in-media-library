@@ -934,7 +934,7 @@ class Abilities {
 			),
 			'delete-source'       => array(
 				'label'               => __( 'Delete an external source', 'external-files-in-media-library' ),
-				'description'         => __( 'Deletes a saved external source with its credentials and its synchronization schedule. Depending on the plugin settings the synchronized files of this source are also deleted from the media library. The files on the external source stay untouched.', 'external-files-in-media-library' ),
+				'description'         => __( 'Deletes a saved external source with its credentials and its synchronization schedule. Depending on the plugin settings the synchronized files of this source are also deleted from the media library. The files on the external source stay untouched. An external source, to which files of the media library have been exported, could not be deleted.', 'external-files-in-media-library' ),
 				'input_schema'        => $source_input,
 				'output_schema'       => array(
 					'type'        => 'boolean',
@@ -2368,6 +2368,12 @@ class Abilities {
 			return $term;
 		}
 
+		// bail if files have been exported to this external source.
+		$problem = Export::get_instance()->get_source_deletion_problem( $term->term_id );
+		if ( '' !== $problem ) {
+			return $this->get_error( 'efml_source_has_exported_files', $problem, 409 );
+		}
+
 		// bail if the external source could not be deleted.
 		if ( ! Taxonomy::get_instance()->delete( $term->term_id ) ) {
 			return $this->get_error( 'efml_source_not_deleted', __( 'The external source could not be deleted.', 'external-files-in-media-library' ), 500 );
@@ -2560,6 +2566,12 @@ class Abilities {
 			$synced_ids[ $external_file_obj->get_id() ] = $external_file_obj->get_id();
 		};
 		add_action( 'efml_after_file_save', $collector, 100 );
+
+		// bail if the synchronization of this external source is already running.
+		$problem = Synchronization::get_instance()->get_running_problem( $term->term_id );
+		if ( '' !== $problem ) {
+			return $this->get_error( 'efml_sync_running', $problem, 409 );
+		}
 
 		// mark sync as running and reset its counter.
 		update_option( 'eml_sync_running', time() );

@@ -27,6 +27,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Zip\Zip_Base;
 use WP_Error;
@@ -742,7 +743,7 @@ class Zip extends Service_Base implements Service {
 	 */
 	public function prevent_duplicate_check_for_unzip( bool $return_value ): bool {
 		// get unzip value from request.
-		$unzip = filter_input( INPUT_POST, 'unzip', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$unzip = Request::get( INPUT_POST, 'unzip', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no unzip value is set.
 		if ( is_null( $unzip ) ) {
@@ -763,7 +764,7 @@ class Zip extends Service_Base implements Service {
 		$config = parent::get_config();
 
 		// get the URL from request.
-		$url = filter_input( INPUT_GET, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$url = Request::get( INPUT_GET, 'url', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if no url is set.
 		if ( is_null( $url ) ) {
@@ -893,7 +894,7 @@ class Zip extends Service_Base implements Service {
 	 */
 	public function change_translations( array $translations ): array {
 		// get requested method.
-		$method = filter_input( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		$method = Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
 		// bail if method is not "zip".
 		if ( $this->get_name() !== $method ) {

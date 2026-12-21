@@ -81,4 +81,40 @@ class Roles extends externalFilesTests {
 		// other capabilities are not changed.
 		$this->assertSame( $allcaps, $obj->check_user_cap( $allcaps, array( 'upload_files' ) ) );
 	}
+
+	/**
+	 * Test the list of users for the settings: with their names, without the actual user if wished, and without
+	 * loading the meta data of all users.
+	 *
+	 * @return void
+	 */
+	public function test_get_user_for_settings(): void {
+		global $wpdb;
+
+		$actual_user = self::factory()->user->create( array( 'display_name' => 'Actual user' ) );
+		$other_user  = self::factory()->user->create( array( 'display_name' => 'Other user' ) );
+		wp_set_current_user( $actual_user );
+		wp_cache_flush();
+
+		// get the list and count the queries, which load the meta data of the users (in a multisite the membership of
+		// the users in the website is checked via their meta data, which is not counted).
+		$meta_queries = 0;
+		$counter      = static function ( string $query ) use ( &$meta_queries, $wpdb ): string {
+			if ( preg_match( '/SELECT\s+user_id,\s*meta_key,\s*meta_value\s+FROM\s+' . preg_quote( $wpdb->usermeta, '/' ) . '/i', $query ) ) {
+				++$meta_queries;
+			}
+			return $query;
+		};
+		add_filter( 'query', $counter );
+		$users            = \ExternalFilesInMediaLibrary\Plugin\Roles::get_instance()->get_user_for_settings();
+		$users_without_me = \ExternalFilesInMediaLibrary\Plugin\Roles::get_instance()->get_user_for_settings( true );
+		remove_filter( 'query', $counter );
+
+		$this->assertSame( 0, $meta_queries );
+		$this->assertSame( 'Actual user', $users[ (string) $actual_user ] );
+		$this->assertSame( 'Other user', $users[ (string) $other_user ] );
+		$this->assertArrayNotHasKey( (string) $actual_user, $users_without_me );
+		$this->assertSame( 'Other user', $users_without_me[ (string) $other_user ] );
+		wp_set_current_user( 0 );
+	}
 }
