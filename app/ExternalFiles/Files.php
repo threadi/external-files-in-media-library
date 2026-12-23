@@ -753,7 +753,7 @@ class Files {
 					<?php
 			}
 		} else {
-			echo '<span class="eml-hosting-state">' . esc_html__( 'File is extern hosted.', 'external-files-in-media-library' ) . '</span>';
+			echo '<span class="eml-hosting-state">' . esc_html__( 'File is externally hosted.', 'external-files-in-media-library' ) . '</span>';
 			if ( current_user_can( EFML_CAP_NAME ) && $protocol_handler->can_change_hosting() && $external_file_obj->get_file_type_obj()->is_proxy_enabled() ) {
 				?>
 					<a href="#" class="button dashicons dashicons-controls-repeat eml-change-host" title="<?php echo esc_attr__( 'Switch to local', 'external-files-in-media-library' ); ?>">&nbsp;</a>
@@ -878,7 +878,7 @@ class Files {
 			// create return message.
 			$result = array(
 				'state'   => 'success',
-				'message' => __( 'File is now extern hosted.', 'external-files-in-media-library' ),
+				'message' => __( 'File is now externally hosted.', 'external-files-in-media-library' ),
 			);
 		} else {
 			/**

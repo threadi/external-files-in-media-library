@@ -202,6 +202,8 @@ class Forms {
 				'text_urls_errors'                    => __( 'The following errors occurred:', 'external-files-in-media-library' ),
 				'title_no_urls'                       => __( 'No URLs given', 'external-files-in-media-library' ),
 				'text_no_urls'                        => __( 'Please enter one or more URLs to import in the field.', 'external-files-in-media-library' ),
+				'text_required_privacy_hint'          => __( 'Please confirm that you will respect the copyrights.', 'external-files-in-media-library' ),
+				'text_required_field'                 => __( 'Please fill in this field.', 'external-files-in-media-library' ),
 				'title_hosting_changed'               => __( 'Hosting changed', 'external-files-in-media-library' ),
 				'text_hosting_has_been_changed'       => __( 'The hosting of this file has been changed.', 'external-files-in-media-library' ),
 				'txt_error'                           => '<strong>' . __( 'The following error occurred:', 'external-files-in-media-library' ) . '</strong>',

@@ -272,7 +272,7 @@ class Http extends Protocol_Base {
 			if ( ! empty( $results ) ) {
 				// bail if URL is already in media library.
 				if ( $this->check_for_duplicate( $this->get_url() ) ) {
-					Log::get_instance()->create( __( 'The specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
+					Log::get_instance()->create( __( 'The specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
 
 					// return empty array to prevent import of this URL.
 					return array();
@@ -389,7 +389,7 @@ class Http extends Protocol_Base {
 
 				// check if given file is a local file, which exist in media library.
 				if ( $this->is_local_file( $file_url ) ) {
-					Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 2, Import::get_instance()->get_identifier() );
+					Log::get_instance()->create( __( 'Specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 2, Import::get_instance()->get_identifier() );
 
 					// show progress.
 					$progress ? $progress->tick() : '';
@@ -400,7 +400,7 @@ class Http extends Protocol_Base {
 
 				// check for duplicate.
 				if ( $this->check_for_duplicate( $file_url ) ) {
-					Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $file_url ), 'error', 0, Import::get_instance()->get_identifier() );
+					Log::get_instance()->create( __( 'Specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $file_url ), 'error', 0, Import::get_instance()->get_identifier() );
 
 					// show progress.
 					$progress ? $progress->tick() : '';
@@ -464,13 +464,13 @@ class Http extends Protocol_Base {
 		} else {
 			// check if given file is a local file, which exist in media library.
 			if ( $this->is_local_file( $this->get_url() ) ) {
-				Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 2, Import::get_instance()->get_identifier() );
+				Log::get_instance()->create( __( 'Specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 2, Import::get_instance()->get_identifier() );
 				return array();
 			}
 
 			// check for duplicate.
 			if ( $this->check_for_duplicate( $this->get_url() ) ) {
-				Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
+				Log::get_instance()->create( __( 'Specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
 				return array();
 			}
 

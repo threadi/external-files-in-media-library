@@ -1134,7 +1134,7 @@ class Settings {
 		$proxy_path_setting->set_save_callback( array( $this, 'save_proxy_path' ) );
 		$field = new Text( $this->get_settings_obj() );
 		$field->set_title( __( 'Proxy path', 'external-files-in-media-library' ) );
-		$field->set_description( __( 'This is the path on the filesystem of your WordPress relativ to the <i>wp-content</i> directory. If you change it, the new directory should not exist. All cached files will be copied to the new path.', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'This is the path on the filesystem of your WordPress relative to the <i>wp-content</i> directory. If you change it, the new directory should not exist. All cached files will be copied to the new path.', 'external-files-in-media-library' ) );
 		$proxy_path_setting->set_field( $field );
 
 		// add setting.

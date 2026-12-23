@@ -493,7 +493,7 @@ class Abilities {
 						'hosting'      => array(
 							'type'        => 'string',
 							'enum'        => array( 'external', 'local' ),
-							'description' => __( 'Only files which are hosted external or which are saved locally.', 'external-files-in-media-library' ),
+							'description' => __( 'Only files which are hosted externally or which are saved locally.', 'external-files-in-media-library' ),
 						),
 						'availability' => array(
 							'type'        => 'string',
@@ -3065,7 +3065,7 @@ class Abilities {
 				if ( $this->get_file_by_url( $url ) instanceof File ) {
 					$errors[] = array(
 						'url'     => $this->mask_credentials( $url ),
-						'message' => __( 'The specified URL already exist in your media library.', 'external-files-in-media-library' ),
+						'message' => __( 'The specified URL already exists in your media library.', 'external-files-in-media-library' ),
 					);
 					continue;
 				}

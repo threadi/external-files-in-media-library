@@ -2174,7 +2174,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 			// bail if this URL exists in the media library.
 			if ( $http->check_for_duplicate( $file_url ) || $this->is_local_file( $file_url ) ) {
 				// log this event.
-				Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $file_url ), 'info', 1, Import::get_instance()->get_identifier() );
+				Log::get_instance()->create( __( 'Specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $file_url ), 'info', 1, Import::get_instance()->get_identifier() );
 
 				// mark as processed.
 				$progress[ $hash ] = true;

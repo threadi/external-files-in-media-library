@@ -135,7 +135,7 @@ class Export extends Export_Base {
 		// bail if the detected protocol handler is not FTP.
 		if ( ! $protocol_handler_obj instanceof Protocols\Ftp ) {
 			// log this event.
-			Log::get_instance()->create( __( 'Given path is not a FTP-URL.', 'external-files-in-media-library' ), $target, 'error' );
+			Log::get_instance()->create( __( 'Given path is not an FTP URL.', 'external-files-in-media-library' ), $target, 'error' );
 
 			// do nothing more.
 			return false;
@@ -290,7 +290,7 @@ class Export extends Export_Base {
 		// bail if the detected protocol handler is not FTP.
 		if ( ! $protocol_handler_obj instanceof Protocols\Ftp ) {
 			// log this event.
-			Log::get_instance()->create( __( 'Given path is not a FTP-URL.', 'external-files-in-media-library' ), $url, 'error' );
+			Log::get_instance()->create( __( 'Given path is not an FTP URL.', 'external-files-in-media-library' ), $url, 'error' );
 
 			// do nothing more.
 			return false;

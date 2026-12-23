@@ -199,7 +199,7 @@ class Protocol extends Protocol_Base {
 			// The synchronization disables this check (via "efml_duplicate_check"), as it updates existing files: if they
 			// were skipped, they would not be marked as synchronized and deleted after the synchronization.
 			if ( wp_doing_ajax() && $this->check_for_duplicate( $file_url ) ) {
-				Log::get_instance()->create( __( 'The specified URL already exist in your media library.', 'external-files-in-media-library' ), $this->get_url(), 'error', 0, Import::get_instance()->get_identifier() );
+				Log::get_instance()->create( __( 'The specified URL already exists in your media library.', 'external-files-in-media-library' ), $this->get_url(), 'error', 0, Import::get_instance()->get_identifier() );
 
 				// do nothing more.
 				continue;

@@ -387,7 +387,7 @@ class Directory_Listing {
 					<li class="efml-hint">
 						<?php
 							/* translators: %1$s will be replaced by a URL. */
-							echo '<p>' . wp_kses_post( sprintf( __( 'Missing an external source like FlickR, Instagram, Google Photo .. ? Ask in our <a href="%1$s" target="_blank">supportforum%2$s</a>.', 'external-files-in-media-library' ), Helper::get_plugin_support_url(), Helper::get_a11n_window_hint() ) ) . '</p>';
+							echo '<p>' . wp_kses_post( sprintf( __( 'Missing an external source like Flickr, Instagram or Google Photos? Ask in our <a href="%1$s" target="_blank">support forum%2$s</a>.', 'external-files-in-media-library' ), Helper::get_plugin_support_url(), Helper::get_a11n_window_hint() ) ) . '</p>';
 						if ( current_user_can( 'manage_options' ) ) {
 							?>
 							<p><a href="<?php echo esc_url( Settings::get_instance()->get_url() ); ?>" title="<?php echo esc_attr__( 'Go to settings', 'external-files-in-media-library' ); ?>"><span class="dashicons dashicons-admin-generic"></span></a></p>
@@ -560,9 +560,9 @@ class Directory_Listing {
 			'is_loading'                    => __( 'Directory is loading', 'external-files-in-media-library' ),
 			'cancel'                        => __( 'Cancel', 'external-files-in-media-library' ),
 			'please_wait'                   => __( 'Cancel loading, please wait', 'external-files-in-media-library' ),
-			'loading_directory'             => __( 'one sub-directory do load', 'external-files-in-media-library' ),
+			'loading_directory'             => __( 'one subdirectory remaining', 'external-files-in-media-library' ),
 			/* translators: %1$d will be replaced by a number. */
-			'loading_directories'           => __( '%1$d sub-directories do load', 'external-files-in-media-library' ),
+			'loading_directories'           => __( '%1$d subdirectories remaining', 'external-files-in-media-library' ),
 			'could_not_load'                => __( 'Directory could not be loaded.', 'external-files-in-media-library' ),
 			'reload'                        => __( 'Reload', 'external-files-in-media-library' ),
 			'import_directory'              => __( 'Import this directory', 'external-files-in-media-library' ),

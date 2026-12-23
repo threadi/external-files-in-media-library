@@ -136,7 +136,7 @@ class Availability extends Extension_Base {
 		$setting->set_section( $availability_section );
 		$setting->set_type( 'string' );
 		$setting->set_default( 'efml_24hourly' );
-		$setting->set_help( __( 'Defines the time interval in which files with URLs are automatically checked for its availability.', 'external-files-in-media-library' ) );
+		$setting->set_help( __( 'Defines the time interval in which files with URLs are automatically checked for their availability.', 'external-files-in-media-library' ) );
 		$field = new Select( $settings_obj );
 		$field->set_title( __( 'Interval for availability check', 'external-files-in-media-library' ) );
 		$field->set_description( $setting->get_help() );

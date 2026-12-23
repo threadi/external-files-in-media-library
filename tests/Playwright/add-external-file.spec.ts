@@ -43,6 +43,45 @@ test.describe('Add external files', () => {
     });
 
     // @ts-ignore
+    test('Missing values are shown at their fields', async ({ page, wp }) => {
+        await page.goto(wp.adminUrl('media-new.php'));
+        await page.locator('#plupload-upload-ui').locator('a.efml-import-dialog').click();
+        const urlsField = page.locator('#urls');
+        await urlsField.waitFor();
+        const errors = page.locator('.efml-import-dialog .efml-field-error');
+        const addButton = page.getByRole('button', { name: 'Add URLs' });
+
+        // without any value both fields have a message and the first one has the focus.
+        await addButton.click();
+        await expect(errors).toHaveCount(2);
+        await expect(urlsField).toBeFocused();
+        await expect(urlsField).toHaveAttribute('aria-invalid', 'true');
+
+        // spaces are not a URL, and the import must not start.
+        await urlsField.fill('  ');
+        await page.locator('#privacy_hint').check();
+        await addButton.click();
+        await expect(errors).toHaveCount(1);
+        await expect(page.locator('.efml-import-dialog')).toBeVisible();
+
+        // the message disappears with the input.
+        await urlsField.fill('https://example.com/file.pdf');
+        await expect(errors).toHaveCount(0);
+    });
+
+    // @ts-ignore
+    test('The import dialog fits on small screens', async ({ page, wp }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(wp.adminUrl('media-new.php'));
+        await page.locator('#plupload-upload-ui').locator('a.efml-import-dialog').click();
+        await page.locator('#urls').waitFor();
+
+        // the content must not be wider than the dialog.
+        const overflow = await page.locator('.efml-import-dialog .components-modal__content').evaluate((element: HTMLElement) => element.scrollWidth - element.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    // @ts-ignore
     test('A not reachable URL is not added', async ({ page, wp }) => {
         const attachmentCount = await wp.getAttachmentCount();
 

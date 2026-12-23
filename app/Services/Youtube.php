@@ -1129,7 +1129,7 @@ class Youtube extends Service_Base implements Service {
 			return sprintf( __( 'Your credentials are already set <a href="%1$s">in your profile</a>. Just connect for show the files.', 'external-files-in-media-library' ), $this->get_config_url() );
 		}
 
-		return __( 'Enter your WebDAV credentials in this form.', 'external-files-in-media-library' );
+		return __( 'Enter the ID of your YouTube channel and your API key in this form.', 'external-files-in-media-library' );
 	}
 
 	/**

@@ -1,5 +1,12 @@
 .efml > div { min-width: 640px }
 
+/* use the available width for dialogs on small screens */
+@media screen and (max-width: 782px) {
+	.efml > div { min-width: 0 }
+	.efml .easy-dialog-for-wordpress-text { overflow-wrap: anywhere }
+	.efml .easy-dialog-for-wordpress-text input, .efml .easy-dialog-for-wordpress-text select { max-width: 100% }
+}
+
 .eml_add_external_files_wrapper {
 	border: 4px dashed #c3c4c7;
 	margin: 1em auto 0;
@@ -551,6 +558,16 @@ body.taxonomy-edlfw_archive .subtitle, body.taxonomy-edlfw_archive .search-box {
 
 .efml-import-dialog .error, .efml-sync-config .error {
 	color: #d63638;
+}
+
+/* message below a required field, which is not filled (see efml_validate_import_dialog()) */
+.efml-import-dialog .efml-field-error {
+	color: #d63638;
+	margin: 0 0 1em;
+}
+
+.efml-import-dialog [aria-invalid="true"] {
+	border-color: #d63638;
 }
 
 .efml-import-dialog .efml-file-size-limits {

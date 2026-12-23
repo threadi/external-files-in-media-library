@@ -179,7 +179,7 @@ class ImportDialog {
 		}
 
 		// add the textarea for entering the external URLs.
-		$dialog['texts'][] = '<label for="urls" class="title">' . esc_html__( 'Enter one URL per line for external files you want to insert in your library', 'external-files-in-media-library' ) . ' <a href="' . esc_url( Helper::get_support_url_for_urls() ) . '" target="_blank"><span class="dashicons dashicons-editor-help"></span></a></label><textarea id="urls" name="urls" class="eml_add_external_files" placeholder="https://example.com/file.pdf"></textarea>';
+		$dialog['texts'][] = '<label for="urls" class="title">' . esc_html__( 'Enter one URL per line for external files you want to insert in your library', 'external-files-in-media-library' ) . ' <a href="' . esc_url( Helper::get_support_url_for_urls() ) . '" target="_blank" title="' . esc_attr__( 'Help for adding URLs', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help" aria-hidden="true"></span><span class="screen-reader-text">' . esc_html__( 'Help for adding URLs', 'external-files-in-media-library' ) . '</span>' . Helper::get_a11n_window_hint() . '</a></label><textarea id="urls" name="urls" class="eml_add_external_files" placeholder="https://example.com/file.pdf" required></textarea>';
 
 		// return the resulting dialog.
 		return $dialog;
@@ -227,7 +227,7 @@ class ImportDialog {
 		}
 
 		// add the fields.
-		$dialog['texts'][] = '<details><summary>' . __( 'Add credentials to access these URLs', 'external-files-in-media-library' ) . '</summary><div><label for="use_credentials"><input type="checkbox" name="use_credentials" value="1" id="use_credentials"> ' . esc_html__( 'Use below credentials to import these URLs', 'external-files-in-media-library' ) . '</label></div><div><label for="eml_login">' . __( 'Login', 'external-files-in-media-library' ) . ':</label><input type="text" id="login" name="login" value="" autocomplete="off" readonly></div><div><label for="password">' . __( 'Password', 'external-files-in-media-library' ) . ':</label><input type="password" id="password" name="password" value="" autocomplete="off" readonly></div><p><strong>' . __( 'Hint:', 'external-files-in-media-library' ) . '</strong> ' . __( 'Files with credentials are saved locally.', 'external-files-in-media-library' ) . '</p></details>';
+		$dialog['texts'][] = '<details><summary>' . __( 'Add credentials to access these URLs', 'external-files-in-media-library' ) . '</summary><div><label for="use_credentials"><input type="checkbox" name="use_credentials" value="1" id="use_credentials"> ' . esc_html__( 'Use below credentials to import these URLs', 'external-files-in-media-library' ) . '</label></div><div><label for="login">' . __( 'Login', 'external-files-in-media-library' ) . ':</label><input type="text" id="login" name="login" value="" autocomplete="off" readonly></div><div><label for="password">' . __( 'Password', 'external-files-in-media-library' ) . ':</label><input type="password" id="password" name="password" value="" autocomplete="off" readonly></div><p><strong>' . __( 'Hint:', 'external-files-in-media-library' ) . '</strong> ' . __( 'Files with credentials are saved locally.', 'external-files-in-media-library' ) . '</p></details>';
 
 		// return the resulting dialog.
 		return $dialog;
@@ -724,8 +724,10 @@ class ImportDialog {
 		// allow necessary fields in kses.
 		$allowed_html = array(
 			'a'        => array(
-				'href'  => true,
-				'class' => true,
+				'href'   => true,
+				'class'  => true,
+				'target' => true,
+				'title'  => true,
 			),
 			'details'  => array(),
 			'summary'  => array(),
@@ -746,12 +748,17 @@ class ImportDialog {
 			'label'    => array(
 				'for' => true,
 			),
+			'span'     => array(
+				'aria-hidden' => true,
+				'class'       => true,
+			),
 			'textarea' => array(
 				'id'          => true,
 				'name'        => true,
 				'class'       => true,
 				'style'       => true,
 				'placeholder' => true,
+				'required'    => true,
 			),
 			'p'        => array(
 				'class' => true,

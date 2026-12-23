@@ -120,7 +120,7 @@ class Ftp extends Service_Base implements Service {
 		}
 
 		// set title.
-		$this->title = __( 'Choose file(s) from a FTP server', 'external-files-in-media-library' );
+		$this->title = __( 'Choose file(s) from an FTP server', 'external-files-in-media-library' );
 
 		// use our own hooks.
 		add_filter( 'efml_service_ftp_hide_file', array( $this, 'prevent_not_allowed_files' ), 10, 4 );

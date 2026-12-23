@@ -413,7 +413,7 @@ class Protocol extends Protocol_Base {
 
 		// bail if URL is already in media library.
 		if ( $this->check_for_duplicate( $this->get_url() ) ) {
-			Log::get_instance()->create( __( 'The specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
+			Log::get_instance()->create( __( 'The specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
 			return array();
 		}
 
@@ -443,7 +443,7 @@ class Protocol extends Protocol_Base {
 		if ( ! empty( $file ) ) {
 			// bail if the URL is already in the media library.
 			if ( $this->check_for_duplicate( $this->get_url() ) ) {
-				Log::get_instance()->create( __( 'Specified URL already exist in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
+				Log::get_instance()->create( __( 'Specified URL already exists in your media library.', 'external-files-in-media-library' ), esc_url( $this->get_url() ), 'error', 0, Import::get_instance()->get_identifier() );
 				return array();
 			}
 

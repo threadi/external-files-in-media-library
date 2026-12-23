@@ -509,18 +509,91 @@ function efml_get_import_dialog( settings ) {
 }
 
 /**
+ * Check the required fields in the import dialog.
+ *
+ * Shows a message below each field, which is not filled, and sets the focus on the first of them.
+ *
+ * @returns {boolean} True if all required fields are filled.
+ */
+function efml_validate_import_dialog() {
+  let first_invalid_field = null;
+
+  jQuery( '.efml-import-dialog :input[required]:visible' ).each( function() {
+    let field = jQuery( this );
+
+    // remove the message of a former check.
+    efml_remove_field_error( field );
+
+    // bail if the field is filled (spaces and line breaks alone are not a value).
+    let is_choice = field.is( ':checkbox, :radio' );
+    if( this.checkValidity() && ( is_choice || String( field.val() ).trim().length > 0 ) ) {
+      return;
+    }
+
+    // get the matching message.
+    let message = efmlJsVars.text_required_field;
+    if( 'urls' === this.id ) {
+      message = efmlJsVars.text_no_urls;
+    }
+    else if( 'privacy_hint' === this.id ) {
+      message = efmlJsVars.text_required_privacy_hint;
+    }
+
+    // show the message below the field and connect both for screen readers.
+    let error_id = 'efml-error-' + ( this.id || this.name );
+    let error = jQuery( '<p class="efml-field-error" role="alert"></p>' ).attr( 'id', error_id ).text( message );
+    let label = field.closest( 'label' );
+    ( label.length > 0 ? label : field ).after( error );
+    field.attr( { 'aria-invalid': 'true', 'aria-describedby': error_id } );
+
+    // mark the label.
+    jQuery( this.labels ).addClass( 'error' );
+
+    // remove the message as soon as the user changes the field.
+    field.off( '.efml-validation' ).one( 'input.efml-validation change.efml-validation', function() {
+      efml_remove_field_error( field );
+    });
+
+    // remember the first field.
+    if( null === first_invalid_field ) {
+      first_invalid_field = field;
+    }
+  });
+
+  // bail if all fields are filled.
+  if( null === first_invalid_field ) {
+    return true;
+  }
+
+  // set the focus on the first field, which must be filled.
+  first_invalid_field.trigger( 'focus' );
+  return false;
+}
+
+/**
+ * Remove the message about a missing value from a field in the import dialog.
+ *
+ * @param {jQuery} field The field.
+ */
+function efml_remove_field_error( field ) {
+  let error_id = 'efml-error-' + ( field.attr( 'id' ) || field.attr( 'name' ) );
+  field.closest( '.efml-import-dialog' ).find( '.efml-field-error' ).filter( function() {
+    return this.id === error_id;
+  }).remove();
+  field.off( '.efml-validation' ).removeAttr( 'aria-invalid aria-describedby' );
+  jQuery( field.prop( 'labels' ) ).removeClass( 'error' );
+}
+
+/**
  * Start the process of a URL import from a dialog.
  *
  * Send the complete form from the dialog via AJAX to process it.
  */
 function efml_process_import_dialog() {
-  // bail if any required field is not checked.
-  let required_fields = jQuery( '.efml-import-dialog :input[required]:visible' );
-  if( required_fields.length > 0 && ! required_fields.is(":checked") ) {
-    required_fields.parent().addClass( 'error' )
+  // bail if any required field is not filled.
+  if( ! efml_validate_import_dialog() ) {
     return;
   }
-  required_fields.parent().removeClass( 'error' );
 
   // get all form data.
   let formData = jQuery('.efml-import-dialog :input').serializeArray();
