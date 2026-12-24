@@ -173,6 +173,7 @@ dieser Schutz nicht, deshalb:
 - Exportierte und andere externe Dateien lassen sich mit Prevent Direct Access nicht schützen. Die Option
   „Direktzugriff beim Anbieter verhindern“ (siehe [Direktzugriff beim Anbieter verhindern](private-files_de.md)) ist
   kein Ersatz: Sie verhindert nur, dass die Dateien direkt beim Anbieter geladen werden, nicht über deine Website.
+  Dafür legst du fest, [wer externe Dateien laden darf](file-access_de.md).
 
 ### Prevent Files / Folders Access
 

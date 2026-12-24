@@ -141,10 +141,10 @@ class Sources_DataView {
 		// add the logo of the service.
 		$item['icon'] = 'efml-service-icon efml-' . sanitize_html_class( (string) get_term_meta( $term->term_id, 'type', true ) );
 
-		// filter by the service only, without the info about the sharing.
-		$sharing = Source_Sharing::get_instance()->get_info_html( $term->term_id );
-		if ( '' !== $sharing && isset( $item['cells']['type'] ) ) {
-			$item['cells']['type']['value'] = trim( wp_strip_all_tags( str_replace( $sharing, '', (string) $item['cells']['type']['html'] ) ) );
+		// filter by the service only, without the infos about the sharing and the access.
+		$infos = array_filter( array( Source_Sharing::get_instance()->get_info_html( $term->term_id ), Access_Dialog::get_instance()->get_info_html( $term->term_id ) ) );
+		if ( ! empty( $infos ) && isset( $item['cells']['type'] ) ) {
+			$item['cells']['type']['value'] = trim( wp_strip_all_tags( str_replace( $infos, '', (string) $item['cells']['type']['html'] ) ) );
 		}
 
 		// load the dialog to share it.
@@ -152,6 +152,15 @@ class Sources_DataView {
 			$item['actions']['share'] = array(
 				'label'   => __( 'Share', 'external-files-in-media-library' ),
 				'request' => $this->get_request( 'efml_get_sharing_dialog', 'efml-sharing', $term->term_id ),
+				'loading' => $this->get_loading_texts(),
+			);
+		}
+
+		// load the dialog to set the access to its files.
+		if ( isset( $item['actions']['access'] ) ) {
+			$item['actions']['access'] = array(
+				'label'   => Access_Dialog::get_instance()->get_action_label(),
+				'request' => $this->get_request( 'efml_get_access_dialog', Access_Dialog::NONCE, $term->term_id ),
 				'loading' => $this->get_loading_texts(),
 			);
 		}

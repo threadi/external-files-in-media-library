@@ -104,6 +104,7 @@ class Directory_Listing {
 	public function init(): void {
 		// protect and share the external sources.
 		Source_Sharing::get_instance()->init();
+		Access_Dialog::get_instance()->init();
 
 		// bail if block support does not exist.
 		if ( ! Helper::is_block_support_enabled() ) {

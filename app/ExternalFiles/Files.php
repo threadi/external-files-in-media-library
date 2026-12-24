@@ -467,6 +467,7 @@ class Files {
 			'efml_export_filename',
 			'efml_export_folders',
 			'efml_private_file',
+			Access_Rules::META,
 			'efml_woocommerce_product',
 			'efml_export_queued',
 			'efml_export_failed',

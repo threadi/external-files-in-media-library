@@ -164,7 +164,8 @@ on external sources, so:
 - Protected files are not exported, they stay local files. The media library shows a lock at them.
 - Exported and other external files could not be protected by Prevent Direct Access. The option "Prevent direct access
   at the source" (see [prevent direct access at the source](private-files.md)) is no replacement: it only prevents that
-  the files could be loaded directly from the external source, not via your website.
+  the files could be loaded directly from the external source, not via your website. For this, define
+  [who can load external files](file-access.md).
 
 ### Prevent Files / Folders Access
 

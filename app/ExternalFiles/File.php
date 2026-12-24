@@ -80,6 +80,13 @@ class File {
 	private static array $temp_files = array();
 
 	/**
+	 * The files to deliver by the proxy instead of the cached files (attachment ID => absolute path).
+	 *
+	 * @var array<int,string>
+	 */
+	private static array $delivery_files = array();
+
+	/**
 	 * Constructor for this object.
 	 *
 	 * @param int $attachment_id    The ID of the attachment.
@@ -516,9 +523,9 @@ class File {
 	 * @return bool
 	 */
 	public function is_proxy_required(): bool {
-		// bail if file is locally saved, as WordPress delivers it then.
+		// bail if file is locally saved, as WordPress delivers it then (except it is protected).
 		if ( $this->is_locally_saved() ) {
-			return false;
+			return Protected_Files::get_instance()->is_stored( $this->get_id() );
 		}
 
 		// get the URL of this file.
@@ -526,7 +533,8 @@ class File {
 
 		// the proxy is required, if the file is saved privately on its external source or if its URL is not an
 		// HTTP-URL without public URL (e.g. exported via FTP or to a local directory without public URL).
-		$required = '' !== $url && ( $this->is_private() || ! $this->is_http_url( $this->get_public_url( $url ) ) );
+		// It is also required, if not everyone is allowed to load the file.
+		$required = '' !== $url && ( $this->is_private() || Access_Rules::get_instance()->is_restricted( $this->get_id() ) || ! $this->is_http_url( $this->get_public_url( $url ) ) );
 
 		/**
 		 * Filter whether the given file must be delivered via the proxy, independent of the proxy setting
@@ -831,6 +839,32 @@ class File {
 
 		// return resulting string without further checks.
 		return $path . $filename;
+	}
+
+	/**
+	 * Set the file, which the proxy delivers for this file in this request instead of its cached file.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $path The absolute path.
+	 *
+	 * @return void
+	 */
+	public function set_delivery_file( string $path ): void {
+		self::$delivery_files[ $this->get_id() ] = $path;
+	}
+
+	/**
+	 * Return the file, which the proxy delivers for this file: its cached file or a file from the protected directory.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param array<int,int> $size The requested size.
+	 *
+	 * @return string
+	 */
+	public function get_delivery_file( array $size = array() ): string {
+		return self::$delivery_files[ $this->get_id() ] ?? $this->get_cache_file( $size );
 	}
 
 	/**

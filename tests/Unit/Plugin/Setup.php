@@ -571,24 +571,55 @@ class Setup extends externalFilesTests {
 	}
 
 	/**
-	 * Test the tile for the setup on the page to choose a service.
+	 * Return the output of the page to choose a service.
+	 *
+	 * @return string
+	 */
+	private function get_services_page(): string {
+		ob_start();
+		Directory_Listing::get_instance()->render_view_directory_page();
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Test the tile for the setup on the page to choose a service, as it is shown in older versions of WordPress.
 	 *
 	 * @return void
 	 */
 	public function test_tile(): void {
-		// the setup is the second tile.
-		ob_start();
-		Directory_Listing::get_instance()->render_view_directory_page();
-		$output = (string) ob_get_clean();
-		$this->assertStringContainsString( 'efml-setup-tile', $output );
-		preg_match_all( '/<li class="([^"]*)"/', $output, $matches );
-		$this->assertEquals( 'efml-setup-tile', $matches[1][1] );
+		$version               = $GLOBALS['wp_version'];
+		$GLOBALS['wp_version'] = '6.9.4'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		try {
+			// the setup is the second tile.
+			$output = $this->get_services_page();
+			$this->assertStringContainsString( 'efml-setup-tile', $output );
+			preg_match_all( '/<li class="([^"]*)"/', $output, $matches );
+			$this->assertEquals( 'efml-setup-tile', $matches[1][1] );
 
-		// not for users without the capability to manage the settings.
+			// not for users without the capability to manage the settings.
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+			$this->assertStringNotContainsString( 'efml-setup-tile', $this->get_services_page() );
+		} finally {
+			$GLOBALS['wp_version'] = $version; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+	}
+
+	/**
+	 * Test the button for the setup on the page to choose a service, if it is shown as DataView.
+	 *
+	 * @return void
+	 */
+	public function test_button(): void {
+		// bail if the DataView could not be used (older WordPress or missing build).
+		if ( ! \ExternalFilesInMediaLibrary\Plugin\Admin\Services_DataView::get_instance()->is_usable() ) {
+			$this->markTestSkipped( 'The DataView is not usable.' );
+		}
+
+		// the button is only shown to users, who could manage the settings.
+		$url = esc_url( \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_url() );
+		$this->assertStringContainsString( $url, $this->get_services_page() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		ob_start();
-		Directory_Listing::get_instance()->render_view_directory_page();
-		$this->assertStringNotContainsString( 'efml-setup-tile', (string) ob_get_clean() );
+		$this->assertStringNotContainsString( $url, $this->get_services_page() );
 	}
 
 	/**

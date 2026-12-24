@@ -10,7 +10,9 @@ namespace ExternalFilesInMediaLibrary\Plugin;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules;
 use ExternalFilesInMediaLibrary\ExternalFiles\Private_Files;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protected_Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Services\Services;
@@ -85,6 +87,8 @@ class Init {
 		// initialize proxy.
 		Proxy::get_instance()->init();
 		Private_Files::get_instance()->init();
+		Access_Rules::get_instance()->init();
+		Protected_Files::get_instance()->init();
 
 		// initialize schedules.
 		Schedules::get_instance()->init();

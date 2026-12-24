@@ -8,9 +8,10 @@ Requires _External Files in Media Library_ 6.0.0 or newer. Up to version 6.0 the
 
 The option decides **where** a file could be loaded: only via your website, not from the external source. It does not decide **who** could load it via your website. Without further rules everyone who knows the URL of your website could load the file.
 
+* **Roles and users:** choose who could load the files for all files, for each external source or for each file, see [who can load external files](file-access.md).
 * **WooCommerce:** files of downloadable products are only delivered to buyers, see [WooCommerce](#woocommerce) below.
 * **Plugins to protect files** like Prevent Direct Access only protect files in the uploads directory, not external files (see [supported plugins](plugins.md)).
-* **Own rules:** use the hook `efml_proxy_allow_delivery`, e.g. to deliver files only to logged-in users.
+* **Own rules:** use the hook `efml_proxy_allow_delivery`, e.g. to deliver files only at certain times.
 
 ## Supported services
 

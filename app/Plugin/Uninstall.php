@@ -317,6 +317,10 @@ class Uninstall {
 	private function run_for_site(): void {
 		global $wpdb;
 
+		// move protected files back to the uploads directory and remove the rules for the access.
+		\ExternalFilesInMediaLibrary\ExternalFiles\Protected_Files::get_instance()->uninstall();
+		\ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules::get_instance()->uninstall();
+
 		// get the settings object.
 		$settings_obj = Settings::get_instance()->get_settings_obj();
 

@@ -160,13 +160,20 @@ class Private_Files {
 	 * Returns the start of the actual time window, the expiration of signed URLs created in it (end of the next time
 	 * window) and the remaining seconds of the actual time window (which could be used for caching).
 	 *
-	 * @param int $now The timestamp.
+	 * @param int   $now               The timestamp.
+	 * @param ?File $external_file_obj The external file object (since 6.3.0).
 	 *
 	 * @return array{start: int, expires: int, max_age: int}
 	 */
-	public function get_time_window( int $now ): array {
+	public function get_time_window( int $now, ?File $external_file_obj = null ): array {
 		// get the lifetime.
 		$lifetime = $this->get_lifetime();
+
+		// use a short lifetime, if not everyone could load the file, as the signed URL could be passed on: it is valid for
+		// two time windows, so for 5 minutes at most.
+		if ( $external_file_obj instanceof File && Access_Rules::get_instance()->is_restricted( $external_file_obj->get_id() ) ) {
+			$lifetime = min( $lifetime, 150 );
+		}
 
 		// get the start of the actual time window.
 		$start = (int) ( floor( $now / $lifetime ) * $lifetime );
@@ -245,7 +252,7 @@ class Private_Files {
 		}
 
 		// get the actual time window.
-		$window = $this->get_time_window( time() );
+		$window = $this->get_time_window( time(), $external_file_obj );
 
 		// return the signed URL for this time window.
 		return $this->get_signed_url( $external_file_obj, $window['start'], $window['expires'] );
@@ -257,19 +264,22 @@ class Private_Files {
 	 * The redirect could be cached until the end of the actual time window, as the signed URL is valid
 	 * at least one more time window.
 	 *
-	 * @param string $url The signed URL.
+	 * @param string $url               The signed URL.
+	 * @param ?File  $external_file_obj The external file object (since 6.3.0).
 	 *
 	 * @return void
 	 */
-	public function redirect( string $url ): void {
+	public function redirect( string $url, ?File $external_file_obj = null ): void {
 		// get the actual time window.
-		$window = $this->get_time_window( time() );
+		$window = $this->get_time_window( time(), $external_file_obj );
 
 		// log this event.
 		Log::get_instance()->create( __( 'Proxy redirects to a signed URL for this file without direct access at the source.', 'external-files-in-media-library' ), '', 'info', 2 );
 
 		// allow caching of the redirect only by the browser of the visitor until the end of the actual time window.
-		header( 'Cache-Control: private, max-age=' . $window['max_age'] );
+		// Do not cache it, if the access must be checked on every request.
+		$is_restricted = $external_file_obj instanceof File && Access_Rules::get_instance()->is_restricted( $external_file_obj->get_id() );
+		header( 'Cache-Control: ' . ( $is_restricted ? 'private, no-store' : 'private, max-age=' . $window['max_age'] ) );
 
 		// redirect to the signed URL.
 		wp_redirect( $url, 302, 'External Files in Media Library' ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect

@@ -181,9 +181,17 @@ class Proxy {
 		/* translators: %1$s will be replaced by the detected filename. */
 		Log::get_instance()->create( sprintf( __( 'Proxy tries to load the filename %1$s.', 'external-files-in-media-library' ), '<code>' . esc_html( $title ) . '</code>' ), '', 'info', 2 );
 
-		// first try to get the file object with the complete requested name.
-		$dimensions        = array();
-		$external_file_obj = Files::get_instance()->get_file_by_title( $title );
+		// first check if this is a locally saved file, which has its own names in the proxy (see Protected_Files).
+		$dimensions     = array();
+		$protected_file = Protected_Files::get_instance()->get_requested_file( $title );
+
+		// redirect to its public URL, if it is not protected anymore (e.g. as contents still contain its proxy URL).
+		if ( ! empty( $protected_file ) && ! Protected_Files::get_instance()->is_stored( $protected_file['id'] ) && 'trash' !== get_post_status( $protected_file['id'] ) ) {
+			Protected_Files::get_instance()->redirect_to_public_file( $protected_file['id'], $protected_file['name'] );
+		}
+
+		// otherwise try to get the file object with the complete requested name.
+		$external_file_obj = ! empty( $protected_file ) ? Files::get_instance()->get_file( $protected_file['id'] ) : Files::get_instance()->get_file_by_title( $title );
 
 		// if no file has been found, check if a sized image has been requested, e.g. "example-150x150.jpg".
 		if ( ! $external_file_obj instanceof File && 1 === preg_match( '/^(.+)-(\d+)x(\d+)\.([A-Za-z0-9]+)$/', $title, $matches ) ) {
@@ -253,10 +261,16 @@ class Proxy {
 			return $this->get_not_found_template( $template );
 		}
 
+		// deliver it from the protected directory (this ends the request, if the file exists).
+		if ( ! empty( $protected_file ) ) {
+			Protected_Files::get_instance()->deliver( $external_file_obj, $protected_file['name'] );
+			return $this->get_not_found_template( $template );
+		}
+
 		// redirect to a signed URL, if this is a private file, which should not be delivered from the cache.
 		$redirect_url = Private_Files::get_instance()->get_redirect_url( $external_file_obj, $dimensions );
 		if ( '' !== $redirect_url ) {
-			Private_Files::get_instance()->redirect( $redirect_url );
+			Private_Files::get_instance()->redirect( $redirect_url, $external_file_obj );
 		}
 
 		/**
@@ -432,8 +446,9 @@ class Proxy {
 	 * @return string
 	 */
 	public function get_cache_control( File $external_file_obj, bool $versioned = true ): string {
-		// private files could only be cached by the browser of the visitor, which checks them on every use.
-		if ( $external_file_obj->is_private() ) {
+		// private files and files, which not everyone could load, could only be cached by the browser of the visitor, which
+		// checks them on every use.
+		if ( $external_file_obj->is_private() || Access_Rules::get_instance()->is_restricted( $external_file_obj->get_id() ) ) {
 			$cache_control = 'private, no-cache';
 		} elseif ( ! $versioned ) {
 			// files requested without version could be cached, but are checked on every use, as their URL does not
@@ -1125,16 +1140,27 @@ class Proxy {
 	 * @return bool|null True if reachable, false if blocked, null if it could not be checked.
 	 */
 	public function is_cache_directory_public(): ?bool {
-		// get the URL of the cache directory.
-		$cache_url = $this->get_cache_url();
+		return $this->is_directory_public( $this->get_cache_directory(), $this->get_cache_url() );
+	}
 
+	/**
+	 * Return whether files in the given directory, which has been secured by us, are publicly reachable.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $directory The absolute path of the directory with trailing slash.
+	 * @param string $url       The URL of the directory with trailing slash.
+	 *
+	 * @return bool|null True if they are reachable, false if not, null if the check could not be run.
+	 */
+	public function is_directory_public( string $directory, string $url ): ?bool {
 		// bail if no public URL could be determined.
-		if ( '' === $cache_url ) {
+		if ( '' === $url ) {
 			return null;
 		}
 
 		// get the probe file.
-		$probe_file = $this->get_cache_directory() . $this->get_probe_file_name();
+		$probe_file = $directory . $this->get_probe_file_name();
 
 		// bail if the probe file does not exist.
 		if ( ! file_exists( $probe_file ) ) {
@@ -1152,7 +1178,7 @@ class Proxy {
 
 		// request the probe file.
 		$response = wp_remote_get(
-			$cache_url . $this->get_probe_file_name(),
+			$url . $this->get_probe_file_name(),
 			array(
 				'timeout'   => 5,
 				// the request goes to this website: like WordPress for its own requests to itself (e.g. WP-Cron and the

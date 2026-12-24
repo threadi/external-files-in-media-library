@@ -915,14 +915,16 @@ body.settings_page_eml_settings .esfw-settings-header {
 	--efml-service-icon-size: var(--edlfw-icon-size, 24px);
 }
 
-/* sharing of external sources */
-.efml-source-sharing {
+/* sharing of external sources and access to their files */
+.efml-source-sharing,
+.efml-source-access {
 	color: #50575e;
 	display: block;
 	font-size: 12px;
 	font-style: normal;
 }
-.efml-sharing {
+.efml-sharing,
+.efml-access {
 	fieldset {
 		margin: 16px 0;
 		max-height: 200px;
@@ -936,4 +938,11 @@ body.settings_page_eml_settings .esfw-settings-header {
 		display: block;
 		padding: 4px;
 	}
+}
+.efml-access .efml-access-selection {
+	max-height: 130px;
+}
+/* show the roles and users only, if they are used */
+.efml-access:not(:has(input[value="selected"]:checked)) .efml-access-selection {
+	display: none;
 }

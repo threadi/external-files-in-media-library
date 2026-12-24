@@ -22,6 +22,7 @@ use easySettingsForWordPress\Section;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
 use ExternalFilesInMediaLibrary\ExternalFiles\Abilities;
+use ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Types;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
@@ -727,6 +728,9 @@ class Settings {
 		$general_tab_dialog = $general_tab->add_section( 'settings_section_dialog', 20 );
 		$general_tab_dialog->set_title( __( 'Options for saving external files', 'external-files-in-media-library' ) );
 		$general_tab_dialog->set_setting( $this->get_settings_obj() );
+
+		// the section for the access to the files.
+		Access_Rules::get_instance()->add_access_settings( $this->get_settings_obj(), $proxy_tab );
 
 		// the proxy section.
 		$proxy_tab_proxy = $proxy_tab->add_section( 'settings_section_proxy', 10 );

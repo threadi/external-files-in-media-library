@@ -26,6 +26,10 @@ use WP_User;
  * Object, which extends the attachment tables in the backend.
  */
 class Tables {
+	/**
+	 * The name of the argument for queries, which need the external sources of all users (not for lists for the user).
+	 */
+	public const ALL_SOURCES = 'efml_all_sources';
 
 	/**
 	 * Instance of actual object.
@@ -72,6 +76,7 @@ class Tables {
 		add_filter( 'media_row_actions', array( $this, 'add_export_row_actions' ), 20, 2 );
 		add_action( 'pre_get_terms', array( $this, 'hide_services' ) );
 		add_action( 'pre_get_terms', array( $this, 'use_user_mark' ) );
+		add_filter( 'term_exists_default_query_args', array( $this, 'find_all_sources' ), 10, 3 );
 		add_filter( 'manage_upload_columns', array( $this, 'add_media_columns' ) );
 		add_action( 'manage_media_custom_column', array( $this, 'add_media_column_content' ), 10, 2 );
 		add_filter( 'efml_directory_listing_columns', array( $this, 'add_columns' ) );
@@ -448,6 +453,25 @@ class Tables {
 	}
 
 	/**
+	 * Find the external sources of all users, if WordPress checks whether a term exists.
+	 *
+	 * Otherwise, files could not be assigned to the external source of another user in the backend, e.g. if the upload
+	 * of an author is exported to the external source of an administrator.
+	 *
+	 * @param array<string,mixed> $args     The arguments for the query.
+	 * @param mixed               $term     The term to check.
+	 * @param mixed               $taxonomy The taxonomy.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function find_all_sources( array $args, mixed $term, mixed $taxonomy ): array {
+		if ( Taxonomy::get_instance()->get_name() === $taxonomy ) {
+			$args[ self::ALL_SOURCES ] = true;
+		}
+		return $args;
+	}
+
+	/**
 	 * Hide entries in table for services the actual user does not have access to.
 	 *
 	 * @param WP_Term_Query $query The query object for the term table.
@@ -457,6 +481,11 @@ class Tables {
 	public function hide_services( WP_Term_Query $query ): void {
 		// bail if this is not admin.
 		if ( ! is_admin() ) {
+			return;
+		}
+
+		// bail if all external sources are requested.
+		if ( ! empty( $query->query_vars[ self::ALL_SOURCES ] ) ) {
 			return;
 		}
 
@@ -698,6 +727,11 @@ class Tables {
 	public function use_user_mark( WP_Term_Query $query ): void {
 		// bail if this is not the backend.
 		if ( ! is_admin() ) {
+			return;
+		}
+
+		// bail if all external sources are requested.
+		if ( ! empty( $query->query_vars[ self::ALL_SOURCES ] ) ) {
 			return;
 		}
 

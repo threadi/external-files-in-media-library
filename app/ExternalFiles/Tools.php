@@ -111,6 +111,7 @@ class Tools {
 			'ExternalFilesInMediaLibrary\ExternalFiles\Export',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Synchronization',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Media_Dialog',
+			'ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules',
 		);
 
 		/**

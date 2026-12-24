@@ -14,7 +14,9 @@ use easySettingsForWordPress\Page;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
+use ExternalFilesInMediaLibrary\ExternalFiles\Local_Urls;
 use ExternalFilesInMediaLibrary\ExternalFiles\Private_Files;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protected_Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use easyDirectoryListingForWordPress\Crypt;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -590,11 +592,23 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 			// get the title of the file.
 			$title = rawurldecode( (string) substr( $file_path, strlen( $proxy_url ) ) );
 
+			// check if this is a locally saved file, which is protected.
+			$protected_file = Protected_Files::get_instance()->get_requested_file( $title );
+			if ( ! empty( $protected_file ) ) {
+				return Files::get_instance()->get_file( $protected_file['id'] );
+			}
+
 			// get the external file by its title.
 			$external_file_obj = Files::get_instance()->get_file_by_title( $title );
 			if ( $external_file_obj instanceof File && $external_file_obj->is_valid() ) {
 				return $external_file_obj;
 			}
+		}
+
+		// check the path as former URL of a locally saved file, which is protected now.
+		$attachment_id = Local_Urls::get_instance()->get_attachment_of_local_file( Local_Urls::get_instance()->get_relative_path( $file_path ) );
+		if ( $attachment_id > 0 && Protected_Files::get_instance()->is_stored( $attachment_id ) ) {
+			return Files::get_instance()->get_file( $attachment_id );
 		}
 
 		// return false if no external file could be found.
@@ -700,6 +714,17 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 
 		// use the local URL, if the file is saved locally.
 		if ( $external_file_obj->is_locally_saved() ) {
+			// use the path relative to the WordPress directory for protected files: WooCommerce has checked the order.
+			if ( Protected_Files::get_instance()->is_stored( $external_file_obj->get_id() ) ) {
+				$path = Protected_Files::get_instance()->get_absolute_path( $external_file_obj->get_id() );
+				$path = str_starts_with( $path, ABSPATH ) ? substr( $path, strlen( ABSPATH ) ) : $path;
+
+				// remember this path to use the matching download method.
+				$this->cached_download_paths[] = $path;
+
+				// return the path.
+				return $path;
+			}
 			return (string) wp_get_attachment_url( $external_file_obj->get_id() );
 		}
 

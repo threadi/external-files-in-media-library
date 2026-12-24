@@ -859,7 +859,7 @@ class Archives extends externalFilesTests {
 				(array) glob( trailingslashit( get_temp_dir() ) . '*' ),
 				static function ( string $file ): bool {
 					// ignore the internal temporary files of PHP (e.g. of Phar), which PHP deletes itself.
-					return is_file( $file ) && 1 !== preg_match( '/^php[A-Za-z0-9]{6}$/', basename( $file ) );
+					return is_file( $file ) && 1 !== preg_match( '/^php[A-Za-z0-9]{6,}$/', basename( $file ) );
 				}
 			)
 		);

@@ -76,6 +76,13 @@ Exportiere Dateien in Speicher, die nicht öffentlich sind. Niemand kann sie dor
 * Im Backend: „Direktzugriff beim Anbieter verhindern“ in den Export-Einstellungen einer externen Quelle, Einstellungen → „Auslieferung“ → „Proxy“
 * Dokumentation: [Direktzugriff beim Anbieter verhindern](private-files_de.md)
 
+### … festlegen, wer die Dateien laden darf
+
+Beschränke externe Dateien auf angemeldete Benutzer oder auf ausgewählte Rollen und Benutzer: für alle Dateien, für jede externe Quelle oder für einzelne Dateien. Alle anderen bekommen die Meldung, dass die Datei nicht gefunden wurde.
+
+* Im Backend: Einstellungen → „Auslieferung“ → „Proxy“, Aktion „Zugriff auf Dateien“ bei einer externen Quelle, „Zugriff ändern“ bei einer Datei
+* Dokumentation: [Wer externe Dateien laden darf](file-access_de.md)
+
 ### … Zugangsdaten aus der Datenbank heraushalten
 
 Lege die Zugangsdaten der Dienste als Konstanten in deiner `wp-config.php` fest, auch für mehrere Verbindungen je Dienst (z. B. zwei FTP-Server).

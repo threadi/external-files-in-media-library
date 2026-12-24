@@ -203,6 +203,10 @@ class ListTables extends externalFilesTests {
 		$sources['other'] = $taxonomy->add( 'ftp', 'https://example.com/visible/other/', array() );
 		update_term_meta( $sources['other'], 'user_id', get_current_user_id() );
 
+		// assign a file to an external source of a service, which the user is not allowed to use.
+		$assigned_id = self::factory()->attachment->create();
+		wp_set_object_terms( $assigned_id, $sources['local'], $taxonomy->get_name() );
+
 		// administrators see all of them.
 		$this->assertEmpty( array_diff( $sources, $get_ids() ) );
 
@@ -210,10 +214,7 @@ class ListTables extends externalFilesTests {
 		wp_set_current_user( $user->ID );
 		$this->assertEqualsCanonicalizing( array( $sources['ftp'], $sources['unavailable'] ), $get_ids() );
 
-		// the sources of a file are always known.
-		$attachment_id = self::factory()->attachment->create();
-		update_term_meta( $sources['local'], 'user_id', $user->ID );
-		wp_set_object_terms( $attachment_id, $sources['local'], $taxonomy->get_name() );
-		$this->assertSame( array( $sources['local'] ), wp_get_object_terms( $attachment_id, $taxonomy->get_name(), array( 'fields' => 'ids' ) ) );
+		// the own sources of a file are always known, also without the permission for their service.
+		$this->assertSame( array( $sources['local'] ), wp_get_object_terms( $assigned_id, $taxonomy->get_name(), array( 'fields' => 'ids' ) ) );
 	}
 }

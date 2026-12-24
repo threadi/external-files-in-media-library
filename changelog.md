@@ -8,6 +8,10 @@
 - Added search, sorting, filters and a choice between table and grid for your external sources, with switches for synchronization and export and the interval at a glance (requires WordPress 7.0 or newer, older versions show the table as before)
 - Added saving of the settings of these views for each user, removed during uninstallation
 - Added sharing of single external sources with roles and users by administrators: they can open them and import files from them, but not change or delete them
+- Added option to define who can load external files via your website: everyone, logged-in users or selected roles and users, for all files, for each external source and for each file
+- Added protected directory for locally saved files, which not everyone can load
+- Added permission to define who can set the access to files (only administrators by default)
+- Added new hooks and PHP Unit tests
 
 ### Changed
 
@@ -24,6 +28,7 @@
 - Fixed opening of external sources for users without administrator rights
 - Fixed missing check of the owner during the deletion of external sources via the functions of WordPress
 - Fixed possible use of the access data of external sources of other users for other servers, if all external sources are shown to all users
+- Fixed missing assignment of files to external sources of other users in the backend, e.g. for exported uploads
 - Fixed missing hint for administrators about external sources, which could not be used for the export as their extension is not active
 
 ## [6.2.0] - 21.12.2026

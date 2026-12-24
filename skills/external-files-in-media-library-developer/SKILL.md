@@ -68,6 +68,8 @@ Look up the exact parameters in `docs/hooks.md`. Commonly used:
 | `efml_file_restored` | action | Run after an exported file was restored as local file |
 | `efml_restore_download_urls` | filter | Offer further URLs or paths to download a file for its restore |
 | `efml_private_file_signed_url` | filter | Signed links for private files |
+| `efml_file_access_rules`, `efml_file_access_allowed` | filter | Who could load an external file via the website (see `docs/file-access.md`) |
+| `efml_protected_file_names` | filter | Further files of an attachment, which are moved to the protected directory |
 | `efml_protected_meta_keys` | filter | Metas which must be kept for external files |
 | `efml_file_base` | filter | Base directory of the local service (only files below it are allowed) |
 | `efml_proxy_slug`, `efml_proxy_path` | filter | Path of the proxy |

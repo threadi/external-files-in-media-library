@@ -1107,6 +1107,11 @@ class Local_Urls {
 			return Migrations::get_instance()->get_url_of_local_file( $attachment_id, $file );
 		}
 
+		// use the URL of the proxy for files in the protected directory.
+		if ( Protected_Files::get_instance()->is_stored( $attachment_id ) ) {
+			return Protected_Files::get_instance()->get_url_of_known_file( $attachment_id, $file );
+		}
+
 		// bail if the file is not an exported file anymore (e.g. it has been switched to a local file).
 		if ( empty( get_post_meta( $attachment_id, 'eml_exported_file', true ) ) ) {
 			return '';

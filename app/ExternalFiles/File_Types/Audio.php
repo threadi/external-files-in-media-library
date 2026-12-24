@@ -68,7 +68,7 @@ class Audio extends File_Types_Base {
 		$external_file_obj = $this->get_file();
 
 		// deliver this file.
-		$this->deliver_file( $external_file_obj->get_cache_file() );
+		$this->deliver_file( $external_file_obj->get_delivery_file() );
 	}
 
 	/**

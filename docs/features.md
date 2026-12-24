@@ -76,6 +76,13 @@ Export files to storages, which are not public. Nobody could load them directly 
 * In the backend: "Prevent direct access at the source" in the export settings of an external source, settings → "Delivery" → "Proxy"
 * Documentation: [Prevent direct access at the source](private-files.md)
 
+### … define who can load the files
+
+Restrict external files to logged-in users or to chosen roles and users: for all files, for each external source or for single files. All others get the message that the file was not found.
+
+* In the backend: settings → "Delivery" → "Proxy", action "Access to files" at an external source, "Change access" at a file
+* Documentation: [Who can load external files](file-access.md)
+
 ### … keep access data out of the database
 
 Define the access data of the services as constants in your `wp-config.php`, also for several connections per service (e.g. two FTP servers).

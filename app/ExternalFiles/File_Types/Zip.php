@@ -76,7 +76,7 @@ class Zip extends File_Types_Base {
 		$external_file_obj = $this->get_file();
 
 		// get the cached file.
-		$cached_file = $external_file_obj->get_cache_file( $this->get_dimensions() );
+		$cached_file = $external_file_obj->get_delivery_file( $this->get_dimensions() );
 
 		// send optimized headers for proxy.
 		$this->send_proxy_headers( $cached_file );

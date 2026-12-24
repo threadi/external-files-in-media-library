@@ -8,9 +8,10 @@ Erfordert _External Files in Media Library_ 6.0.0 oder neuer. Bis Version 6.0 hi
 
 Die Option regelt, **wo** eine Datei geladen werden kann: nur über deine Website, nicht beim Anbieter. Sie regelt nicht, **wer** sie über deine Website laden darf. Ohne weitere Regeln kann jeder die Datei laden, der die URL deiner Website kennt.
 
+* **Rollen und Benutzer:** Lege für alle Dateien, für jede externe Quelle oder für jede Datei fest, wer sie laden darf, siehe [Wer externe Dateien laden darf](file-access_de.md).
 * **WooCommerce:** Dateien von herunterladbaren Produkten bekommen nur Käufer, siehe [WooCommerce](#woocommerce) unten.
 * **Plugins zum Schutz von Dateien** wie Prevent Direct Access schützen nur Dateien im Upload-Verzeichnis, keine externen Dateien (siehe [unterstützte Plugins](plugins_de.md)).
-* **Eigene Regeln:** über den Hook `efml_proxy_allow_delivery`, z. B. um Dateien nur an angemeldete Benutzer auszuliefern.
+* **Eigene Regeln:** über den Hook `efml_proxy_allow_delivery`, z. B. um Dateien nur zu bestimmten Zeiten auszuliefern.
 
 ## Unterstützte Dienste
 

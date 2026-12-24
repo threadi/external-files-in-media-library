@@ -82,8 +82,8 @@ class Source_Sharing extends externalFilesTests {
 		$this->assertSame( array( $this->editor_id ), $this->get_object()->get_user_ids( $this->term_id ) );
 		$this->assertTrue( $this->get_object()->is_source_usable_for_current_user( $this->term_id ) );
 
-		// the permission for the service is still necessary.
-		get_user_by( 'id', $this->editor_id )->remove_cap( 'efml_cap_ftp' );
+		// the permission for the service is still necessary (deny it for the user, as the role could have it).
+		get_user_by( 'id', $this->editor_id )->add_cap( 'efml_cap_ftp', false );
 		wp_set_current_user( 0 );
 		wp_set_current_user( $this->editor_id );
 		$this->assertFalse( $this->get_object()->is_source_usable_for_current_user( $this->term_id ) );

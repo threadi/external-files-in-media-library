@@ -723,6 +723,58 @@ function efml_save_sharing() {
 }
 
 /**
+ * Load the dialog to set the access to the files of an external source or to single files.
+ */
+jQuery( document ).on( 'click', 'a.efml-access-link', function( e ) {
+  e.preventDefault();
+  jQuery.ajax({
+    url: efmlJsVars.ajax_url,
+    type: 'POST',
+    data: {
+      action: 'efml_get_access_dialog',
+      nonce: jQuery( this ).data( 'nonce' ),
+      term_id: jQuery( this ).data( 'term-id' ) || 0,
+      ids: String( jQuery( this ).data( 'ids' ) || '' )
+    },
+    error: function( jqXHR, textStatus, errorThrown ) {
+      efml_ajax_error_dialog( errorThrown )
+    },
+    success: function( response ) {
+      efml_create_dialog( response );
+    }
+  });
+});
+
+/**
+ * Load the dialog directly for files, which have been chosen via bulk action.
+ */
+jQuery( function() {
+  jQuery( 'a.efml-access-autoload' ).trigger( 'click' );
+});
+
+/**
+ * Save the access via dialog.
+ */
+function efml_save_access() {
+  // get all form data incl. the nonce.
+  let formData = jQuery( '.efml-access :input' ).serializeArray();
+  formData.push({ 'name': 'action', 'value': 'efml_save_access' });
+
+  // send request.
+  jQuery.ajax({
+    url: efmlJsVars.ajax_url,
+    type: 'POST',
+    data: formData,
+    error: function( jqXHR, textStatus, errorThrown ) {
+      efml_ajax_error_dialog( errorThrown )
+    },
+    success: function( response ) {
+      efml_create_dialog( response );
+    }
+  });
+}
+
+/**
  * Import a JSON with external source configuration.
  */
 function import_external_source_json() {
