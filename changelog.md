@@ -7,6 +7,7 @@
 - Added search, sorting and a choice between grid and table for the services in "Add External Files" (requires WordPress 7.0 or newer, older versions show the tiles as before)
 - Added search, sorting, filters and a choice between table and grid for your external sources, with switches for synchronization and export and the interval at a glance (requires WordPress 7.0 or newer, older versions show the table as before)
 - Added saving of the settings of these views for each user, removed during uninstallation
+- Added sharing of single external sources with roles and users by administrators: they can open them and import files from them, but not change or delete them
 
 ### Changed
 
@@ -20,6 +21,9 @@
 - Fixed label of the login field and missing name of the help link in the import dialog
 - Fixed description of the form for YouTube, which asked for WebDAV credentials
 - Fixed visibility of external sources: users without permission for a service do not see its external sources in lists and abilities anymore
+- Fixed opening of external sources for users without administrator rights
+- Fixed missing check of the owner during the deletion of external sources via the functions of WordPress
+- Fixed possible use of the access data of external sources of other users for other servers, if all external sources are shown to all users
 - Fixed missing hint for administrators about external sources, which could not be used for the export as their extension is not active
 
 ## [6.2.0] - 21.12.2026

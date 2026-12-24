@@ -17,6 +17,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results\No_Urls;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Request;
@@ -444,7 +445,7 @@ class Forms {
 		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// do not use the external source if the actual user is not allowed to use it (e.g., saved by another user).
-		if ( $term_id > 0 && ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
+		if ( $term_id > 0 && ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ) {
 			// log this event.
 			Log::get_instance()->create( __( 'The requested external source has been saved by another user and has not been used for this import.', 'external-files-in-media-library' ), '', 'error' );
 
@@ -473,6 +474,9 @@ class Forms {
 				foreach ( $url_array as $i => $url ) {
 					$url_array[ $i ] = $this->get_url_with_source_directory( (string) $url, (string) $term_data['directory'] ); // @phpstan-ignore offsetAccess.nonOffsetAccessible
 				}
+
+				// use the credentials of other users only for files of their external source.
+				$url_array = Source_Sharing::get_instance()->filter_urls( (array) $url_array, $term_id );
 
 				// get the credentials.
 				$fields = $term_data['fields'];
@@ -822,7 +826,7 @@ class Forms {
 		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// do not use the external source if the actual user is not allowed to use it (e.g., saved by another user).
-		if ( $term_id > 0 && ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
+		if ( $term_id > 0 && ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ) {
 			// log this event.
 			Log::get_instance()->create( __( 'The requested external source has been saved by another user and has not been used for this import.', 'external-files-in-media-library' ), '', 'error' );
 
@@ -851,6 +855,9 @@ class Forms {
 				foreach ( $url_array as $i => $url ) { // @phpstan-ignore foreach.nonIterable
 					$url_array[ $i ] = $this->get_url_with_source_directory( (string) $url, (string) $term_data['directory'] ); // @phpstan-ignore offsetAccess.nonOffsetAccessible
 				}
+
+				// use the credentials of other users only for files of their external source.
+				$url_array = Source_Sharing::get_instance()->filter_urls( (array) $url_array, $term_id );
 
 				// get the credentials.
 				$fields = $term_data['fields'];

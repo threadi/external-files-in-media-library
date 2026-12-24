@@ -25,6 +25,18 @@ Speichere ein Verzeichnis als externe Quelle und lass neue, geänderte und gelö
 * Im Backend: Medien → „Deine externen Quellen“, Einstellungen → „Synchronisierung“
 * Dokumentation: [Verzeichnisse](import/directories_de.md)
 
+### … externe Quellen mit anderen Benutzern teilen
+
+Administratoren können einzelne externe Quellen für Rollen und Benutzer freigeben, z. B. den Dropbox-Ordner mit den Pressebildern für alle Redakteure. Diese Benutzer können die Quelle öffnen und Dateien daraus importieren, auch im Medien-Dialog der Editoren. Synchronisierung, Export, Umbenennen, Löschen und Speichern einer eigenen Kopie bleiben dem Besitzer und den Administratoren vorbehalten.
+
+* Im Backend: Medien → „Deine externen Quellen“, Aktion „Freigeben“ im Menü der Quelle
+* Voraussetzung: Die Benutzer dürfen externe Dateien und den Dienst der Quelle verwenden (Einstellungen → „Berechtigungen“). Der Dialog zeigt, wem die Berechtigung für den Dienst noch fehlt.
+* Die Zugangsdaten werden den Benutzern nicht angezeigt und nur für Dateien dieser Quelle verwendet.
+* Bei FTP, SFTP, WebDAV, Dropbox und lokalen Verzeichnissen gilt die Freigabe nur für das gespeicherte Verzeichnis. Bei Diensten ohne feste Pfade, z. B. AWS S3, Google Cloud Storage und Google Drive, zeigt die Quelle ebenfalls nur ihr Verzeichnis. Wer die genaue Adresse einer anderen Datei im selben Bucket bzw. Konto kennt, kann sie aber importieren. Verwende dort eigene Zugangsdaten mit eingeschränkten Rechten.
+* Hat in Dropbox jeder Benutzer seine eigene Verbindung, wird für eine freigegebene Quelle die Verbindung ihres Besitzers genutzt.
+* Nutzt die Website eine gemeinsame Dropbox-Verbindung, kann jeder Benutzer mit der Berechtigung für Dropbox das ganze Konto öffnen, auch ohne Freigabe. Um nur einzelne Ordner zu teilen, stelle Dropbox auf eine Verbindung je Benutzer um.
+* Eine beendete Freigabe verhindert neue Zugriffe auf die Quelle. Bereits importierte Dateien bleiben in der Mediathek.
+
 ### … meine Medien auslagern und Speicherplatz sparen
 
 Exportiere neue Uploads und vorhandene Dateien zu einer externen Quelle, z. B. zu AWS S3 und S3-kompatiblen Speichern (Hetzner, IONOS, Wasabi …), Google Cloud Storage, FTP, Dropbox oder WebDAV. Danach werden sie als externe Dateien genutzt und belegen keinen Platz mehr auf deinem Hosting. Auf Wunsch werden die Dateien nach Jahr und Monat in Ordner sortiert. Mit dem Platzhalter für den Zeitstempel in der Ordnerstruktur nutzt du die Objekt-Versionierung: Jeder Export bekommt eine eigene URL, so werden veraltete Stände in CDNs und Browsern umgangen.

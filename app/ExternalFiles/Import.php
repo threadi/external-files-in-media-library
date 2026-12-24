@@ -1024,7 +1024,7 @@ class Import extends Directory_Listing_Base {
 		}
 
 		// bail if the actual user could not use it.
-		if ( ! \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) || \ExternalFilesInMediaLibrary\Services\Services::get_instance()->is_source_blocked_by_constants( $term_id ) ) {
+		if ( ! \ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) || \ExternalFilesInMediaLibrary\Services\Services::get_instance()->is_source_blocked_by_constants( $term_id ) ) {
 			return 0;
 		}
 
@@ -1110,6 +1110,9 @@ class Import extends Directory_Listing_Base {
 	 */
 	public function set_term_id( int $term_id ): void {
 		$this->term_id = $term_id;
+
+		// remember it, as services could need the connection of its owner.
+		\ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing::get_instance()->set_used_term_id( $term_id );
 	}
 
 	/**

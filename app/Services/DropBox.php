@@ -511,6 +511,12 @@ class DropBox extends Service_Base implements Service {
 			return $this->context_user;
 		}
 
+		// use the owner of a shared external source, as their connection is needed for it.
+		$owner = $this->get_owner_of_source( \ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing::get_instance()->get_used_shared_term_id() );
+		if ( $owner instanceof WP_User ) {
+			return $owner;
+		}
+
 		// use the configured or the actual user.
 		return parent::get_user();
 	}

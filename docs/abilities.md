@@ -108,6 +108,7 @@ Each ability checks the capabilities which are also used in the backend:
 * `delete` checks whether the user is allowed to delete the attachment, `export-file`, `switch-to-local`, `switch-to-external`, `reset-thumbnails` and `check-availability` (for a single file) whether the user is allowed to edit it.
 * Users on the list "Prevent access for these users" can not use any ability.
 * External sources saved by other users can only be used by administrators (or if the setting to show all sources is enabled).
+* Shared external sources: `list-sources`, `list-directory` and `import` are also possible for the users they are shared with. `import` refuses URLs, which do not belong to the external source (error `efml_url_not_in_source`, status 403).
 * The service of an external source must be allowed for the actual user.
 
 ## Credentials

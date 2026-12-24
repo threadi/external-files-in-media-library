@@ -141,6 +141,21 @@ class Sources_DataView {
 		// add the logo of the service.
 		$item['icon'] = 'efml-service-icon efml-' . sanitize_html_class( (string) get_term_meta( $term->term_id, 'type', true ) );
 
+		// filter by the service only, without the info about the sharing.
+		$sharing = Source_Sharing::get_instance()->get_info_html( $term->term_id );
+		if ( '' !== $sharing && isset( $item['cells']['type'] ) ) {
+			$item['cells']['type']['value'] = trim( wp_strip_all_tags( str_replace( $sharing, '', (string) $item['cells']['type']['html'] ) ) );
+		}
+
+		// load the dialog to share it.
+		if ( isset( $item['actions']['share'] ) ) {
+			$item['actions']['share'] = array(
+				'label'   => __( 'Share', 'external-files-in-media-library' ),
+				'request' => $this->get_request( 'efml_get_sharing_dialog', 'efml-sharing', $term->term_id ),
+				'loading' => $this->get_loading_texts(),
+			);
+		}
+
 		// sort by the timestamp instead of the formatted date.
 		if ( isset( $item['cells']['date'] ) ) {
 			$item['cells']['date']['value'] = absint( get_term_meta( $term->term_id, 'date', true ) );
@@ -149,6 +164,19 @@ class Sources_DataView {
 		// use a unique name, as there is also a column "Export".
 		if ( isset( $item['actions']['export'] ) ) {
 			$item['actions']['export']['label'] = __( 'Export as JSON', 'external-files-in-media-library' );
+		}
+
+		// show no options and files, if it is only shared with the user: only its owner could change them.
+		if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) ) {
+			foreach ( $this->get_tools() as $column => $tool ) {
+				unset( $item['cells'][ $tool['files_column'] ] );
+				foreach ( array( $column, $tool['hint_column'] ) as $name ) {
+					if ( isset( $item['cells'][ $name ] ) ) {
+						$item['cells'][ $name ] = $this->get_hint();
+					}
+				}
+			}
+			return $item;
 		}
 
 		// add the state and the options of each tool, which the user is allowed to use.
@@ -248,10 +276,19 @@ class Sources_DataView {
 			'label'   => __( 'Configure', 'external-files-in-media-library' ),
 			'icon'    => 'settings',
 			'request' => $this->get_request( $action, $nonce, $term_id ),
-			'loading' => array(
-				'title' => __( 'Loading ..', 'external-files-in-media-library' ),
-				'text'  => __( 'Please wait for a moment.', 'external-files-in-media-library' ),
-			),
+			'loading' => $this->get_loading_texts(),
+		);
+	}
+
+	/**
+	 * Return the texts, which are shown until a dialog is loaded.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_loading_texts(): array {
+		return array(
+			'title' => __( 'Loading ..', 'external-files-in-media-library' ),
+			'text'  => __( 'Please wait for a moment.', 'external-files-in-media-library' ),
 		);
 	}
 

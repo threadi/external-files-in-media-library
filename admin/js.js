@@ -679,6 +679,50 @@ function efml_change_term_name() {
 }
 
 /**
+ * Load the dialog to share an external source (only in the table before WordPress 7.0).
+ */
+jQuery( document ).on( 'click', 'a.efml-share-source', function( e ) {
+  e.preventDefault();
+  jQuery.ajax({
+    url: efmlJsVars.ajax_url,
+    type: 'POST',
+    data: {
+      action: 'efml_get_sharing_dialog',
+      nonce: jQuery( this ).data( 'nonce' ),
+      term_id: jQuery( this ).data( 'term-id' )
+    },
+    error: function( jqXHR, textStatus, errorThrown ) {
+      efml_ajax_error_dialog( errorThrown )
+    },
+    success: function( response ) {
+      efml_create_dialog( response );
+    }
+  });
+});
+
+/**
+ * Save the sharing of an external source via dialog.
+ */
+function efml_save_sharing() {
+  // get all form data incl. the nonce.
+  let formData = jQuery( '.efml-sharing :input' ).serializeArray();
+  formData.push({ 'name': 'action', 'value': 'efml_save_sharing' });
+
+  // send request.
+  jQuery.ajax({
+    url: efmlJsVars.ajax_url,
+    type: 'POST',
+    data: formData,
+    error: function( jqXHR, textStatus, errorThrown ) {
+      efml_ajax_error_dialog( errorThrown )
+    },
+    success: function( response ) {
+      efml_create_dialog( response );
+    }
+  });
+}
+
+/**
  * Import a JSON with external source configuration.
  */
 function import_external_source_json() {

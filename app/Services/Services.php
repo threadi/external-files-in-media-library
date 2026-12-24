@@ -17,6 +17,7 @@ use easyDirectoryListingForWordPress\Directory_Listings;
 use easyDirectoryListingForWordPress\Taxonomy;
 use easySettingsForWordPress\Page;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Request;
@@ -1183,7 +1184,7 @@ class Services {
 		// add each term to the list.
 		foreach ( $terms as $term ) {
 			// bail if the actual user is not allowed to use this external source or if it is not usable.
-			if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) || $this->is_source_blocked_by_constants( $term->term_id ) ) {
+			if ( ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term->term_id ) || $this->is_source_blocked_by_constants( $term->term_id ) ) {
 				continue;
 			}
 

@@ -25,6 +25,18 @@ Save a directory as external source and let new, changed and deleted files be sy
 * In the backend: Media → "Your external sources", settings → "Synchronization"
 * Documentation: [Directories](import/directories.md)
 
+### … share external sources with other users
+
+Administrators can share single external sources with roles and users, e.g. the Dropbox folder with the press images with all editors. These users can open the external source and import files from it, also in the media dialog of the editors. Synchronization, export, renaming, deleting and saving an own copy are reserved for its owner and administrators.
+
+* In the backend: Media → "Your external sources", action "Share" in the menu of the external source
+* Requirement: the users are allowed to use external files and the service of the external source (settings → "Permissions"). The dialog shows, who does not have the permission for the service yet.
+* The access data are not shown to these users and only used for files of this external source.
+* For FTP, SFTP, WebDAV, Dropbox and local directories the sharing is limited to the saved directory. For services without fixed paths, e.g. AWS S3, Google Cloud Storage and Google Drive, the external source also shows only its directory. But who knows the exact address of another file in the same bucket or account, can import it. Use own access data with limited rights there.
+* If each user has an own connection to Dropbox, the connection of its owner is used for a shared external source.
+* If the website uses one common Dropbox connection, each user with the permission for Dropbox can open the whole account, also without sharing. To share only single folders, switch Dropbox to a connection for each user.
+* After the end of the sharing, the external source can not be used anymore. Already imported files stay in the media library.
+
 ### … offload my media and save storage space
 
 Export new uploads and existing files to an external source, e.g. AWS S3 and S3-compatible storages (Hetzner, IONOS, Wasabi …), Google Cloud Storage, FTP, Dropbox or WebDAV. Afterward, they are used as external files and take up no space on your hosting. Optionally, the files could be sorted into folders by year and month. With the placeholder for the timestamp in the structure of the folders you use the object versioning: each export gets its own URL, so outdated caches of CDNs and browsers are bypassed.

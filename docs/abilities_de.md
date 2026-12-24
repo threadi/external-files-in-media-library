@@ -108,6 +108,7 @@ Jede Ability prüft die Berechtigungen, die auch im Backend verwendet werden:
 * `delete` prüft, ob der Benutzer den Anhang löschen darf, `export-file`, `switch-to-local`, `switch-to-external`, `reset-thumbnails` und `check-availability` (für eine einzelne Datei), ob er ihn bearbeiten darf.
 * Benutzer auf der Liste „Zugriff für diese Benutzer verhindern“ können keine Ability nutzen.
 * Externe Quellen anderer Benutzer können nur von Administratoren verwendet werden (oder wenn die Einstellung zum Anzeigen aller Quellen aktiv ist).
+* Freigegebene externe Quellen: `list-sources`, `list-directory` und `import` sind auch für die Benutzer möglich, für die sie freigegeben sind. `import` lehnt dabei URLs ab, die nicht zur Quelle gehören (Fehler `efml_url_not_in_source`, Status 403).
 * Der Dienst einer externen Quelle muss für den aktuellen Benutzer erlaubt sein.
 
 ## Zugangsdaten

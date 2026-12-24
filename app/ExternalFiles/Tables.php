@@ -689,7 +689,7 @@ class Tables {
 	}
 
 	/**
-	 * Only show entries from the actual user, unless he has the role of an administrator.
+	 * Only show entries from the actual user and those shared with them, unless they have the role of an administrator.
 	 *
 	 * @param WP_Term_Query $query The query object for the term table.
 	 *
@@ -718,11 +718,7 @@ class Tables {
 
 		// extend the query.
 		$query->meta_query->queries['relation'] = 'AND';
-		$query->meta_query->queries[]           = array(
-			'key'     => 'user_id',
-			'value'   => get_current_user_id(),
-			'compare' => '=',
-		);
+		$query->meta_query->queries[]           = \ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing::get_instance()->get_meta_query();
 	}
 
 	/**

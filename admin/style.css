@@ -914,3 +914,26 @@ body.settings_page_eml_settings .esfw-settings-header {
 .edlfw-sources-media {
 	--efml-service-icon-size: var(--edlfw-icon-size, 24px);
 }
+
+/* sharing of external sources */
+.efml-source-sharing {
+	color: #50575e;
+	display: block;
+	font-size: 12px;
+	font-style: normal;
+}
+.efml-sharing {
+	fieldset {
+		margin: 16px 0;
+		max-height: 200px;
+		overflow: auto;
+	}
+	legend {
+		font-weight: 600;
+		margin-bottom: 4px;
+	}
+	label {
+		display: block;
+		padding: 4px;
+	}
+}

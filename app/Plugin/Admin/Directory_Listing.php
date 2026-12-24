@@ -102,6 +102,9 @@ class Directory_Listing {
 	 * @return void
 	 */
 	public function init(): void {
+		// protect and share the external sources.
+		Source_Sharing::get_instance()->init();
+
 		// bail if block support does not exist.
 		if ( ! Helper::is_block_support_enabled() ) {
 			return;
@@ -480,7 +483,7 @@ class Directory_Listing {
 			$term_id = absint( Request::get( INPUT_GET, 'term', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) );
 			if ( $term_id > 0 ) {
 				// bail if the actual user is not allowed to use this entry (not saved by this user, no administrator and setting is disabled).
-				if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
+				if ( ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ) {
 					$this->show_error( '<p><strong>' . __( 'Access not allowed!', 'external-files-in-media-library' ) . '</strong> ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ) . '</p>' );
 					return;
 				}
@@ -506,6 +509,9 @@ class Directory_Listing {
 
 				// update the directory to load.
 				$config['directory'] = $url;
+
+				// remove the action to save it, if it belongs to another user.
+				$config = Source_Sharing::get_instance()->remove_save_action( $config, $term_id );
 			}
 
 			// log the used configuration in debug mode, but never with the values of the fields as they could contain credentials.
@@ -861,8 +867,14 @@ class Directory_Listing {
 		$term_id = absint( Request::get( INPUT_POST, 'term_id', FILTER_SANITIZE_NUMBER_INT ) );
 		if ( $term_id > 0 ) {
 			// bail if the actual user is not allowed to use this external source.
-			if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
+			if ( ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ) {
 				$result_dialog['detail']['texts'][] = '<p><strong>' . __( 'Access not allowed!', 'external-files-in-media-library' ) . '</strong> ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ) . '</p>';
+				wp_send_json( $result_dialog );
+			}
+
+			// bail if it is the external source of another user: a copy would contain their credentials, also for other servers.
+			if ( ! Source_Sharing::get_instance()->is_owner( $term_id ) ) {
+				$result_dialog['detail']['texts'][] = '<p>' . __( 'This external source has been saved by another user. You could use it, but not save it as your own external source.', 'external-files-in-media-library' ) . '</p>';
 				wp_send_json( $result_dialog );
 			}
 
@@ -902,6 +914,12 @@ class Directory_Listing {
 		// bail if entry could not be saved.
 		if ( 0 === $term_id ) {
 			$result_dialog['detail']['texts'][] = '<p>' . __( 'Entry could not be saved.', 'external-files-in-media-library' ) . '</p>';
+			wp_send_json( $result_dialog );
+		}
+
+		// bail if this directory is already available as external source of another user.
+		if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
+			$result_dialog['detail']['texts'][] = '<p>' . ( Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ? __( 'This directory is already shared with you as external source.', 'external-files-in-media-library' ) : __( 'This directory has already been saved as external source by another user.', 'external-files-in-media-library' ) ) . '</p>';
 			wp_send_json( $result_dialog );
 		}
 
@@ -1085,7 +1103,14 @@ class Directory_Listing {
 	 * @return bool
 	 */
 	public function is_term_allowed_in_listing( bool $allowed, int $term_id ): bool {
-		return $allowed && $this->is_source_allowed_for_current_user( $term_id );
+		// bail if it could not be used.
+		if ( ! $allowed || ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ) {
+			return false;
+		}
+
+		// remember it, as services could need the connection of its owner.
+		Source_Sharing::get_instance()->set_used_term_id( $term_id );
+		return true;
 	}
 
 	/**
@@ -1102,7 +1127,7 @@ class Directory_Listing {
 	 */
 	public function check_source_for_listing( int $term_id ): Directory_Listing_Base|WP_Error {
 		// bail if the actual user is not allowed to use this external source.
-		if ( ! $this->is_source_allowed_for_current_user( $term_id ) ) {
+		if ( ! Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) ) {
 			return new WP_Error( 'efml_source_not_allowed', __( 'Access not allowed!', 'external-files-in-media-library' ) . ' ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ) );
 		}
 

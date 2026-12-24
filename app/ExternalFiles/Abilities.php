@@ -18,6 +18,7 @@ use easyDirectoryListingForWordPress\Init;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
@@ -1794,7 +1795,7 @@ class Abilities {
 		// use the external source, if given.
 		if ( $source_id > 0 ) {
 			// get the external source.
-			$term = $this->get_source_by_id( $source_id );
+			$term = $this->get_source_by_id( $source_id, true );
 
 			// bail if the external source could not be used.
 			if ( is_wp_error( $term ) ) {
@@ -1811,6 +1812,14 @@ class Abilities {
 
 			// complete relative paths with the directory of the external source.
 			$urls = $this->get_urls_for_source( $urls, (string) $term_data['directory'] );
+
+			// use the credentials of other users only for files of their external source.
+			$urls = array_values( array_filter( Source_Sharing::get_instance()->filter_urls( $urls, $source_id ), 'is_string' ) );
+
+			// bail if no URL is left.
+			if ( empty( $urls ) ) {
+				return $this->get_error( 'efml_url_not_in_source', __( 'The URLs do not belong to the external source.', 'external-files-in-media-library' ), 403 );
+			}
 
 			// use its credentials.
 			$fields = is_array( $term_data['fields'] ) ? $term_data['fields'] : array();
@@ -2232,7 +2241,7 @@ class Abilities {
 
 		// collect the external sources.
 		$sources = array();
-		foreach ( $this->get_allowed_sources() as $term ) {
+		foreach ( $this->get_allowed_sources( true ) as $term ) {
 			// bail if this is not the requested service.
 			if ( '' !== $service && get_term_meta( $term->term_id, 'type', true ) !== $service ) {
 				continue;
@@ -2395,7 +2404,7 @@ class Abilities {
 		$input = $this->get_input( $input );
 
 		// get the external source.
-		$term = $this->get_source_by_id( $this->get_int( $input, 'source_id' ) );
+		$term = $this->get_source_by_id( $this->get_int( $input, 'source_id' ), true );
 
 		// bail if the external source could not be used.
 		if ( is_wp_error( $term ) ) {
@@ -3930,15 +3939,29 @@ class Abilities {
 	}
 
 	/**
+	 * Return whether the actual user is allowed to use or to manage an external source.
+	 *
+	 * @param int  $term_id The ID of the external source.
+	 * @param bool $only_use True if it should only be used.
+	 *
+	 * @return bool
+	 */
+	private function is_source_allowed( int $term_id, bool $only_use ): bool {
+		return $only_use ? Source_Sharing::get_instance()->is_source_usable_for_current_user( $term_id ) : Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id );
+	}
+
+	/**
 	 * Return the external sources the actual user is allowed to use.
+	 *
+	 * @param bool $only_use True to get also those, which are only shared with the user. They could not be changed.
 	 *
 	 * @return array<int,WP_Term>
 	 */
-	private function get_allowed_sources(): array {
+	private function get_allowed_sources( bool $only_use = false ): array {
 		$sources = array();
 		foreach ( Directory_Listing::get_instance()->get_external_sources() as $term ) {
 			// bail if the actual user is not allowed to use this external source.
-			if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) || ! Directory_Listing::get_instance()->is_service_of_source_allowed_for_current_user( $term->term_id ) ) {
+			if ( ! $this->is_source_allowed( $term->term_id, $only_use ) || ! Directory_Listing::get_instance()->is_service_of_source_allowed_for_current_user( $term->term_id ) ) {
 				continue;
 			}
 
@@ -3951,11 +3974,12 @@ class Abilities {
 	/**
 	 * Return the external source for an ID, if the actual user is allowed to use it.
 	 *
-	 * @param int $source_id The ID of the external source.
+	 * @param int  $source_id The ID of the external source.
+	 * @param bool $only_use True to get it also, if it is only shared with the user. It could not be changed.
 	 *
 	 * @return WP_Term|WP_Error
 	 */
-	private function get_source_by_id( int $source_id ): WP_Term|WP_Error {
+	private function get_source_by_id( int $source_id, bool $only_use = false ): WP_Term|WP_Error {
 		// get the term.
 		$term = $source_id > 0 ? get_term( $source_id, Taxonomy::get_instance()->get_name() ) : false;
 
@@ -3965,7 +3989,7 @@ class Abilities {
 		}
 
 		// bail if the actual user is not allowed to use this external source.
-		if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) ) {
+		if ( ! $this->is_source_allowed( $term->term_id, $only_use ) ) {
 			return $this->get_error( 'efml_not_allowed', __( 'Access not allowed!', 'external-files-in-media-library' ) . ' ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ), 403 );
 		}
 
