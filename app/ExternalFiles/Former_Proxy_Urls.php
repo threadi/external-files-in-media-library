@@ -181,18 +181,25 @@ class Former_Proxy_Urls {
 	}
 
 	/**
-	 * Return the ID of the file, which had the given name in the proxy, or 0 if none (or more than one) has been found.
+	 * Return the ID of the file, which had the given name in the proxy, or 0 if none has been found.
 	 *
+	 * If several files had this name, the oldest of them is returned: the others had an own directory in their URL.
 	 * Files in trash are ignored, as they should not be delivered.
 	 *
-	 * @param string $name The name of the file in the proxy.
+	 * @param string $name          The name of the file in the proxy.
+	 * @param int    $attachment_id The attachment ID from the directory in the URL of the proxy, 0 without directory.
 	 *
 	 * @return int
 	 */
-	public function find( string $name ): int {
+	public function find( string $name, int $attachment_id = 0 ): int {
 		// bail if no name is given.
 		if ( '' === $name ) {
 			return 0;
+		}
+
+		// return the file with the given ID, if it had this name.
+		if ( $attachment_id > 0 ) {
+			return 'inherit' === get_post_field( 'post_status', $attachment_id ) && get_post_meta( $attachment_id, $this->get_key( $name ), true ) === $name ? $attachment_id : 0;
 		}
 
 		// search via the key of the name.
@@ -205,7 +212,9 @@ class Former_Proxy_Urls {
 					'compare' => 'EXISTS',
 				),
 			),
-			'posts_per_page'         => 2,
+			'posts_per_page'         => 1,
+			'orderby'                => 'ID',
+			'order'                  => 'ASC',
 			'fields'                 => 'ids',
 			'no_found_rows'          => true,
 			'update_post_meta_cache' => false,
@@ -213,7 +222,7 @@ class Former_Proxy_Urls {
 		);
 		$result = new WP_Query( $query );
 
-		// bail if not a single file has been found (the name is ambiguous then).
+		// bail if no file has been found.
 		if ( 1 !== $result->post_count ) {
 			return 0;
 		}
@@ -231,20 +240,21 @@ class Former_Proxy_Urls {
 	 *
 	 * Supports the names of sizes, e.g. "image-300x200.jpg".
 	 *
-	 * @param string $name The requested name in the proxy.
+	 * @param string $name         The requested name in the proxy.
+	 * @param int    $directory_id The attachment ID from the directory in the URL of the proxy, 0 without directory.
 	 *
 	 * @return string
 	 */
-	public function get_redirect_url( string $name ): string {
+	public function get_redirect_url( string $name, int $directory_id = 0 ): string {
 		// search the file with this name.
 		$dimensions    = array();
 		$file_name     = $name;
-		$attachment_id = $this->find( $name );
+		$attachment_id = $this->find( $name, $directory_id );
 
 		// search the file of a size, e.g. "image-300x200.jpg".
 		if ( 0 === $attachment_id && 1 === preg_match( '/^(.+)-(\d+)x(\d+)\.([A-Za-z0-9]+)$/', $name, $matches ) ) {
 			$file_name     = $matches[1] . '.' . $matches[4];
-			$attachment_id = $this->find( $file_name );
+			$attachment_id = $this->find( $file_name, $directory_id );
 			$dimensions    = array( absint( $matches[2] ), absint( $matches[3] ) );
 		}
 
@@ -292,13 +302,14 @@ class Former_Proxy_Urls {
 	 *
 	 * Does nothing, if no such file exists.
 	 *
-	 * @param string $name The requested name in the proxy.
+	 * @param string $name         The requested name in the proxy.
+	 * @param int    $directory_id The attachment ID from the directory in the URL of the proxy, 0 without directory.
 	 *
 	 * @return void
 	 */
-	public function redirect( string $name ): void {
+	public function redirect( string $name, int $directory_id = 0 ): void {
 		// get the actual URL.
-		$url = $this->get_redirect_url( $name );
+		$url = $this->get_redirect_url( $name, $directory_id );
 
 		// bail if there is none.
 		if ( '' === $url ) {

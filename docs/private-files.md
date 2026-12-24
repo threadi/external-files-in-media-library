@@ -33,6 +33,19 @@ The media library and the content always use the fixed URL of your website, e.g.
 * **Proxy disabled for the file type:** your website redirects to a link with limited validity. The file is loaded directly from the provider, your website does not transfer it. If the service could not create such links, the cache is used.
 * Specific sizes of images (e.g. `-150x150`) are always delivered from the cache. If the sizes have been exported together with the image, your website loads the requested size from the provider into its cache, otherwise it creates the size from the image. Images get a `srcset` with these sizes, it contains only URLs of your website.
 
+## Files with the same name
+
+If several external files have the same name (e.g. `image.jpg` from different directories), the first one uses the usual URL. Each other file gets its ID as directory in the URL, its file name stays unchanged:
+
+* `https://example.com/emlproxy/image.jpg`
+* `https://example.com/emlproxy/4711/image.jpg`
+
+This URL stays the same, even if the first file is deleted later. Files with restricted access, which are saved locally, always use the URL with ID. Upper and lower case are distinguished. Files with the same external URL (e.g. translations) could share their URL.
+
+The update to version 6.3.0 changes existing files with the same name. Images in contents, which were inserted before, get the new URL during the output, if they have the class `wp-image-<ID>` (e.g. all images of the block editor). Insert other links to these files again, as they lead to the first file. The same applies to downloads in WooCommerce products.
+
+If the new URLs result in 404, save the permalinks once: settings → "Permalinks" → "Save Changes".
+
 ## Validity of the links
 
 Settings → Export → **"Validity of links to files without direct access at the source (in minutes)"**, default 60 minutes, maximum 5040 minutes (3.5 days, as signed links of S3 and Google Cloud Storage are valid for at most 7 days).

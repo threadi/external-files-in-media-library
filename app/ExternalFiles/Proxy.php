@@ -14,6 +14,7 @@ use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transien
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Schedules\Check_Files;
+use WP_Post;
 
 /**
  * Object, which handles all proxy tasks.
@@ -49,6 +50,14 @@ class Proxy {
 	 * Name of the post meta for the time of the last change of the files of an attachment.
 	 */
 	public const VERSION_META = 'efml_proxy_version';
+
+	/**
+	 * Name of the post meta, which marks files with an own directory in their URL of the proxy (e.g.
+	 * "/emlproxy/4711/image.jpg"), as another file uses the same name.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const DIRECTORY_META = 'efml_proxy_directory';
 
 	/**
 	 * Constructor, not used as this a Singleton object.
@@ -88,6 +97,12 @@ class Proxy {
 		// add the version of the file to the URLs of the proxy, which WordPress generates for the output.
 		add_filter( 'wp_get_attachment_image_src', array( $this, 'add_version_to_image_src' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_calculate_image_srcset', array( $this, 'add_version_to_srcset' ), PHP_INT_MAX, 5 );
+
+		// use an own directory in the URL for files, whose name is already used by another file.
+		add_action( 'added_post_meta', array( $this, 'check_name_on_meta_change' ), 10, 3 );
+		add_action( 'updated_post_meta', array( $this, 'check_name_on_meta_change' ), 10, 3 );
+		add_action( 'attachment_updated', array( $this, 'check_name_on_title_change' ), 10, 3 );
+		add_filter( 'wp_content_img_tag', array( $this, 'add_directory_to_content_image' ), 5, 3 );
 
 		// refresh the rewrite rules if a proxy setting has been changed.
 		add_action( 'added_option', array( $this, 'refresh_on_proxy_setting_change' ), 10, 1 );
@@ -137,7 +152,7 @@ class Proxy {
 	 * @return void
 	 */
 	public function wp_init(): void {
-		add_rewrite_rule( $this->get_slug() . '/([a-zA-Z0-9-_.]+)?$', 'index.php?' . $this->get_slug() . '=$matches[1]', 'top' );
+		add_rewrite_rule( $this->get_slug() . '/((?:[0-9]+/)?[a-zA-Z0-9-_.]+)?$', 'index.php?' . $this->get_slug() . '=$matches[1]', 'top' );
 	}
 
 	/**
@@ -181,9 +196,14 @@ class Proxy {
 		/* translators: %1$s will be replaced by the detected filename. */
 		Log::get_instance()->create( sprintf( __( 'Proxy tries to load the filename %1$s.', 'external-files-in-media-library' ), '<code>' . esc_html( $title ) . '</code>' ), '', 'info', 2 );
 
+		// get the attachment ID, if the file has an own directory (e.g. "4711/image.jpg").
+		$request       = $this->parse_request( $title );
+		$title         = $request['name'];
+		$attachment_id = $request['id'];
+
 		// first check if this is a locally saved file, which has its own names in the proxy (see Protected_Files).
 		$dimensions     = array();
-		$protected_file = Protected_Files::get_instance()->get_requested_file( $title );
+		$protected_file = Protected_Files::get_instance()->get_requested_file( $title, $attachment_id );
 
 		// redirect to its public URL, if it is not protected anymore (e.g. as contents still contain its proxy URL).
 		if ( ! empty( $protected_file ) && ! Protected_Files::get_instance()->is_stored( $protected_file['id'] ) && 'trash' !== get_post_status( $protected_file['id'] ) ) {
@@ -191,7 +211,7 @@ class Proxy {
 		}
 
 		// otherwise try to get the file object with the complete requested name.
-		$external_file_obj = ! empty( $protected_file ) ? Files::get_instance()->get_file( $protected_file['id'] ) : Files::get_instance()->get_file_by_title( $title );
+		$external_file_obj = ! empty( $protected_file ) ? Files::get_instance()->get_file( $protected_file['id'] ) : Files::get_instance()->get_file_by_title( $title, $attachment_id );
 
 		// if no file has been found, check if a sized image has been requested, e.g. "example-150x150.jpg".
 		if ( ! $external_file_obj instanceof File && 1 === preg_match( '/^(.+)-(\d+)x(\d+)\.([A-Za-z0-9]+)$/', $title, $matches ) ) {
@@ -199,11 +219,11 @@ class Proxy {
 				absint( $matches[2] ),
 				absint( $matches[3] ),
 			);
-			$external_file_obj = Files::get_instance()->get_file_by_title( $matches[1] . '.' . $matches[4] );
+			$external_file_obj = Files::get_instance()->get_file_by_title( $matches[1] . '.' . $matches[4], $attachment_id );
 
 			// use the requested name, if it is not a size (e.g. "example-1920x1080.jpg" as name of the file itself).
 			if ( ! $external_file_obj instanceof File ) {
-				$external_file_obj = Files::get_instance()->get_file_by_former_title( $matches[1] . '.' . $matches[4] );
+				$external_file_obj = Files::get_instance()->get_file_by_former_title( $matches[1] . '.' . $matches[4], $attachment_id );
 			}
 			if ( $external_file_obj instanceof File ) {
 				$title = $matches[1] . '.' . $matches[4];
@@ -212,7 +232,7 @@ class Proxy {
 
 		// use the file, which had this name before (e.g. before it has been edited or renamed).
 		if ( ! $external_file_obj instanceof File ) {
-			$external_file_obj = Files::get_instance()->get_file_by_former_title( $title );
+			$external_file_obj = Files::get_instance()->get_file_by_former_title( $title, $attachment_id );
 			if ( $external_file_obj instanceof File ) {
 				$dimensions = array();
 			}
@@ -222,7 +242,7 @@ class Proxy {
 		if ( ! $external_file_obj || ! ( $external_file_obj instanceof File && $external_file_obj->is_valid() ) ) {
 			// redirect to the actual URL of the file, if it has been an external file before (e.g. before its real
 			// import or the restore of an exported file), as contents still contain its proxy URL.
-			Former_Proxy_Urls::get_instance()->redirect( $title );
+			Former_Proxy_Urls::get_instance()->redirect( $title, $attachment_id );
 
 			// log this event only in debug mode, as this request can be sent by anyone with any value.
 			/* translators: %1$s will be replaced by the detected filename. */
@@ -483,6 +503,208 @@ class Proxy {
 	 */
 	public function is_versioned_request(): bool {
 		return isset( $_GET[ self::VERSION_PARAM ] ) && is_string( $_GET[ self::VERSION_PARAM ] ) && '' !== $_GET[ self::VERSION_PARAM ]; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * Return the URL of the proxy for the given name of a file (its title or the name of one of its sizes).
+	 *
+	 * Files, whose name is also used by another file, have an own directory, so the name itself stays unchanged.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int    $attachment_id The attachment ID.
+	 * @param string $name          The name.
+	 * @param bool   $directory     True to use the directory in any case.
+	 *
+	 * @return string
+	 */
+	public function get_file_url( int $attachment_id, string $name, bool $directory = false ): string {
+		// add the directory.
+		if ( $directory || $this->has_directory( $attachment_id ) ) {
+			$name = $attachment_id . '/' . $name;
+		}
+
+		// return the URL for simple or pretty permalinks.
+		return trailingslashit( get_home_url() ) . ( empty( get_option( 'permalink_structure', '' ) ) ? '?' . $this->get_slug() . '=' : $this->get_slug() . '/' ) . $name;
+	}
+
+	/**
+	 * Return whether the given file has an own directory in its URL of the proxy.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return bool
+	 */
+	public function has_directory( int $attachment_id ): bool {
+		return $attachment_id > 0 && 1 === absint( get_post_meta( $attachment_id, self::DIRECTORY_META, true ) );
+	}
+
+	/**
+	 * Return the attachment ID (0 without directory) and the name of a request to the proxy, e.g. for
+	 * "4711/image.jpg" or "image.jpg".
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $request The requested value.
+	 *
+	 * @return array{id: int, name: string}
+	 */
+	public function parse_request( string $request ): array {
+		if ( 1 === preg_match( '#^([0-9]+)/(.+)$#', $request, $matches ) && absint( $matches[1] ) > 0 ) {
+			return array(
+				'id'   => absint( $matches[1] ),
+				'name' => $matches[2],
+			);
+		}
+		return array(
+			'id'   => 0,
+			'name' => $request,
+		);
+	}
+
+	/**
+	 * Check the name of a file, if its external URL has been set or changed.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param mixed $meta_id  The ID of the meta entry (not used).
+	 * @param mixed $post_id  The post ID.
+	 * @param mixed $meta_key The meta key.
+	 *
+	 * @return void
+	 */
+	public function check_name_on_meta_change( mixed $meta_id, mixed $post_id, mixed $meta_key ): void {
+		if ( EFML_POST_META_URL === $meta_key && is_numeric( $post_id ) ) {
+			$this->check_name( absint( $post_id ) );
+		}
+	}
+
+	/**
+	 * Check the name of a file, if its title has been changed.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param mixed $post_id     The post ID.
+	 * @param mixed $post_after  The changed post.
+	 * @param mixed $post_before The post before its change.
+	 *
+	 * @return void
+	 */
+	public function check_name_on_title_change( mixed $post_id, mixed $post_after, mixed $post_before ): void {
+		// bail if this is not an attachment or its title is unchanged.
+		if ( ! is_numeric( $post_id ) || ! $post_after instanceof WP_Post || ! $post_before instanceof WP_Post || 'attachment' !== $post_after->post_type || $post_after->post_title === $post_before->post_title ) {
+			return;
+		}
+
+		// check the name.
+		$this->check_name( absint( $post_id ) );
+	}
+
+	/**
+	 * Use an own directory in the URL of the given file, if another file has the same name.
+	 *
+	 * The directory is never removed as long as the file is an external file, so its URL stays the same, even if the
+	 * other file is deleted. Files with the same external URL (e.g. translations) could share their URL.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function check_name( int $attachment_id ): void {
+		global $wpdb;
+
+		// bail if the file has a directory already.
+		if ( $this->has_directory( $attachment_id ) ) {
+			return;
+		}
+
+		// get the title and the external URL.
+		$title = (string) get_post_field( 'post_title', $attachment_id, 'raw' );
+		$url   = get_post_meta( $attachment_id, EFML_POST_META_URL, true );
+
+		// bail if this is not an external file with a name.
+		if ( '' === $title || ! is_string( $url ) || '' === $url || 'attachment' !== get_post_type( $attachment_id ) ) {
+			return;
+		}
+
+		// search for another file with exactly this name, also in trash as it could be restored.
+		$other_id = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT p.`ID` FROM %i AS p INNER JOIN %i AS u ON u.`post_id` = p.`ID` AND u.`meta_key` = %s WHERE p.`post_type` = %s AND p.`post_title` = %s AND CAST( p.`post_title` AS BINARY ) = %s AND p.`ID` <> %d AND u.`meta_value` <> %s LIMIT 1', $wpdb->posts, $wpdb->postmeta, EFML_POST_META_URL, 'attachment', $title, $title, $attachment_id, $url ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// bail if the name is unique.
+		if ( 0 === $other_id ) {
+			return;
+		}
+
+		// use the directory.
+		$this->add_directory( $attachment_id );
+	}
+
+	/**
+	 * Use an own directory in the URL of the given file.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function add_directory( int $attachment_id ): void {
+		// get the external file object and its actual URL.
+		$external_file_obj = Files::get_instance()->get_file( $attachment_id );
+		$old_url           = $external_file_obj->get_url();
+
+		// save the marker.
+		update_post_meta( $attachment_id, self::DIRECTORY_META, 1 );
+
+		// use the new URL also in the metadata, if they contain the URL of the proxy.
+		$metadata = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
+		if ( is_array( $metadata ) && ! empty( $metadata['file'] ) && $metadata['file'] === $old_url && $external_file_obj->get_url() !== $old_url ) {
+			$metadata['file'] = $external_file_obj->get_url();
+			update_post_meta( $attachment_id, '_wp_attachment_metadata', wp_slash( $metadata ) );
+		}
+	}
+
+	/**
+	 * Use the actual URL of the proxy for images in contents, which have been inserted before the file got its own
+	 * directory. Otherwise, they would show the other file with the same name.
+	 *
+	 * This is only possible for images with the attachment ID in their class (e.g. "wp-image-4711"). The contents
+	 * themselves are not changed.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param mixed $filtered_image The HTML of the image.
+	 * @param mixed $context        The context (not used).
+	 * @param mixed $attachment_id  The attachment ID.
+	 *
+	 * @return mixed
+	 */
+	public function add_directory_to_content_image( mixed $filtered_image, mixed $context, mixed $attachment_id ): mixed {
+		// bail if the image does not use the proxy or its file has no directory.
+		$attachment_id = absint( $attachment_id );
+		if ( ! is_string( $filtered_image ) || ! str_contains( $filtered_image, $this->get_slug() ) || ! $this->has_directory( $attachment_id ) ) {
+			return $filtered_image;
+		}
+
+		// get the names of the file: its title and its former titles.
+		$names = array_merge( array( Files::get_instance()->get_file( $attachment_id )->get_title() ), array_filter( (array) get_post_meta( $attachment_id, Files::FORMER_TITLES_META, false ), 'is_string' ) );
+
+		// add the directory to the URLs with one of these names, also for sizes.
+		$home = preg_quote( (string) preg_replace( '#^https?:#', '', trailingslashit( get_home_url() ) ), '#' );
+		return (string) preg_replace_callback(
+			'#(' . $home . '(?:' . $this->get_slug() . '/|\?' . $this->get_slug() . '=))([a-zA-Z0-9\-_.]+)(?![a-zA-Z0-9\-_./])#',
+			static function ( array $matches ) use ( $names, $attachment_id ): string {
+				if ( ! in_array( $matches[2], $names, true ) && ! in_array( (string) preg_replace( '/-\d+x\d+(\.[A-Za-z0-9]+)$/', '$1', $matches[2] ), $names, true ) ) {
+					return $matches[0];
+				}
+				return $matches[1] . $attachment_id . '/' . $matches[2];
+			},
+			$filtered_image
+		);
 	}
 
 	/**

@@ -157,14 +157,8 @@ class File {
 			return $this->get_public_url();
 		}
 
-		// if no permalink structure is set, generate a parameterized URL.
-		if ( empty( get_option( 'permalink_structure', '' ) ) ) {
-			// return link for simple permalinks.
-			return trailingslashit( get_home_url() ) . '?' . Proxy::get_instance()->get_slug() . '=' . $this->get_title();
-		}
-
-		// return link for pretty permalinks.
-		return trailingslashit( get_home_url() ) . Proxy::get_instance()->get_slug() . '/' . $this->get_title();
+		// return the URL of the proxy.
+		return Proxy::get_instance()->get_file_url( $this->get_id(), $this->get_title() );
 	}
 
 	/**

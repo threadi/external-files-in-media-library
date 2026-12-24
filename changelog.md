@@ -29,6 +29,8 @@
 - Fixed missing check of the owner during the deletion of external sources via the functions of WordPress
 - Fixed possible use of the access data of external sources of other users for other servers, if all external sources are shown to all users
 - Fixed missing assignment of files to external sources of other users in the backend, e.g. for exported uploads
+- Fixed 404 for files with the same name delivered via the proxy: the additional files get their ID as directory in the URL (e.g. "/emlproxy/4711/image.jpg"), the file name stays unchanged
+- Fixed skipped files during the import of ZIP archives via the import dialog, if a file with the same name exists already
 - Fixed missing hint for administrators about external sources, which could not be used for the export as their extension is not active
 
 ## [6.2.0] - 21.12.2026

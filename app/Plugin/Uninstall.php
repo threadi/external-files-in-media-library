@@ -398,6 +398,7 @@ class Uninstall {
 			'efml_admin_id',
 			Update::OPTION_METADATA_FILE,
 			Update::OPTION_LOG_CREDENTIALS,
+			Update::OPTION_PROXY_NAMES,
 		);
 		foreach ( $options as $option ) {
 			delete_option( $option );

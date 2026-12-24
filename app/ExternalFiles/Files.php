@@ -499,6 +499,7 @@ class Files {
 			Sizes::KEPT_ORIGINAL_META,
 			Working_Copies::META,
 			Proxy::VERSION_META,
+			Proxy::DIRECTORY_META,
 			\ExternalFilesInMediaLibrary\Services\Url_List_Base::META_IMPORTED_FROM,
 			\ExternalFilesInMediaLibrary\ThirdParty\InstantImages::META_PROVIDER,
 		);
@@ -523,14 +524,23 @@ class Files {
 	 * Return external file object by its title.
 	 * Also checks for validity of the object.
 	 *
-	 * @param string $title The title we use to search.
+	 * If several files have this title, the one without an own directory in its URL of the proxy is returned.
+	 *
+	 * @param string $title         The title we use to search.
+	 * @param int    $attachment_id The attachment ID from the directory in the URL of the proxy, 0 without directory.
 	 *
 	 * @return bool|File
 	 */
-	public function get_file_by_title( string $title ): bool|File {
+	public function get_file_by_title( string $title, int $attachment_id = 0 ): bool|File {
 		// bail if no title is given.
 		if ( empty( $title ) ) {
 			return false;
+		}
+
+		// return the file with the given ID, if it has this title.
+		if ( $attachment_id > 0 ) {
+			$external_file_obj = $this->get_file_for_proxy( $attachment_id );
+			return $external_file_obj instanceof File && $external_file_obj->get_title() === $title ? $external_file_obj : false;
 		}
 
 		// query for attachments of this plugin with this title.
@@ -550,15 +560,18 @@ class Files {
 		);
 		$result = new WP_Query( $query );
 
-		// bail if not a single result is in the array.
+		// bail if no result is in the array.
 		$posts = (array) $result->posts;
-		if ( 1 !== count( $posts ) ) {
+		if ( empty( $posts ) ) {
 			return false;
 		}
 
-		// get the first entry.
+		// get the first entry or, if the title is not unique, the file which uses it in its URL without directory.
 		$first         = reset( $posts );
 		$attachment_id = $first instanceof WP_Post ? $first->ID : absint( $first );
+		if ( count( $posts ) > 1 ) {
+			$attachment_id = $this->get_first_file_with_name( $title );
+		}
 
 		// get the external file object for this attachment.
 		$external_file_obj = $this->get_file( $attachment_id );
@@ -577,14 +590,21 @@ class Files {
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
 	 *
-	 * @param string $title The former title.
+	 * @param string $title         The former title.
+	 * @param int    $attachment_id The attachment ID from the directory in the URL of the proxy, 0 without directory.
 	 *
 	 * @return bool|File
 	 */
-	public function get_file_by_former_title( string $title ): bool|File {
+	public function get_file_by_former_title( string $title, int $attachment_id = 0 ): bool|File {
 		// bail if no title is given.
 		if ( empty( $title ) ) {
 			return false;
+		}
+
+		// return the file with the given ID, if it had this title.
+		if ( $attachment_id > 0 ) {
+			$external_file_obj = $this->get_file_for_proxy( $attachment_id );
+			return $external_file_obj instanceof File && in_array( $title, (array) get_post_meta( $attachment_id, self::FORMER_TITLES_META, false ), true ) ? $external_file_obj : false;
 		}
 
 		// query for attachments with this former title.
@@ -606,16 +626,61 @@ class Files {
 		// get the IDs.
 		$ids = array_map( 'absint', wp_list_pluck( array_map( 'get_post', (array) $result->posts ), 'ID' ) );
 
-		// bail if not a single result is in the array.
-		if ( 1 !== count( $ids ) ) {
+		// bail if no result is in the array.
+		if ( empty( $ids ) ) {
 			return false;
 		}
 
-		// get the external file object for this attachment.
-		$external_file_obj = $this->get_file( $ids[0] );
+		// get the external file object for this attachment or, if several files had this title, the first of them.
+		$external_file_obj = $this->get_file( count( $ids ) > 1 ? $this->get_first_file_with_name( $title, true ) : $ids[0] );
 
 		// return the object, if it is valid.
 		return $external_file_obj->is_valid() ? $external_file_obj : false;
+	}
+
+	/**
+	 * Return the external file with the given ID for a request to the proxy, or false if it does not exist.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return File|false
+	 */
+	private function get_file_for_proxy( int $attachment_id ): File|false {
+		// bail if this is not an attachment with a usable status.
+		$post = get_post( $attachment_id );
+		if ( ! $post instanceof WP_Post || 'attachment' !== $post->post_type || ! in_array( $post->post_status, array( 'inherit', 'trash' ), true ) ) {
+			return false;
+		}
+
+		// return the object, if it is an external file.
+		$external_file_obj = $this->get_file( $attachment_id );
+		return $external_file_obj->is_valid() ? $external_file_obj : false;
+	}
+
+	/**
+	 * Return the ID of the file, which the URL of the proxy without directory delivers, if several files have the same
+	 * name: files with exactly this name (also regarding upper and lower case) before others, files in trash at last,
+	 * files without an own directory before others and the oldest of them.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $name   The name.
+	 * @param bool   $former True to search in the former titles.
+	 *
+	 * @return int
+	 */
+	private function get_first_file_with_name( string $name, bool $former = false ): int {
+		global $wpdb;
+
+		// search in the former titles.
+		if ( $former ) {
+			return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT p.`ID` FROM %i AS p INNER JOIN %i AS f ON f.`post_id` = p.`ID` AND f.`meta_key` = %s AND f.`meta_value` = %s INNER JOIN %i AS u ON u.`post_id` = p.`ID` AND u.`meta_key` = %s LEFT JOIN %i AS d ON d.`post_id` = p.`ID` AND d.`meta_key` = %s WHERE p.`post_type` = %s AND p.`post_status` IN ( %s, %s ) ORDER BY ( CAST( f.`meta_value` AS BINARY ) = %s ) DESC, ( p.`post_status` = %s ) ASC, ( d.`meta_id` IS NOT NULL ) ASC, p.`ID` ASC LIMIT 1', $wpdb->posts, $wpdb->postmeta, self::FORMER_TITLES_META, $name, $wpdb->postmeta, EFML_POST_META_URL, $wpdb->postmeta, Proxy::DIRECTORY_META, 'attachment', 'inherit', 'trash', $name, 'trash' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		// search in the titles.
+		return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT p.`ID` FROM %i AS p INNER JOIN %i AS u ON u.`post_id` = p.`ID` AND u.`meta_key` = %s LEFT JOIN %i AS d ON d.`post_id` = p.`ID` AND d.`meta_key` = %s WHERE p.`post_type` = %s AND p.`post_title` = %s AND p.`post_status` IN ( %s, %s ) ORDER BY ( CAST( p.`post_title` AS BINARY ) = %s ) DESC, ( p.`post_status` = %s ) ASC, ( d.`meta_id` IS NOT NULL ) ASC, p.`ID` ASC LIMIT 1', $wpdb->posts, $wpdb->postmeta, EFML_POST_META_URL, $wpdb->postmeta, Proxy::DIRECTORY_META, 'attachment', $name, 'inherit', 'trash', $name, 'trash' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
@@ -1205,8 +1270,8 @@ class Files {
 		// the key and the file names of the size use its dimensions.
 		$size_key           = $new_width . 'x' . $new_height;
 		$generated_filename = Helper::generate_sizes_filename( basename( $external_file_obj->get_cache_file() ), $new_width, $new_height, $external_file_obj->get_file_extension() );
-		$public_filename    = Helper::generate_sizes_filename( basename( $external_file_obj->get_url() ), $new_width, $new_height, $external_file_obj->get_file_extension() );
-		$public_url         = trailingslashit( get_home_url() ) . Proxy::get_instance()->get_slug() . '/' . $public_filename;
+		$public_filename    = Helper::generate_sizes_filename( $external_file_obj->get_title(), $new_width, $new_height, $external_file_obj->get_file_extension() );
+		$public_url         = Proxy::get_instance()->get_file_url( absint( $attachment_id ), $public_filename );
 		$cache_directory    = Proxy::get_instance()->get_cache_directory();
 
 		// use the already existing size.

@@ -320,6 +320,38 @@ class Archives extends externalFilesTests {
 	}
 
 	/**
+	 * Test that files with the same name in different directories of a ZIP are not skipped in AJAX-requests, but
+	 * already imported files.
+	 *
+	 * @return void
+	 */
+	public function test_zip_same_names_in_ajax(): void {
+		$path = $this->create_zip(
+			array(
+				'a/same name.pdf' => '%PDF-1.4 a',
+				'b/same name.pdf' => '%PDF-1.4 b',
+			)
+		);
+		$obj  = \ExternalFilesInMediaLibrary\Services\Zip\Zip::get_instance();
+		$obj->set_zip_file( 'file://' . $path . '/' );
+
+		// import the first file.
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_title'     => 'same name.pdf',
+				'post_mime_type' => 'application/pdf',
+			)
+		);
+		update_post_meta( $attachment_id, EFML_POST_META_URL, 'file://' . $path . '/a/same name.pdf' );
+
+		// only the other file is left.
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$results = array_values( $obj->get_files_from_zip() );
+		$this->assertCount( 1, $results );
+		$this->assertSame( 'file://' . $path . '/b/same name.pdf', $results[0]['url'] );
+	}
+
+	/**
 	 * Test if broken ZIP files do not result in an error.
 	 *
 	 * @return void

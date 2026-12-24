@@ -197,7 +197,7 @@ class Proxy extends externalFilesTests {
 		\ExternalFilesInMediaLibrary\ExternalFiles\Proxy::do_refresh();
 		$rules = get_option( 'rewrite_rules' );
 		$this->assertIsArray( $rules );
-		$this->assertArrayHasKey( $proxy->get_slug() . '/([a-zA-Z0-9-_.]+)?$', $rules );
+		$this->assertArrayHasKey( $proxy->get_slug() . '/((?:[0-9]+/)?[a-zA-Z0-9-_.]+)?$', $rules );
 		$this->set_permalink_structure( '' );
 	}
 

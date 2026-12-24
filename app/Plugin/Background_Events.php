@@ -128,6 +128,7 @@ class Background_Events {
 				Queue::EXPORT_HOOK,
 				Update::CRON_METADATA_FILE,
 				Update::CRON_LOG_CREDENTIALS,
+				Update::CRON_PROXY_NAMES,
 			)
 		);
 	}

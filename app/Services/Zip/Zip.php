@@ -391,8 +391,9 @@ class Zip extends Zip_Base {
 				continue;
 			}
 
-			// bail if this an AJAX-request and the file already exist in media library.
-			if ( wp_doing_ajax() && ! $is_sync && Files::get_instance()->get_file_by_title( basename( $name ) ) ) {
+			// bail if this an AJAX-request and this file of the archive already exist in media library: compared by its URL
+			// (which the import saves decoded), as files in different directories could have the same name.
+			if ( wp_doing_ajax() && ! $is_sync && ( Files::get_instance()->get_file_by_url( $url ) || Files::get_instance()->get_file_by_url( urldecode( $url ) ) ) ) {
 				continue;
 			}
 

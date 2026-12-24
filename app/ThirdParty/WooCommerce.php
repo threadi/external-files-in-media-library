@@ -593,13 +593,14 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 			$title = rawurldecode( (string) substr( $file_path, strlen( $proxy_url ) ) );
 
 			// check if this is a locally saved file, which is protected.
-			$protected_file = Protected_Files::get_instance()->get_requested_file( $title );
+			$request        = Proxy::get_instance()->parse_request( $title );
+			$protected_file = Protected_Files::get_instance()->get_requested_file( $request['name'], $request['id'] );
 			if ( ! empty( $protected_file ) ) {
 				return Files::get_instance()->get_file( $protected_file['id'] );
 			}
 
-			// get the external file by its title.
-			$external_file_obj = Files::get_instance()->get_file_by_title( $title );
+			// get the external file by its title and its directory, if it has one.
+			$external_file_obj = Files::get_instance()->get_file_by_title( $request['name'], $request['id'] );
 			if ( $external_file_obj instanceof File && $external_file_obj->is_valid() ) {
 				return $external_file_obj;
 			}

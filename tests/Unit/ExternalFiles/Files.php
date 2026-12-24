@@ -123,11 +123,12 @@ class Files extends externalFilesTests {
 	}
 
 	/**
-	 * Test that a title, which several external files use, returns no file, and that the query loads only two IDs.
+	 * Test that a title, which several external files use, returns the first file, and that the query loads only two IDs.
 	 *
 	 * @return void
 	 */
 	public function test_get_file_by_title_with_same_title(): void {
+		$ids = array();
 		foreach ( array( 1, 2, 3 ) as $number ) {
 			$attachment_id = wp_insert_attachment(
 				array(
@@ -137,6 +138,7 @@ class Files extends externalFilesTests {
 				)
 			);
 			update_post_meta( $attachment_id, EFML_POST_META_URL, 'https://example.com/' . $number . '/same-title.pdf' );
+			$ids[] = $attachment_id;
 		}
 
 		// remember the query.
@@ -149,7 +151,8 @@ class Files extends externalFilesTests {
 		$file = \ExternalFilesInMediaLibrary\ExternalFiles\Files::get_instance()->get_file_by_title( 'same-title.pdf' );
 		remove_filter( 'posts_request', $callback );
 
-		$this->assertFalse( $file );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $file );
+		$this->assertEquals( $ids[0], $file->get_id() );
 		$this->assertCount( 1, $requests );
 		$this->assertMatchesRegularExpression( '/LIMIT 0,\s*2/', $requests[0] );
 	}

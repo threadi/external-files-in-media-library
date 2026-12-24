@@ -63,6 +63,20 @@ class Update {
 	public const OPTION_LOG_CREDENTIALS = 'efml_update_log_credentials_last_id';
 
 	/**
+	 * Name of the event in WP-Cron, which continues the search for external files with the same name.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const CRON_PROXY_NAMES = 'efml_update_proxy_names';
+
+	/**
+	 * Name of the option with the last attachment ID, whose name has been checked (only while it runs).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const OPTION_PROXY_NAMES = 'efml_update_proxy_names_last_id';
+
+	/**
 	 * Instance of this object.
 	 *
 	 * @var ?Update
@@ -103,6 +117,7 @@ class Update {
 		add_action( 'init', array( $this, 'run' ), 20 );
 		add_action( self::CRON_METADATA_FILE, array( $this, 'continue_metadata_file_migration' ) );
 		add_action( self::CRON_LOG_CREDENTIALS, array( $this, 'continue_log_credentials_removal' ) );
+		add_action( self::CRON_PROXY_NAMES, array( $this, 'continue_proxy_names_check' ) );
 	}
 
 	/**
@@ -180,6 +195,9 @@ class Update {
 			}
 			if ( version_compare( $db_plugin_version, '6.2.0', '<' ) ) {
 				$this->version620();
+			}
+			if ( version_compare( $db_plugin_version, '6.3.0', '<' ) ) {
+				$this->version630();
 			}
 
 			// install the schedules, which are new in this version (or have been missing).
@@ -614,6 +632,85 @@ class Update {
 	}
 
 	/**
+	 * To run on the update to version 6.3.0 or newer.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return void
+	 */
+	private function version630(): void {
+		// create the rewrite rules again with the changed rule of the proxy: WordPress does it, when it needs them.
+		delete_option( 'rewrite_rules' );
+
+		// use own directories in the URLs of the proxy for files with the same name (continued via WP-Cron, if it does
+		// not fit into this request).
+		$this->check_proxy_names( 10 );
+	}
+
+	/**
+	 * Use an own directory in the URL of the proxy for external files, whose name is already used by an older file.
+	 *
+	 * If the time is not sufficient, the check is continued via WP-Cron. It could run again at any time.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $time_limit The time in seconds for this part.
+	 *
+	 * @return bool True if the check is complete.
+	 */
+	public function check_proxy_names( int $time_limit = 20 ): bool {
+		global $wpdb;
+
+		// get the time until which this part could run.
+		$deadline = microtime( true ) + $time_limit;
+
+		// get the last checked attachment ID.
+		$last_id = absint( get_option( self::OPTION_PROXY_NAMES, 0 ) );
+
+		// get the files, whose name is also used by an older file with another URL.
+		$limit = 500;
+		do {
+			$rows = Helper::get_db_results( $wpdb->get_results( $wpdb->prepare( 'SELECT p.`ID`, u.`meta_value` AS `url`, f.`meta_value` AS `first_url` FROM %i AS p INNER JOIN %i AS u ON u.`post_id` = p.`ID` AND u.`meta_key` = %s INNER JOIN ( SELECT MD5( n.`post_title` ) AS `hash`, MIN( n.`ID` ) AS `first_id` FROM %i AS n INNER JOIN %i AS m ON m.`post_id` = n.`ID` AND m.`meta_key` = %s WHERE n.`post_type` = %s AND n.`post_title` <> %s GROUP BY MD5( n.`post_title` ) HAVING COUNT(*) > 1 ) AS g ON g.`hash` = MD5( p.`post_title` ) INNER JOIN %i AS f ON f.`post_id` = g.`first_id` AND f.`meta_key` = %s WHERE p.`post_type` = %s AND p.`ID` > %d AND p.`ID` <> g.`first_id` ORDER BY p.`ID` ASC LIMIT %d', array( $wpdb->posts, $wpdb->postmeta, EFML_POST_META_URL, $wpdb->posts, $wpdb->postmeta, EFML_POST_META_URL, 'attachment', '', $wpdb->postmeta, EFML_POST_META_URL, 'attachment', $last_id, $limit ) ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			foreach ( $rows as $row ) {
+				// continue later, if the time is over.
+				if ( microtime( true ) >= $deadline ) {
+					update_option( self::OPTION_PROXY_NAMES, $last_id, false );
+					if ( ! wp_next_scheduled( self::CRON_PROXY_NAMES ) ) {
+						wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_PROXY_NAMES );
+					}
+					return false;
+				}
+
+				// remember the position.
+				$last_id = absint( $row['ID'] );
+
+				// use the directory, if both files are not the same external file (e.g. as translation).
+				if ( $row['url'] !== $row['first_url'] && ! Proxy::get_instance()->has_directory( $last_id ) ) {
+					Proxy::get_instance()->add_directory( $last_id );
+				}
+			}
+			$found = count( $rows );
+		} while ( $limit === $found );
+
+		// the check is complete.
+		delete_option( self::OPTION_PROXY_NAMES );
+		wp_clear_scheduled_hook( self::CRON_PROXY_NAMES );
+		return true;
+	}
+
+	/**
+	 * Continue the check of the names of external files via WP-Cron.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return void
+	 */
+	public function continue_proxy_names_check(): void {
+		$this->check_proxy_names();
+	}
+
+	/**
 	 * Use the address of the existing file in the central media library for the uploads of the actual website, which
 	 * have been linked to it as file with the same content.
 	 *
@@ -836,6 +933,11 @@ class Update {
 		// plan the event of the removal of credentials in URLs of the log, if it waits.
 		if ( false !== get_option( self::OPTION_LOG_CREDENTIALS, false ) && ! wp_next_scheduled( self::CRON_LOG_CREDENTIALS ) ) {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_LOG_CREDENTIALS );
+		}
+
+		// plan the event of the check of the names in the proxy, if it waits.
+		if ( false !== get_option( self::OPTION_PROXY_NAMES, false ) && ! wp_next_scheduled( self::CRON_PROXY_NAMES ) ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_PROXY_NAMES );
 		}
 
 		// bail if no migration waits.

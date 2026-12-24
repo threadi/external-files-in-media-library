@@ -259,10 +259,10 @@ class Access_Rules extends externalFilesTests {
 
 		// its URL must not contain the name of the directory.
 		$url = (string) wp_get_attachment_url( $attachment_id );
-		$this->assertStringContainsString( 'efml-' . $attachment_id . '-efml-access-test.pdf', $url );
+		$this->assertStringContainsString( 'emlproxy=' . $attachment_id . '/efml-access-test.pdf', $url );
 		$this->assertStringNotContainsString( 'efml-protected', $url );
-		$this->assertSame( $attachment_id, Protected_Files::get_instance()->get_requested_file( 'efml-' . $attachment_id . '-efml-access-test.pdf' )['id'] ?? 0 );
-		$this->assertSame( array(), Protected_Files::get_instance()->get_requested_file( 'efml-' . $attachment_id . '-other.pdf' ) );
+		$this->assertSame( $attachment_id, Protected_Files::get_instance()->get_requested_file( 'efml-access-test.pdf', $attachment_id )['id'] ?? 0 );
+		$this->assertSame( array(), Protected_Files::get_instance()->get_requested_file( 'other.pdf', $attachment_id ) );
 
 		// its former URL is known.
 		$this->assertSame( $attachment_id, Local_Urls::get_instance()->get_attachment_of_local_file( 'efml-access-test.pdf' ) );
@@ -273,6 +273,85 @@ class Access_Rules extends externalFilesTests {
 		$this->assertFalse( Protected_Files::get_instance()->is_stored( $attachment_id ) );
 		$this->assertFileExists( $public_file );
 		$this->assertSame( $public_url, (string) wp_get_attachment_url( $attachment_id ) );
+	}
+
+	/**
+	 * Test that the names in the URLs of a protected image are the names on the external source.
+	 *
+	 * @return void
+	 */
+	public function test_names_of_protected_image(): void {
+		$directory     = wp_get_upload_dir()['basedir'] . '/';
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_title'     => 'efml-access-image.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		$this->assertIsInt( $attachment_id );
+
+		// use local names, which WordPress has changed: scaled and with a number.
+		$files = array(
+			'efml-access-test-image-1-scaled.jpg'  => 'efml-access-image.jpg',
+			'efml-access-test-image-1.jpg'         => 'efml-access-image-original.jpg',
+			'efml-access-test-image-1-300x400.jpg' => 'efml-access-image-300x400.jpg',
+		);
+		foreach ( array_keys( $files ) as $name ) {
+			file_put_contents( $directory . $name, $name );
+		}
+		update_post_meta( $attachment_id, '_wp_attached_file', 'efml-access-test-image-1-scaled.jpg' );
+		update_post_meta(
+			$attachment_id,
+			'_wp_attachment_metadata',
+			array(
+				'width'          => 1920,
+				'height'         => 2560,
+				'file'           => 'efml-access-test-image-1-scaled.jpg',
+				'original_image' => 'efml-access-test-image-1.jpg',
+				'sizes'          => array(
+					'medium' => array(
+						'file'      => 'efml-access-test-image-1-300x400.jpg',
+						'width'     => 300,
+						'height'    => 400,
+						'mime-type' => 'image/jpeg',
+					),
+				),
+			)
+		);
+		update_post_meta( $attachment_id, EFML_POST_META_URL, 'https://example.com/efml-access-image.jpg' );
+		update_post_meta( $attachment_id, 'eml_locally_saved', 1 );
+		$this->rules->set_file_rule( $attachment_id, 'users' );
+		Protected_Files::get_instance()->run_checks();
+		$this->assertTrue( Protected_Files::get_instance()->is_stored( $attachment_id ) );
+
+		// check the URLs.
+		$path = 'emlproxy=' . $attachment_id . '/';
+		$this->assertStringEndsWith( $path . 'efml-access-image.jpg', (string) wp_get_attachment_url( $attachment_id ) );
+		$this->assertStringEndsWith( $path . 'efml-access-image-original.jpg', (string) wp_get_original_image_url( $attachment_id ) );
+		$this->assertStringContainsString( 'efml-access-image-300x400.jpg', (string) wp_get_attachment_image_url( $attachment_id, 'medium' ) );
+		$srcset = (string) wp_get_attachment_image_srcset( $attachment_id, 'medium' );
+		$this->assertStringContainsString( 'efml-access-image-300x400.jpg', $srcset );
+		$this->assertStringContainsString( 'efml-access-image.jpg', $srcset );
+		$this->assertStringNotContainsString( 'scaled', $srcset );
+
+		// each name leads to its file, also with the local names and former titles.
+		$get_name = static function ( string $name ) use ( $attachment_id ): string {
+			return Protected_Files::get_instance()->get_requested_file( $name, $attachment_id )['name'] ?? '';
+		};
+		foreach ( $files as $local_name => $proxy_name ) {
+			$this->assertSame( $local_name, $get_name( $proxy_name ) );
+			$this->assertSame( $local_name, $get_name( $local_name ) );
+			$this->assertSame( $local_name, file_get_contents( Protected_Files::get_instance()->get_absolute_path( $attachment_id, $local_name ) ) );
+		}
+		add_post_meta( $attachment_id, Files::FORMER_TITLES_META, 'efml-access-image.jpg' );
+		Files::get_instance()->get_file( $attachment_id )->set_title( 'A nice image' );
+		$this->assertStringEndsWith( $path . 'efml-access-test-image-1.jpg', (string) wp_get_attachment_url( $attachment_id ) );
+		$this->assertSame( 'efml-access-test-image-1-300x400.jpg', $get_name( 'efml-access-image-300x400.jpg' ) );
+		$this->assertSame( '', $get_name( 'unknown.jpg' ) );
+
+		// an external file is not handled here.
+		$external_id = $this->add_file();
+		$this->assertSame( array(), Protected_Files::get_instance()->get_requested_file( Files::get_instance()->get_file( $external_id )->get_title(), $external_id ) );
 	}
 
 	/**

@@ -33,6 +33,19 @@ In der Mediathek und im Beitragsinhalt steht immer die feste URL der Website, z.
 * **Proxy für den Dateityp deaktiviert:** Die Website leitet auf einen Link mit begrenzter Gültigkeit weiter. Die Datei kommt direkt vom Anbieter, die Website überträgt sie nicht selbst. Kann der Dienst keine solchen Links erzeugen, wird der Cache genutzt.
 * Bestimmte Bildgrößen (z. B. `-150x150`) kommen immer aus dem Cache. Wurden die Größen zusammen mit dem Bild exportiert, lädt die Website die angefragte Größe vom Anbieter in ihren Cache, sonst erstellt sie die Größe aus dem Bild. Bilder bekommen ein `srcset` mit diesen Größen, es enthält nur URLs deiner Website.
 
+## Dateien mit gleichem Namen
+
+Haben mehrere externe Dateien denselben Namen (z. B. `bild.jpg` aus verschiedenen Verzeichnissen), nutzt die erste die gewohnte URL. Jede weitere Datei bekommt ihre ID als Verzeichnis in der URL, der Dateiname bleibt unverändert:
+
+* `https://example.com/emlproxy/bild.jpg`
+* `https://example.com/emlproxy/4711/bild.jpg`
+
+Diese URL bleibt gleich, auch wenn die erste Datei später gelöscht wird. Lokal gespeicherte Dateien mit eingeschränktem Zugriff nutzen immer die URL mit ID. Groß- und Kleinschreibung werden unterschieden. Dateien mit derselben externen URL (z. B. Übersetzungen) können sich ihre URL teilen.
+
+Das Update auf Version 6.3.0 stellt vorhandene Dateien mit gleichem Namen um. Bilder in Inhalten, die vorher eingefügt wurden, bekommen die neue URL bei der Ausgabe, wenn sie die Klasse `wp-image-<ID>` haben (z. B. alle Bilder des Block-Editors). Füge andere Links auf diese Dateien neu ein, da sie zur ersten Datei führen. Das gilt auch für Downloads in WooCommerce-Produkten.
+
+Führen die neuen URLs zu 404, speichere einmal die Permalinks: Einstellungen → „Permalinks“ → „Änderungen speichern“.
+
 ## Gültigkeit der Links
 
 Unter Einstellungen → Export → **„Gültigkeit von Links zu Dateien ohne Direktzugriff beim Anbieter (in Minuten)“**, Standard 60 Minuten, höchstens 5040 Minuten (3,5 Tage, da signierte Links von S3 und Google Cloud Storage höchstens 7 Tage gültig sind).

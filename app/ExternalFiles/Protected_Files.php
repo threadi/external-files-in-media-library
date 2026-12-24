@@ -54,11 +54,6 @@ class Protected_Files {
 	public const CRON_HOOK = 'efml_check_protected_files';
 
 	/**
-	 * The beginning of the names, which the proxy uses for these files, followed by the attachment ID.
-	 */
-	private const PROXY_PREFIX = 'efml-';
-
-	/**
 	 * The max. time to move files at the end of a request in seconds.
 	 */
 	private const TIME_LIMIT = 5;
@@ -611,39 +606,91 @@ class Protected_Files {
 	}
 
 	/**
+	 * Return the names of the files of an attachment with the names, which the proxy uses for them.
+	 *
+	 * The proxy uses the title (the name of the file on its external source) instead of the local name, as WordPress
+	 * changes the local one, e.g. to "image-scaled.jpg" for large images or "image-1.jpg" for a used name. The original
+	 * of a scaled image is available as "image-original.jpg".
+	 *
+	 * @param int    $attachment_id The attachment ID.
+	 * @param string $title         The title to use, empty for the actual one.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_proxy_names( int $attachment_id, string $title = '' ): array {
+		// get the parts of the local name, without the additions of WordPress for scaled and rotated images.
+		$main      = wp_basename( $this->get_path( $attachment_id ) );
+		$extension = pathinfo( $main, PATHINFO_EXTENSION );
+		$base      = (string) preg_replace( '/-(scaled|rotated)$/', '', pathinfo( $main, PATHINFO_FILENAME ) );
+
+		// use the title, if it is a file name of the same type.
+		$title      = '' !== $title ? $title : Files::get_instance()->get_file( $attachment_id )->get_title();
+		$proxy_name = $base . '.' . $extension;
+		if ( 1 === preg_match( '/^[a-zA-Z0-9\-_][a-zA-Z0-9\-_.]*$/', $title ) && strtolower( pathinfo( $title, PATHINFO_EXTENSION ) ) === strtolower( $extension ) ) {
+			$proxy_name = $title;
+		}
+		$proxy_base = pathinfo( $proxy_name, PATHINFO_FILENAME );
+
+		// get the name of the original image, if WordPress uses another file.
+		$metadata = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
+		$original = is_array( $metadata ) && ! empty( $metadata['original_image'] ) && is_string( $metadata['original_image'] ) ? wp_basename( $metadata['original_image'] ) : '';
+
+		// create the list, starting with the main file.
+		$list = array();
+		foreach ( array_unique( array_merge( array( $main ), $this->get_file_names( $attachment_id ) ) ) as $name ) {
+			$new_name = $name;
+			if ( str_starts_with( $name, $main ) ) {
+				$new_name = $proxy_name . substr( $name, strlen( $main ) );
+			} elseif ( '' !== $original && str_starts_with( $name, $original ) ) {
+				$new_name = $proxy_base . '-original.' . pathinfo( $original, PATHINFO_EXTENSION ) . substr( $name, strlen( $original ) );
+			} elseif ( str_starts_with( $name, $base . '-' ) || str_starts_with( $name, $base . '.' ) ) {
+				$new_name = $proxy_base . substr( $name, strlen( $base ) );
+			}
+
+			// use the local name, if the new one is already used.
+			$new_name      = $this->sanitize_name( $new_name );
+			$list[ $name ] = in_array( $new_name, $list, true ) ? $this->sanitize_name( $name ) : $new_name;
+		}
+
+		// return the list.
+		return $list;
+	}
+
+	/**
+	 * Return the given name with only the characters, which the proxy supports.
+	 *
+	 * @param string $name The name of the file.
+	 *
+	 * @return string
+	 */
+	private function sanitize_name( string $name ): string {
+		return (string) preg_replace( '/[^a-zA-Z0-9\-_.]/', '-', remove_accents( wp_basename( $name ) ) );
+	}
+
+	/**
 	 * Return the name, which the proxy uses for a file.
 	 *
 	 * @param int    $attachment_id The attachment ID.
-	 * @param string $name          The name of the file.
+	 * @param string $name          The local name of the file.
 	 *
 	 * @return string
 	 */
 	private function get_proxy_name( int $attachment_id, string $name ): string {
-		return self::PROXY_PREFIX . $attachment_id . '-' . preg_replace( '/[^a-zA-Z0-9\-_.]/', '-', remove_accents( wp_basename( $name ) ) );
+		return $this->get_proxy_names( $attachment_id )[ wp_basename( $name ) ] ?? $this->sanitize_name( $name );
 	}
 
 	/**
 	 * Return the URL of a file in the protected directory.
 	 *
+	 * It always contains the ID as directory, as several files could have the same name.
+	 *
 	 * @param int    $attachment_id The attachment ID.
-	 * @param string $name          The name of the file (e.g. of a size), empty for the main file.
+	 * @param string $name          The local name of the file (e.g. of a size), empty for the main file.
 	 *
 	 * @return string
 	 */
 	public function get_url( int $attachment_id, string $name = '' ): string {
-		return $this->get_proxy_url( $this->get_proxy_name( $attachment_id, '' !== $name ? $name : $this->get_path( $attachment_id ) ) );
-	}
-
-	/**
-	 * Return the URL of the proxy for the given name.
-	 *
-	 * @param string $proxy_name The name, which the proxy uses for the file.
-	 *
-	 * @return string
-	 */
-	private function get_proxy_url( string $proxy_name ): string {
-		$slug = Proxy::get_instance()->get_slug();
-		return trailingslashit( get_home_url() ) . ( empty( get_option( 'permalink_structure', '' ) ) ? '?' . $slug . '=' : $slug . '/' ) . $proxy_name;
+		return Proxy::get_instance()->get_file_url( $attachment_id, $this->get_proxy_name( $attachment_id, '' !== $name ? $name : $this->get_path( $attachment_id ) ), true );
 	}
 
 	/**
@@ -660,25 +707,43 @@ class Protected_Files {
 	}
 
 	/**
-	 * Return the attachment ID and the name of the file for a name requested via the proxy.
+	 * Return the attachment ID and the local name of the file for a name requested via the proxy.
 	 *
-	 * @param string $proxy_name The requested name.
+	 * @param string $proxy_name    The requested name.
+	 * @param int    $attachment_id The attachment ID from the directory in the URL of the proxy.
 	 *
 	 * @return array{id: int, name: string}|array{}
 	 */
-	public function get_requested_file( string $proxy_name ): array {
-		// bail if this is another name.
-		if ( 1 !== preg_match( '/^' . self::PROXY_PREFIX . '(\d+)-./', $proxy_name, $matches ) || 'attachment' !== get_post_type( absint( $matches[1] ) ) ) {
+	public function get_requested_file( string $proxy_name, int $attachment_id ): array {
+		// bail if this is not a local file: the proxy delivers files from external sources itself.
+		if ( $attachment_id <= 0 || 'attachment' !== get_post_type( $attachment_id ) ) {
 			return array();
 		}
+		if ( ! $this->is_stored( $attachment_id ) ) {
+			$external_file_obj = Files::get_instance()->get_file( $attachment_id );
+			if ( $external_file_obj->is_valid() && ! $external_file_obj->is_locally_saved() ) {
+				return array();
+			}
+		}
 
-		// search for the file. Only known names are used, so no other file could be requested.
-		$attachment_id = absint( $matches[1] );
-		foreach ( $this->get_file_names( $attachment_id ) as $name ) {
-			if ( $this->get_proxy_name( $attachment_id, $name ) === $proxy_name ) {
+		// collect the names of the files: only known names are used, so no other file could be requested. Also support
+		// former titles and the local names, e.g. after the title has been changed.
+		$names = array( $this->get_proxy_names( $attachment_id ) );
+		foreach ( (array) get_post_meta( $attachment_id, Files::FORMER_TITLES_META, false ) as $former_title ) {
+			if ( is_string( $former_title ) && '' !== $former_title ) {
+				$names[] = $this->get_proxy_names( $attachment_id, $former_title );
+			}
+		}
+		$local_names = array_keys( $names[0] );
+		$names[]     = array_combine( $local_names, array_map( array( $this, 'sanitize_name' ), $local_names ) );
+
+		// search for the file.
+		foreach ( $names as $list ) {
+			$name = array_search( $proxy_name, $list, true );
+			if ( false !== $name ) {
 				return array(
 					'id'   => $attachment_id,
-					'name' => $name,
+					'name' => (string) $name,
 				);
 			}
 		}
@@ -874,7 +939,7 @@ class Protected_Files {
 		// change the URL of each source.
 		foreach ( $sources as $key => $source ) {
 			if ( is_array( $source ) && ! empty( $source['url'] ) ) {
-				$sources[ $key ]['url'] = $this->get_proxy_url( wp_basename( $source['url'] ) );
+				$sources[ $key ]['url'] = Proxy::get_instance()->get_file_url( $attachment_id, wp_basename( $source['url'] ), true );
 			}
 		}
 

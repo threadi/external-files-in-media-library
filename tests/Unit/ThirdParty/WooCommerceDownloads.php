@@ -87,6 +87,20 @@ class WooCommerceDownloads extends externalFilesTests {
 			$this->assertEquals( $file_obj->get_id(), $result->get_id() );
 		}
 
+		// by the proxy URL of another file with the same name.
+		$other_id = wp_insert_attachment(
+			array(
+				'post_title'     => $title,
+				'post_mime_type' => 'application/pdf',
+			)
+		);
+		update_post_meta( $other_id, EFML_POST_META_URL, 'https://example.com/other/' . $title );
+		$other_url = \ExternalFilesInMediaLibrary\ExternalFiles\Proxy::get_instance()->get_file_url( $other_id, $title );
+		$this->assertStringEndsWith( $other_id . '/' . $title, $other_url );
+		$result = $woocommerce->get_external_file_by_download_path( $other_url );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $result );
+		$this->assertEquals( $other_id, $result->get_id() );
+
 		// unknown paths.
 		$this->assertFalse( $woocommerce->get_external_file_by_download_path( '' ) );
 		$this->assertFalse( $woocommerce->get_external_file_by_download_path( 'https://example.com/unknown.pdf' ) );
