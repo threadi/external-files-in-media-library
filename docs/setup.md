@@ -2,7 +2,7 @@
 
 The quickstart guides you step by step through the most common tasks of this plugin. It creates the external source, checks the connection and sets the needed settings. You can change everything it configures at any time afterwards in the settings and in the list of your external sources.
 
-You find it under Media → "Add External Files" as second tile "Quickstart", in the command palette (`Ctrl + K`, search for "quickstart") and in the help tab "What is possible?". The quickstart is available for users, who are allowed to manage the settings.
+You find it under Media → "Add External Files" as button "Quickstart" next to the title (before WordPress 7.0 as second tile), in the command palette (`Ctrl + K`, search for "quickstart") and in the help tab "What is possible?". The quickstart is available for users, who are allowed to manage the settings.
 
 ## Steps
 

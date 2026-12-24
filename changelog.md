@@ -1,6 +1,25 @@
 # Changelog
 
-## [6.2.0] - unreleased
+## [6.3.0] - unreleased
+
+### Added
+
+- Added search, sorting and a choice between grid and table for the services in "Add External Files" (requires WordPress 7.0 or newer, older versions show the tiles as before)
+- Added saving of the settings of this view for each user, removed during uninstallation
+
+### Changed
+
+- Messages at the fields for missing URLs and missing confirmation of the copyrights in the import dialog
+- Wording of some texts
+
+### Fixed
+
+- Fixed width of dialogs on small screens
+- Fixed start of an import without any URL in the import dialog
+- Fixed label of the login field and missing name of the help link in the import dialog
+- Fixed description of the form for YouTube, which asked for WebDAV credentials
+
+## [6.2.0] - 21.12.2026
 
 ### Added
 
@@ -38,16 +57,10 @@
 - Attachments of local URLs in contents kept in the object cache
 - Own helper for the values of requests with the same filters as filter_input()
 - Updated the settings library easy-settings-for-wordpress
-- Messages at the fields for missing URLs and missing confirmation of the copyrights in the import dialog
-- Wording of some texts
 
 ### Fixed
 
 - Fixed import as real files by users without the permission for it
-- Fixed width of dialogs on small screens
-- Fixed start of an import without any URL in the import dialog
-- Fixed label of the login field and missing name of the help link in the import dialog
-- Fixed description of the form for YouTube, which asked for WebDAV credentials
 - Fixed missing button to add external files in the browser uploader for users without the permission for real imports
 - Fixed external URL of images in their metadata and in the REST API, although the proxy is used for them
 - Fixed downloads of WooCommerce products from the external URL, although the proxy is used for their file type

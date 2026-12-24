@@ -33,8 +33,8 @@ Delivery to visitors:  via the proxy of the website (default)  or  directly from
 
 ## Where things are in the backend
 
-- **Media → "Add external files"**: tiles of all services, the quickstart, the list of external sources ("Your external sources").
-- **Quickstart** (tile on the same page): guides through the common goals and configures everything, incl. the installation of a missing extension.
+- **Media → "Add external files"**: all services as grid or table (tiles before WordPress 7.0), the quickstart, the list of external sources ("Your external sources").
+- **Quickstart** (button on the same page): guides through the common goals and configures everything, incl. the installation of a missing extension.
 - **Settings → External files in Media Library**, tabs:
   - *General Settings* – import and dialog
   - *Services* – all services and their settings, which constants are used

@@ -2,7 +2,7 @@
 
 External Files in Media Library does more than adding single URLs to your media library. This page shows the features by goal and leads you to the settings and the detailed documentation.
 
-**Not sure where to start?** The quickstart guides you step by step through the most common tasks and configures everything for you: Media → "Add External Files" → tile "Quickstart". See [quickstart](setup.md).
+**Not sure where to start?** The quickstart guides you step by step through the most common tasks and configures everything for you: Media → "Add External Files" → "Quickstart". See [quickstart](setup.md).
 
 ## I want to …
 
@@ -93,8 +93,9 @@ Choose a website of the network as central media library, also several ones in g
 
 ## Find things quickly
 
-* **Quickstart:** Media → "Add External Files" → tile "Quickstart" guides you through the most common tasks, see [quickstart](setup.md).
-* **Choose a service:** Media → "Add external files" shows all services as tiles. Icons show which features each service offers (synchronization, export, no direct access at the source, access data via constants). Use the filter "Feature" above the tiles to show only services with a specific feature. Services from extensions, which are not installed, are marked as "Extension" and could be installed there. Why some services need an extension is explained in [extensions](extensions.md).
+* **Quickstart:** Media → "Add External Files" → "Quickstart" guides you through the most common tasks, see [quickstart](setup.md).
+* **Choose a service:** Media → "Add external files" shows all services as tiles. Icons show which features each service offers (synchronization, export, no direct access at the source, access data via constants). Use the filter "Features" above them to show only services with specific features. Services from extensions, which are not active, are listed below "More services with free extensions" and could be installed and activated there. Services, which need a connection first, show the button "Connect". Why some services need an extension is explained in [extensions](extensions.md).
+* **View of the services:** Since WordPress 7.0 you can search and sort the services and choose between grid and table. The gear offers further settings, e.g. the size of the tiles. Your settings are saved for your user, "Reset view" restores the defaults. Older versions of WordPress show simple tiles with the filter "Feature".
 * **Command palette:** Press `Ctrl + K` (`Cmd + K` on macOS) on any page of the backend and enter e.g. "FTP", "S3", "Export" or the name of one of your external sources. Services are also found by other names, e.g. "Nextcloud" for WebDAV or "Hetzner" for the S3 extension. The command palette is available on all pages of the backend since WordPress 6.9. It also finds single settings, e.g. "offload" or "timeout", and opens them highlighted.
 * **Search in the settings:** The field at the top right of the settings filters the settings of the actual tab while typing. The tabs show the number of their matches, a list below the settings shows the matches in other tabs and pages of this plugin. Settings, which are only shown if another setting is enabled, are listed with a link to this setting.
 * **Media dialog:** The filter for external files and a mark on external and exported files are also in the dialog to choose media files, see [media dialog](media-dialog.md).

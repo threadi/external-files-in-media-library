@@ -106,6 +106,7 @@ collect() {
     admin app gfx inc templates \
     blocks/build \
     js/commands \
+    js/services \
     vendor/autoload.php vendor/composer \
     "${vendor_list[@]}" \
     "$DIST/"

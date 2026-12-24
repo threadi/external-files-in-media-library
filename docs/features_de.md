@@ -2,7 +2,7 @@
 
 External Files in Media Library kann mehr, als einzelne URLs in deine Mediathek aufzunehmen. Diese Seite zeigt die Funktionen nach Zielen geordnet und führt dich zu den Einstellungen und zur ausführlichen Dokumentation.
 
-**Du weißt nicht, wo du anfangen sollst?** Der Schnellstart führt dich Schritt für Schritt durch die häufigsten Aufgaben und richtet alles für dich ein: Medien → „Externe Dateien hinzufügen“ → Kachel „Schnellstart“. Siehe [Schnellstart](setup_de.md).
+**Du weißt nicht, wo du anfangen sollst?** Der Schnellstart führt dich Schritt für Schritt durch die häufigsten Aufgaben und richtet alles für dich ein: Medien → „Externe Dateien hinzufügen“ → „Schnellstart“. Siehe [Schnellstart](setup_de.md).
 
 ## Ich möchte …
 
@@ -93,8 +93,9 @@ Wähle eine Website des Netzwerks als zentrale Mediathek, auch mehrere in Gruppe
 
 ## Schnell finden
 
-* **Schnellstart:** Medien → „Externe Dateien hinzufügen“ → Kachel „Schnellstart“ führt dich durch die häufigsten Aufgaben, siehe [Schnellstart](setup_de.md).
-* **Dienst wählen:** Medien → „Externe Dateien hinzufügen“ zeigt alle Dienste als Kacheln. Icons zeigen, welche Funktionen ein Dienst bietet (Synchronisierung, Export, kein Direktzugriff beim Anbieter, Zugangsdaten per Konstante). Mit dem Filter „Funktion“ über den Kacheln zeigst du nur Dienste mit einer bestimmten Funktion. Dienste aus Erweiterungen, die nicht installiert sind, sind als „Erweiterung“ markiert und lassen sich dort installieren. Warum manche Dienste eine Erweiterung brauchen, steht unter [Erweiterungen](extensions_de.md).
+* **Schnellstart:** Medien → „Externe Dateien hinzufügen“ → „Schnellstart“ führt dich durch die häufigsten Aufgaben, siehe [Schnellstart](setup_de.md).
+* **Dienst wählen:** Medien → „Externe Dateien hinzufügen“ zeigt alle Dienste als Kacheln. Icons zeigen, welche Funktionen ein Dienst bietet (Synchronisierung, Export, kein Direktzugriff beim Anbieter, Zugangsdaten per Konstante). Mit dem Filter „Funktionen“ darüber zeigst du nur Dienste mit bestimmten Funktionen. Dienste aus Erweiterungen, die nicht aktiv sind, stehen unter „Weitere Dienste mit kostenlosen Erweiterungen“ und lassen sich dort installieren und aktivieren. Dienste, die zuerst eine Verbindung brauchen, zeigen den Button „Verbinden“. Warum manche Dienste eine Erweiterung brauchen, steht unter [Erweiterungen](extensions_de.md).
+* **Ansicht der Dienste:** Seit WordPress 7.0 kannst du die Dienste durchsuchen, sortieren und zwischen Raster und Tabelle wählen. Das Zahnrad bietet weitere Einstellungen, z. B. die Größe der Kacheln. Deine Einstellungen werden für deinen Benutzer gespeichert, der Button zum Zurücksetzen der Ansicht stellt die Vorgaben wieder her. Ältere Versionen von WordPress zeigen einfache Kacheln mit dem Filter „Funktion“.
 * **Befehlspalette:** Drücke auf jeder Seite des Backends `Strg + K` (`Cmd + K` unter macOS) und gib z. B. „FTP“, „S3“, „Export“ oder den Namen einer deiner externen Quellen ein. Dienste werden auch unter anderen Namen gefunden, z. B. „Nextcloud“ für WebDAV oder „Hetzner“ für die S3-Erweiterung. Die Befehlspalette gibt es seit WordPress 6.9 auf allen Seiten des Backends. Sie findet auch einzelne Einstellungen, z. B. „Offload“ oder „Timeout“, und öffnet sie hervorgehoben.
 * **Suche in den Einstellungen:** Das Feld oben rechts in den Einstellungen filtert beim Tippen die Einstellungen des aktuellen Reiters. Die Reiter zeigen die Zahl ihrer Treffer, eine Liste unter den Einstellungen die Treffer in anderen Reitern und Seiten des Plugins. Einstellungen, die erst sichtbar sind, wenn eine andere Einstellung aktiviert ist, stehen mit einem Link auf diese Einstellung in der Liste.
 * **Medien-Dialog:** Den Filter für externe Dateien und eine Markierung an externen und exportierten Dateien gibt es auch im Dialog zum Auswählen von Mediendateien, siehe [Medien-Dialog](media-dialog_de.md).

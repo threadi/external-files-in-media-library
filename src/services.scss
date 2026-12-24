@@ -1,0 +1,157 @@
+@import "@wordpress/dataviews/build-style/style.css";
+
+.efml-services-list {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin-top: 12px;
+}
+
+/* no underline below the logos, which are part of the link */
+.efml-services-list a:has(> .efml-services-media),
+.efml-services-media .efml-service-icon::before {
+	text-decoration: none;
+}
+
+/* the logos in the table */
+.efml-services-media {
+	--efml-service-icon-size: 24px;
+	align-items: center;
+	display: flex;
+	height: 100%;
+	justify-content: center;
+	min-height: 32px;
+	width: 100%;
+}
+
+/* do not cut the focus ring of the buttons */
+.efml-services-list .dataviews-view-grid .dataviews-view-grid__fields .dataviews-view-grid__field .dataviews-view-grid__field-value:has(.components-button),
+.efml-services-list .dataviews-view-table .dataviews-view-table__cell-content-wrapper:has(.components-button) {
+	overflow: visible;
+}
+
+/* tiles: one frame around the logo and its texts, as they belong together */
+.efml-services-list .dataviews-view-grid {
+
+	.dataviews-view-grid__row {
+		gap: 16px;
+	}
+
+	.dataviews-view-grid__card {
+		background: #fff;
+		border: 1px solid #dcdcde;
+		box-sizing: border-box;
+		padding: 8px 16px 12px;
+
+		@media (max-width: 480px) {
+			padding: 4px 12px 8px;
+		}
+
+		/* use the same position for the buttons of all tiles in a row */
+		> :last-child {
+			flex-grow: 1;
+		}
+
+		&:has(a.dataviews-title-field):hover {
+			border-color: var(--wp-admin-theme-color);
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+		}
+
+		&:has(a.dataviews-title-field:focus-visible, a.dataviews-view-grid__media:focus-visible) {
+			border-color: var(--wp-admin-theme-color);
+			box-shadow: 0 0 0 1px var(--wp-admin-theme-color);
+			outline: 2px solid transparent;
+		}
+	}
+
+	/* the link in the title covers the whole tile */
+	a.dataviews-title-field {
+		box-shadow: none;
+		outline: none;
+		text-decoration: none;
+
+		&::after {
+			content: "";
+			inset: 0;
+			position: absolute;
+		}
+	}
+
+	/* above the link of the tile: the names of the features on hover and the button to connect */
+	.efml-services-features > span,
+	.efml-services-connect {
+		position: relative;
+		z-index: 1;
+	}
+
+	.dataviews-view-grid__fields {
+		flex-grow: 1;
+	}
+
+	.dataviews-view-grid__fields > :last-child:has(.components-button) {
+		margin-top: auto;
+	}
+
+	.dataviews-view-grid__media {
+		aspect-ratio: 3 / 2;
+
+		&::after {
+			display: none;
+		}
+	}
+
+	.efml-services-media {
+		--efml-service-icon-size: 64px;
+
+		@media (max-width: 480px) {
+			--efml-service-icon-size: 48px;
+		}
+	}
+
+	.dataviews-title-field {
+		font-size: 14px;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+
+	.dataviews-view-grid__field-name {
+		display: none;
+	}
+
+	/* use the whole width, as there is no label */
+	.dataviews-view-grid__fields .dataviews-view-grid__field .dataviews-view-grid__field-value {
+		max-width: none;
+		width: 100%;
+	}
+}
+
+.efml-services-description {
+	display: -webkit-box;
+	font-size: 12px;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.efml-services-features {
+	color: #646970;
+	display: flex;
+	gap: 4px;
+
+	> span {
+		display: inline-flex;
+	}
+}
+
+.efml-services-dialog-buttons {
+	align-items: center;
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+}
+
+.efml-services-hint a + a,
+ .efml-services-hint a:last-child:not(:first-child) {
+	margin-inline-start: 8px;
+}

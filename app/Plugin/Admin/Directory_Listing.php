@@ -109,6 +109,7 @@ class Directory_Listing {
 
 		// add the page in te backend.
 		add_action( 'admin_menu', array( $this, 'add_view_directory_page' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'add_services_scripts' ) );
 		add_action( 'init', array( $this, 'register_directory_listing' ) );
 		add_action( 'init', array( $this, 'add_settings' ), 30 );
 		add_filter( 'hidden_columns', array( $this, 'hide_columns' ), 10, 3 );
@@ -288,6 +289,35 @@ class Directory_Listing {
 	}
 
 	/**
+	 * Add the scripts to choose a service as DataView, if this is supported.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $hook The hook of the actual page.
+	 *
+	 * @return void
+	 */
+	public function add_services_scripts( string $hook ): void {
+		// bail if this is not our page.
+		if ( 'media_page_' . $this->get_menu_slug() !== $hook ) {
+			return;
+		}
+
+		// bail if the setup or a service is shown.
+		if ( Setup::get_instance()->is_setup_page() || ! is_null( Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+			return;
+		}
+
+		// bail if the DataView is not usable.
+		if ( ! Services_DataView::get_instance()->is_usable() ) {
+			return;
+		}
+
+		// add them.
+		Services_DataView::get_instance()->add_scripts();
+	}
+
+	/**
 	 * Initialize the output of the directory listing.
 	 *
 	 * @return void
@@ -302,7 +332,13 @@ class Directory_Listing {
 		// get method from request.
 		$method = Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
-		// show hint if method is not set.
+		// show the services as DataView, if method is not set and this is supported.
+		if ( is_null( $method ) && Services_DataView::get_instance()->is_usable() ) {
+			Services_DataView::get_instance()->render();
+			return;
+		}
+
+		// show the services as tiles, if method is not set.
 		if ( is_null( $method ) ) {
 			?>
 			<div class="wrap">

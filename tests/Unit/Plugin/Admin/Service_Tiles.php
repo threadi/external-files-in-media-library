@@ -134,9 +134,17 @@ class Service_Tiles extends externalFilesTests {
 	 */
 	public function test_tiles(): void {
 		unset( $_GET['method'] );
-		ob_start();
-		Directory_Listing::get_instance()->render_view_directory_page();
-		$html = (string) ob_get_clean();
+
+		// use an older version of WordPress, as newer versions show the DataView.
+		$version               = $GLOBALS['wp_version'];
+		$GLOBALS['wp_version'] = '6.9'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		try {
+			ob_start();
+			Directory_Listing::get_instance()->render_view_directory_page();
+			$html = (string) ob_get_clean();
+		} finally {
+			$GLOBALS['wp_version'] = $version; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
 
 		// the filter and the legend.
 		$this->assertStringContainsString( 'id="efml-directory-listing-services-filter"', $html );

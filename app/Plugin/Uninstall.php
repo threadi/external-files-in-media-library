@@ -18,6 +18,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Tools;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Services_DataView;
 use ExternalFilesInMediaLibrary\Services\Services;
 
 /**
@@ -495,6 +496,9 @@ class Uninstall {
 		foreach ( array_unique( $meta_keys ) as $meta_key ) {
 			delete_metadata( 'user', 0, $meta_key, '', true );
 		}
+
+		// delete the settings of the users for the view of the services.
+		Services_DataView::get_instance()->uninstall();
 
 		// delete the options with the ID of a user (only these, so other options with the same beginning are kept).
 		$prefixes = array(

@@ -2,7 +2,7 @@
 
 Der Schnellstart führt dich Schritt für Schritt durch die häufigsten Aufgaben dieses Plugins. Sie legt die externe Quelle an, prüft die Verbindung und setzt die nötigen Einstellungen. Alles, was sie einrichtet, kannst du danach jederzeit in den Einstellungen und in der Liste deiner externen Quellen ändern.
 
-Du findest ihn unter Medien → „Externe Dateien hinzufügen“ als zweite Kachel „Schnellstart“, außerdem in der Befehlspalette (`Strg + K`, Suche nach „Schnellstart“) und im Hilfe-Reiter „Was ist möglich?“. Der Schnellstart steht Benutzern zur Verfügung, die die Einstellungen verwalten dürfen.
+Du findest ihn unter Medien → „Externe Dateien hinzufügen“ als Button „Schnellstart“ neben dem Titel (vor WordPress 7.0 als zweite Kachel), außerdem in der Befehlspalette (`Strg + K`, Suche nach „Schnellstart“) und im Hilfe-Reiter „Was ist möglich?“. Der Schnellstart steht Benutzern zur Verfügung, die die Einstellungen verwalten dürfen.
 
 ## Ablauf
 
