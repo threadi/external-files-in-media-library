@@ -19,6 +19,7 @@ use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Section;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Sources_DataView;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Intervals;
 use ExternalFilesInMediaLibrary\Plugin\Log;
@@ -439,6 +440,20 @@ class Synchronization extends Tools_Base {
 			return '0';
 		}
 
+		// show count and link it to the media library and option to delete all of them.
+		return implode( ' | ', $this->get_actions_for_files( $listing_obj, $term_id, count( $files ) ) );
+	}
+
+	/**
+	 * Return the actions for the synchronized files of an external source as links: the first shows them, the second deletes them.
+	 *
+	 * @param Service_Base $listing_obj The service.
+	 * @param int          $term_id The ID of the external source.
+	 * @param int          $count The number of files.
+	 *
+	 * @return array<int,string>
+	 */
+	private function get_actions_for_files( Service_Base $listing_obj, int $term_id, int $count ): array {
 		// create URL to show the list.
 		$url = add_query_arg(
 			array(
@@ -481,8 +496,11 @@ class Synchronization extends Tools_Base {
 			),
 		);
 
-		// show count and link it to the media library and option to delete all of them.
-		return '<a href="' . esc_url( $url ) . '">' . absint( count( $files ) ) . '</a> | <a href="' . esc_url( $url_delete ) . '" class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '">' . esc_html__( 'Delete', 'external-files-in-media-library' ) . '</a>';
+		// return the links.
+		return array(
+			'<a href="' . esc_url( $url ) . '">' . absint( $count ) . '</a>',
+			'<a href="' . esc_url( $url_delete ) . '" class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '">' . esc_html__( 'Delete', 'external-files-in-media-library' ) . '</a>',
+		);
 	}
 
 	/**
@@ -508,6 +526,19 @@ class Synchronization extends Tools_Base {
 			return $this->get_not_supported_hint( $listing_obj );
 		}
 
+		// get the dialog.
+		$dialog = $this->get_disabled_dialog();
+
+		// show extended hint for all others.
+		return '<a class="dashicons dashicons-editor-help easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" href="' . esc_url( \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'synchronization' ) ) . '"></a>';
+	}
+
+	/**
+	 * Return the dialog, which explains how to enable the synchronization.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_disabled_dialog(): array {
 		// show a simple hint for users without capability to change settings.
 		$dialog = array(
 			'className' => 'efml',
@@ -530,8 +561,8 @@ class Synchronization extends Tools_Base {
 			$dialog['texts'][1] = '<p>' . sprintf( __( 'Enable this option <a href="%1$s">in your settings</a>.', 'external-files-in-media-library' ), \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'synchronization' ) ) . '</p>';
 		}
 
-		// show extended hint for all others.
-		return '<a class="dashicons dashicons-editor-help easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" href="' . esc_url( \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'synchronization' ) ) . '"></a>';
+		// return the resulting dialog.
+		return $dialog;
 	}
 
 	/**
@@ -566,7 +597,32 @@ class Synchronization extends Tools_Base {
 		}
 
 		// create the dialog for sync now.
-		$dialog_sync_now = array(
+		$dialog_sync_now = $this->get_sync_now_dialog( $listing_obj, $term_id );
+
+		// get the marker whether this sync is active.
+		$schedule_active = 1 === absint( get_term_meta( $term_id, 'sync', true ) );
+
+		// define actions.
+		$actions = array(
+			'<div class="eml-switch-toggle"><input id="state-on-' . absint( $term_id ) . '" name="sync-states[' . absint( $term_id ) . ']" class="green" data-term-id="' . absint( $term_id ) . '" value="1" type="radio"' . ( $schedule_active ? ' checked' : '' ) . ' /><label for="state-on-' . absint( $term_id ) . '" class="green">' . __( 'On', 'external-files-in-media-library' ) . '</label><input id="state-off-' . absint( $term_id ) . '" name="sync-states[' . absint( $term_id ) . ']" class="red" type="radio" data-term-id="' . absint( $term_id ) . '" value="0"' . ( ! $schedule_active ? ' checked' : '' ) . ' /><label for="state-off-' . absint( $term_id ) . '" class="red">' . __( 'Off', 'external-files-in-media-library' ) . '</label></div>',
+			'<a href="#" class="button button-secondary easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog_sync_now ) ) . '">' . __( 'Now', 'external-files-in-media-library' ) . '</a>',
+			'<span class="button button-secondary efml-sync" data-term-id="' . absint( $term_id ) . '">' . __( 'Configure', 'external-files-in-media-library' ) . '</span>',
+		);
+
+		// return the actions.
+		return implode( ' ', $actions );
+	}
+
+	/**
+	 * Return the dialog to synchronize an external source now.
+	 *
+	 * @param Service_Base $listing_obj The service.
+	 * @param int          $term_id The ID of the external source.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_sync_now_dialog( Service_Base $listing_obj, int $term_id ): array {
+		return array(
 			'className' => 'efml',
 			'title'     => __( 'Synchronize now?', 'external-files-in-media-library' ),
 			'texts'     => array(
@@ -587,19 +643,80 @@ class Synchronization extends Tools_Base {
 				),
 			),
 		);
+	}
 
-		// get the marker whether this sync is active.
-		$schedule_active = 1 === absint( get_term_meta( $term_id, 'sync', true ) );
+	/**
+	 * Return the state and the options of the synchronization of an external source for the DataView.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_dataview_cell( int $term_id ): array {
+		// get the listing object.
+		$listing_obj = Directory_Listings::get_instance()->get_directory_listing_object_by_name( (string) get_term_meta( $term_id, 'type', true ) );
 
-		// define actions.
-		$actions = array(
-			'<div class="eml-switch-toggle"><input id="state-on-' . absint( $term_id ) . '" name="sync-states[' . absint( $term_id ) . ']" class="green" data-term-id="' . absint( $term_id ) . '" value="1" type="radio"' . ( $schedule_active ? ' checked' : '' ) . ' /><label for="state-on-' . absint( $term_id ) . '" class="green">' . __( 'On', 'external-files-in-media-library' ) . '</label><input id="state-off-' . absint( $term_id ) . '" name="sync-states[' . absint( $term_id ) . ']" class="red" type="radio" data-term-id="' . absint( $term_id ) . '" value="0"' . ( ! $schedule_active ? ' checked' : '' ) . ' /><label for="state-off-' . absint( $term_id ) . '" class="red">' . __( 'Off', 'external-files-in-media-library' ) . '</label></div>',
-			'<a href="#" class="button button-secondary easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog_sync_now ) ) . '">' . __( 'Now', 'external-files-in-media-library' ) . '</a>',
-			'<span class="button button-secondary efml-sync" data-term-id="' . absint( $term_id ) . '">' . __( 'Configure', 'external-files-in-media-library' ) . '</span>',
+		// bail if the service is unknown.
+		if ( ! $listing_obj ) {
+			return Sources_DataView::get_instance()->get_hint();
+		}
+
+		// bail if object does not allow sync.
+		if ( ! $listing_obj instanceof Service_Base || $listing_obj->is_sync_disabled() ) {
+			return Sources_DataView::get_instance()->get_hint( __( 'Not supported', 'external-files-in-media-library' ), $this->get_not_supported_dialog( $listing_obj->get_label() ) );
+		}
+
+		// bail if synchronization is disabled in the settings.
+		if ( 1 !== absint( get_option( 'eml_sync' ) ) ) {
+			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_disabled_dialog() );
+		}
+
+		// bail if listing object is disabled.
+		if ( $listing_obj->is_disabled() ) {
+			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_not_enabled_dialog( $listing_obj ) );
+		}
+
+		// get the switch with the interval, which is used if none is set yet.
+		$interval           = (string) get_term_meta( $term_id, 'interval', true );
+		$cell               = Sources_DataView::get_instance()->get_switch( 1 === absint( get_term_meta( $term_id, 'sync', true ) ), 'efml_change_sync_state', 'efml-sync-state-nonce', $term_id );
+		$cell['text']       = wp_get_schedules()[ '' !== $interval ? $interval : 'efml_hourly' ]['display'] ?? '';
+		$cell['text_if_on'] = true;
+		$cell['buttons']    = array(
+			array(
+				'label'  => __( 'Synchronize now', 'external-files-in-media-library' ),
+				'icon'   => 'update',
+				'dialog' => $this->get_sync_now_dialog( $listing_obj, $term_id ),
+			),
+			Sources_DataView::get_instance()->get_configure_button( 'efml_get_sync_config_dialog', 'efml-sync-config-nonce', $term_id ),
 		);
 
-		// return the actions.
-		return implode( ' ', $actions );
+		// return the resulting data.
+		return $cell;
+	}
+
+	/**
+	 * Return the links for the synchronized files of an external source for the DataView (empty, if there are none).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_dataview_files( int $term_id ): array {
+		// get the files and the listing object.
+		$files       = $this->get_synced_files_by_term( $term_id );
+		$listing_obj = Directory_Listings::get_instance()->get_directory_listing_object_by_name( (string) get_term_meta( $term_id, 'type', true ) );
+
+		// bail if there are no files or the service is not available.
+		if ( empty( $files ) || ! $listing_obj instanceof Service_Base ) {
+			return array();
+		}
+
+		// return the links.
+		return $this->get_actions_for_files( $listing_obj, $term_id, count( $files ) );
 	}
 
 	/**
@@ -2826,12 +2943,24 @@ class Synchronization extends Tools_Base {
 		}
 
 		// create the dialog for sync now.
-		$dialog = array(
+		$dialog = $this->get_not_supported_dialog( $listing_obj->get_label() );
+		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not supported', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
+	}
+
+	/**
+	 * Return the dialog, which explains that a service does not support the synchronization.
+	 *
+	 * @param string $label The label of the service.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_not_supported_dialog( string $label ): array {
+		return array(
 			'className' => 'efml',
 			'title'     => __( 'Synchronisation not supported', 'external-files-in-media-library' ),
 			'texts'     => array(
 				/* translators: %1$s will be replaced by a title. */
-				'<p>' . sprintf( __( 'Synchronisation for %1$s is not supported.', 'external-files-in-media-library' ), $listing_obj->get_label() ) . '</p>',
+				'<p>' . sprintf( __( 'Synchronisation for %1$s is not supported.', 'external-files-in-media-library' ), $label ) . '</p>',
 				/* translators: %1$s will be replaced by a URL. */
 				'<p>' . sprintf( __( 'If you have any questions, please feel free to ask them <a href="%1$s" target="_blank">in our support forum%2$s</a>.', 'external-files-in-media-library' ), Helper::get_plugin_support_url(), Helper::get_a11n_window_hint() ) . '</p>',
 			),
@@ -2843,7 +2972,6 @@ class Synchronization extends Tools_Base {
 				),
 			),
 		);
-		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not supported', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
 	}
 
 	/**
@@ -2860,7 +2988,19 @@ class Synchronization extends Tools_Base {
 		}
 
 		// create the dialog for sync now.
-		$dialog = array(
+		$dialog = $this->get_not_enabled_dialog( $listing_obj );
+		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not enabled', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
+	}
+
+	/**
+	 * Return the dialog, which explains that a service is not available for the synchronization.
+	 *
+	 * @param Service_Base $listing_obj The service.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_not_enabled_dialog( Service_Base $listing_obj ): array {
+		return array(
 			'className' => 'efml',
 			/* translators: %1$s will be replaced by a title. */
 			'title'     => sprintf( __( '%1$s is not enabled', 'external-files-in-media-library' ), $listing_obj->get_label() ),
@@ -2876,7 +3016,6 @@ class Synchronization extends Tools_Base {
 				),
 			),
 		);
-		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not enabled', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
 	}
 
 	/**

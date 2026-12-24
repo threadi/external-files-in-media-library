@@ -460,22 +460,43 @@ class Tables {
 			return;
 		}
 
-		// bail if this is not our taxonomy.
-		if ( Taxonomy::get_instance()->get_name() !== $query->query_vars['taxonomy'] ) {
+		// bail if this is not our taxonomy (get_terms() sets it as array).
+		if ( array( Taxonomy::get_instance()->get_name() ) !== (array) $query->query_vars['taxonomy'] ) {
 			return;
 		}
 
-		// collect the names of the services the actual user could use.
+		// bail if this is a request for the external sources of files: they must be known to process the files.
+		if ( ! empty( $query->query_vars['object_ids'] ) && is_array( $query->query_vars['taxonomy'] ) ) {
+			return;
+		}
+
+		// bail if the user has the administrator role: administrators see all external sources, also those of services
+		// which are not available at the moment.
+		if ( Helper::has_current_user_role( 'administrator' ) ) {
+			return;
+		}
+
+		// collect the services from the capabilities of the actual user. This includes services, which are not available
+		// at the moment (e.g. as their extension is not active): users could still see and delete their external sources.
 		$included_services = array();
+		foreach ( array_keys( array_filter( wp_get_current_user()->allcaps ) ) as $capability ) {
+			if ( str_starts_with( (string) $capability, 'efml_cap_' ) ) {
+				$included_services[] = substr( (string) $capability, strlen( 'efml_cap_' ) );
+			}
+		}
+
+		// remove or add the available services depending on their capability.
 		foreach ( Directory_Listings::get_instance()->get_directory_listings_objects() as $directory_listings_object ) {
-			// bail if user has no capability.
+			// remove it, if user has no capability.
 			if ( ! current_user_can( 'efml_cap_' . $directory_listings_object->get_name() ) ) {
+				$included_services = array_diff( $included_services, array( $directory_listings_object->get_name() ) );
 				continue;
 			}
 
 			// add to the list.
 			$included_services[] = $directory_listings_object->get_name();
 		}
+		$included_services = array_values( array_unique( $included_services ) );
 
 		// if list is empty, prevent usage of any query.
 		if ( empty( $included_services ) ) {

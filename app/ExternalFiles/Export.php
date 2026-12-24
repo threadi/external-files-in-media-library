@@ -24,6 +24,7 @@ use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transien
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Sources_DataView;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Site_Copy;
@@ -563,6 +564,24 @@ class Export extends Tools_Base {
 			return $this->get_not_supported_hint( $listing_obj );
 		}
 
+		// get the dialog.
+		$dialog = $this->get_disabled_dialog();
+
+		// link the hint with the settings for users with necessary capability.
+		if ( current_user_can( 'manage_options' ) ) {
+			return '<a class="dashicons dashicons-editor-help easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" href="' . esc_url( \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'eml_export' ) ) . '"></a>';
+		}
+
+		// show a simple hint.
+		return '<a class="dashicons dashicons-editor-help easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" href="#"></a>';
+	}
+
+	/**
+	 * Return the dialog, which explains how to enable the export.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_disabled_dialog(): array {
 		// show a simple hint for users without capability to change settings.
 		$dialog = array(
 			'className' => 'efml',
@@ -584,13 +603,10 @@ class Export extends Tools_Base {
 		if ( current_user_can( 'manage_options' ) ) {
 			/* translators: %1$s will be replaced by a URL. */
 			$dialog['texts'][1] = '<p>' . sprintf( __( 'Enable this option <a href="%1$s">in your settings</a>.', 'external-files-in-media-library' ), \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'eml_export' ) ) . '</p>';
-
-			// show extended hint for all others.
-			return '<a class="dashicons dashicons-editor-help easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" href="' . esc_url( \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'eml_export' ) ) . '"></a>';
 		}
 
-		// show a simple hint.
-		return '<a class="dashicons dashicons-editor-help easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" href="#"></a>';
+		// return the resulting dialog.
+		return $dialog;
 	}
 
 	/**
@@ -693,6 +709,19 @@ class Export extends Tools_Base {
 			return '0';
 		}
 
+		// return the actions.
+		return implode( ' | ', $this->get_actions_for_files( $term_id, count( $files ) ) );
+	}
+
+	/**
+	 * Return the actions for the exported files of an external source as links: the first shows them, the second deletes them.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 * @param int $count The number of files.
+	 *
+	 * @return array<int,string>
+	 */
+	private function get_actions_for_files( int $term_id, int $count ): array {
 		// create URL to show the list.
 		$url = add_query_arg(
 			array(
@@ -703,7 +732,7 @@ class Export extends Tools_Base {
 		);
 
 		// collect the actions.
-		$actions = array( '<a href="' . esc_url( $url ) . '">' . absint( count( $files ) ) . '</a>' );
+		$actions = array( '<a href="' . esc_url( $url ) . '">' . absint( $count ) . '</a>' );
 
 		// create URL to delete them.
 		$url_delete = add_query_arg(
@@ -748,10 +777,7 @@ class Export extends Tools_Base {
 		 * @param array<int,string> $actions The action.
 		 * @param int $term_id The term ID.
 		 */
-		$actions = apply_filters( 'efml_export_actions', $actions, $term_id );
-
-		// return the actions.
-		return implode( ' | ', $actions );
+		return apply_filters( 'efml_export_actions', $actions, $term_id );
 	}
 
 	/**
@@ -4593,6 +4619,20 @@ class Export extends Tools_Base {
 	 */
 	private function get_not_supported_hint( object|false $listing_obj ): string {
 		// create the dialog for sync now.
+		$dialog = $this->get_not_supported_dialog( $listing_obj );
+
+		// return the resulting link.
+		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not supported', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
+	}
+
+	/**
+	 * Return the dialog, which explains that a service does not support the export.
+	 *
+	 * @param object|false $listing_obj The service.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_not_supported_dialog( object|false $listing_obj ): array {
 		$dialog = array(
 			'className' => 'efml',
 			'title'     => __( 'Export is not supported', 'external-files-in-media-library' ),
@@ -4616,8 +4656,8 @@ class Export extends Tools_Base {
 			$dialog['texts'][0] = '<p><strong>' . sprintf( __( 'Export to %1$s is not supported.', 'external-files-in-media-library' ), $listing_obj->get_label() ) . '</strong></p>';
 		}
 
-		// return the resulting link.
-		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not supported', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
+		// return the resulting dialog.
+		return $dialog;
 	}
 
 	/**
@@ -4634,7 +4674,19 @@ class Export extends Tools_Base {
 		}
 
 		// create the dialog for sync now.
-		$dialog = array(
+		$dialog = $this->get_not_enabled_dialog( $listing_obj );
+		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not enabled', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
+	}
+
+	/**
+	 * Return the dialog, which explains that a service is not available for the export.
+	 *
+	 * @param Service_Base $listing_obj The service.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_not_enabled_dialog( Service_Base $listing_obj ): array {
+		return array(
 			'className' => 'efml',
 			/* translators: %1$s will be replaced by a title. */
 			'title'     => sprintf( __( '%1$s is not enabled', 'external-files-in-media-library' ), $listing_obj->get_label() ),
@@ -4650,6 +4702,70 @@ class Export extends Tools_Base {
 				),
 			),
 		);
-		return '<span class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '" title="' . esc_attr__( 'Not enabled', 'external-files-in-media-library' ) . '"><span class="dashicons dashicons-editor-help"></span></span>';
+	}
+
+	/**
+	 * Return the state and the options of the export to an external source for the DataView.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_dataview_cell( int $term_id ): array {
+		// get the listing object and the state.
+		$listing_obj  = $this->get_service_object_by_type( (string) get_term_meta( $term_id, 'type', true ) );
+		$export_obj   = $listing_obj instanceof Service_Base ? $listing_obj->get_export_object() : false;
+		$is_supported = $listing_obj instanceof Service_Base && $export_obj instanceof Export_Base;
+		$enabled      = absint( get_term_meta( $term_id, 'efml_export', true ) ) > 0;
+
+		// bail if the export is disabled in the settings.
+		if ( $is_supported && ! $this->is_enabled() ) {
+			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_disabled_dialog() );
+		}
+
+		// show the switch with the reason, if the export is enabled, but the service is not available at the moment.
+		if ( $enabled && $this->is_enabled() && ( ! $is_supported || $listing_obj->is_disabled() ) ) {
+			$problem         = $this->get_export_source_problem( $term_id );
+			$cell            = Sources_DataView::get_instance()->get_switch( true, 'efml_change_export_state', 'efml-export-state-nonce', $term_id );
+			$cell['warning'] = trim( __( 'Not usable at the moment.', 'external-files-in-media-library' ) . ' ' . wp_strip_all_tags( $problem ) );
+			return $cell;
+		}
+
+		// bail if the service does not support the export.
+		if ( ! $is_supported ) {
+			return Sources_DataView::get_instance()->get_hint( __( 'Not supported', 'external-files-in-media-library' ), $this->get_not_supported_dialog( $listing_obj ) );
+		}
+
+		// bail if listing object is disabled.
+		if ( $listing_obj->is_disabled() ) {
+			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_not_enabled_dialog( $listing_obj ) );
+		}
+
+		// get the switch. It is locked, until a required URL is set.
+		$cell            = Sources_DataView::get_instance()->get_switch( $enabled, 'efml_change_export_state', 'efml-export-state-nonce', $term_id );
+		$cell['buttons'] = array( Sources_DataView::get_instance()->get_configure_button( 'efml_get_export_config_dialog', 'efml-export-config-nonce', $term_id ) );
+		if ( $export_obj->is_url_required() && empty( get_term_meta( $term_id, 'efml_export_url', true ) ) ) {
+			$cell['toggle']['disabled'] = true;
+			$cell['text']               = __( 'Please configure it first', 'external-files-in-media-library' );
+		}
+
+		// return the resulting data.
+		return $cell;
+	}
+
+	/**
+	 * Return the links for the exported files of an external source for the DataView (empty, if there are none).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_dataview_files( int $term_id ): array {
+		$files = $this->get_exported_files_by_term( $term_id );
+		return empty( $files ) ? array() : $this->get_actions_for_files( $term_id, count( $files ) );
 	}
 }

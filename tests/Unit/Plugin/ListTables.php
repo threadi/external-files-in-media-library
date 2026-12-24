@@ -173,4 +173,47 @@ class ListTables extends externalFilesTests {
 		wp_set_object_terms( $attachment_id, $local, \easyDirectoryListingForWordPress\Taxonomy::get_instance()->get_name() );
 		$this->assertStringContainsString( 'admin_filter_media_external_files=' . $local, $this->get_column( 'efml_export_files', $local ) );
 	}
+
+	/**
+	 * Test which external sources are visible depending on the user and the permission for the service.
+	 *
+	 * @return void
+	 */
+	public function test_visible_external_sources(): void {
+		update_option( 'eml_show_all_external_sources', 0 );
+		\ExternalFilesInMediaLibrary\ExternalFiles\Tables::get_instance()->init();
+		$taxonomy = \easyDirectoryListingForWordPress\Taxonomy::get_instance();
+		$get_ids  = static fn(): array => get_terms(
+			array(
+				'taxonomy'   => $taxonomy->get_name(),
+				'hide_empty' => false,
+				'fields'     => 'ids',
+			)
+		);
+
+		// create a user, which is only allowed to use FTP and an unavailable service, and a source for each case.
+		$user = self::factory()->user->create_and_get( array( 'role' => 'subscriber' ) );
+		$user->add_cap( 'efml_cap_ftp' );
+		$user->add_cap( 'efml_cap_unavailable' );
+		$sources = array();
+		foreach ( array( 'ftp', 'local', 'unavailable' ) as $type ) {
+			$sources[ $type ] = $taxonomy->add( $type, 'https://example.com/visible/' . $type . '/', array() );
+			update_term_meta( $sources[ $type ], 'user_id', $user->ID );
+		}
+		$sources['other'] = $taxonomy->add( 'ftp', 'https://example.com/visible/other/', array() );
+		update_term_meta( $sources['other'], 'user_id', get_current_user_id() );
+
+		// administrators see all of them.
+		$this->assertEmpty( array_diff( $sources, $get_ids() ) );
+
+		// the user sees only the own sources of the allowed services.
+		wp_set_current_user( $user->ID );
+		$this->assertEqualsCanonicalizing( array( $sources['ftp'], $sources['unavailable'] ), $get_ids() );
+
+		// the sources of a file are always known.
+		$attachment_id = self::factory()->attachment->create();
+		update_term_meta( $sources['local'], 'user_id', $user->ID );
+		wp_set_object_terms( $attachment_id, $sources['local'], $taxonomy->get_name() );
+		$this->assertSame( array( $sources['local'] ), wp_get_object_terms( $attachment_id, $taxonomy->get_name(), array( 'fields' => 'ids' ) ) );
+	}
 }

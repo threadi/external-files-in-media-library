@@ -3938,7 +3938,7 @@ class Abilities {
 		$sources = array();
 		foreach ( Directory_Listing::get_instance()->get_external_sources() as $term ) {
 			// bail if the actual user is not allowed to use this external source.
-			if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) ) {
+			if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) || ! Directory_Listing::get_instance()->is_service_of_source_allowed_for_current_user( $term->term_id ) ) {
 				continue;
 			}
 
@@ -3967,6 +3967,11 @@ class Abilities {
 		// bail if the actual user is not allowed to use this external source.
 		if ( ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term->term_id ) ) {
 			return $this->get_error( 'efml_not_allowed', __( 'Access not allowed!', 'external-files-in-media-library' ) . ' ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ), 403 );
+		}
+
+		// bail if the actual user is not allowed to use the service of this external source.
+		if ( ! Directory_Listing::get_instance()->is_service_of_source_allowed_for_current_user( $term->term_id ) ) {
+			return $this->get_error( 'efml_not_allowed', __( 'Missing permission to use this service for external files! Contact your administrator for clarification.', 'external-files-in-media-library' ), 403 );
 		}
 
 		// bail if the external source is not usable, as the credentials of its service are defined via constants for another server.

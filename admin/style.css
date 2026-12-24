@@ -909,3 +909,8 @@ body.settings_page_eml_settings .esfw-settings-header {
 		margin-left: auto;
 	}
 }
+
+/* logos of the services in the list of external sources, which is part of the package for the directory listing */
+.edlfw-sources-media {
+	--efml-service-icon-size: var(--edlfw-icon-size, 24px);
+}

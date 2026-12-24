@@ -151,6 +151,9 @@ class Directory_Listing {
 			)
 		);
 		$directory_listing_obj->init();
+
+		// describe the external sources for their DataView.
+		Sources_DataView::get_instance()->init();
 	}
 
 	/**
@@ -648,8 +651,25 @@ class Directory_Listing {
 					'not_found'     => sprintf( __( 'No external sources found. Add them <a href="%1$s">here</a>.', 'external-files-in-media-library' ), $this->get_view_directory_url( false ) ),
 				),
 				'messages'        => array(
-					'updated' => __( 'An external source has been updated.', 'external-files-in-media-library' ),
-					'deleted' => __( 'An external source has been deleted.', 'external-files-in-media-library' ),
+					'updated'          => __( 'An external source has been updated.', 'external-files-in-media-library' ),
+					'deleted'          => __( 'An external source has been deleted.', 'external-files-in-media-library' ),
+					'deleted_multiple' => __( 'The external sources have been deleted.', 'external-files-in-media-library' ),
+				),
+				'dataview'        => array(
+					'cancel'         => __( 'Cancel', 'external-files-in-media-library' ),
+					'delete'         => __( 'Delete', 'external-files-in-media-library' ),
+					/* translators: %s will be replaced by the name of an external source. */
+					'delete_one'     => __( 'Do you really want to delete “%s” with its saved access data?', 'external-files-in-media-library' ),
+					/* translators: %d will be replaced by a number (2 or more). */
+					'delete_several' => __( 'Do you really want to delete %d external sources with their saved access data?', 'external-files-in-media-library' ),
+					'delete_title'   => __( 'Delete external source', 'external-files-in-media-library' ),
+					'error'          => __( 'Error', 'external-files-in-media-library' ),
+					'logo'           => __( 'Logo', 'external-files-in-media-library' ),
+					'name'           => __( 'Name', 'external-files-in-media-library' ),
+					'not_saved'      => __( 'The change could not be saved. Please reload the page and try again.', 'external-files-in-media-library' ),
+					'ok'             => __( 'OK', 'external-files-in-media-library' ),
+					'request_failed' => __( 'The request failed. Please reload the page and try again.', 'external-files-in-media-library' ),
+					'search'         => __( 'Search your external sources', 'external-files-in-media-library' ),
 				),
 				'type'            => __( 'Type', 'external-files-in-media-library' ),
 				'connect'         => __( 'Connect', 'external-files-in-media-library' ),
@@ -1032,6 +1052,25 @@ class Directory_Listing {
 
 		// return whether the actual user is one of them.
 		return in_array( get_current_user_id(), $user_ids, true );
+	}
+
+	/**
+	 * Return whether the actual user is allowed to use the service of the given external source.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	public function is_service_of_source_allowed_for_current_user( int $term_id ): bool {
+		// administrators are allowed to use every external source.
+		if ( Helper::has_current_user_role( 'administrator' ) || is_super_admin() ) {
+			return true;
+		}
+
+		// return whether the user has the capability for the service.
+		return current_user_can( 'efml_cap_' . get_term_meta( $term_id, 'type', true ) );
 	}
 
 	/**
