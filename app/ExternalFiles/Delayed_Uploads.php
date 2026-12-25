@@ -48,6 +48,20 @@ class Delayed_Uploads {
 	public const BUSY_META = 'efml_export_busy';
 
 	/**
+	 * Name of the post meta, which marks an upload, whose metadata have not been created yet.
+	 *
+	 * @var string
+	 */
+	public const METADATA_META = 'efml_export_waits_for_metadata';
+
+	/**
+	 * Seconds, which an upload waits for its metadata.
+	 *
+	 * @var int
+	 */
+	private const METADATA_WAIT = 15 * MINUTE_IN_SECONDS;
+
+	/**
 	 * Marker whether a delayed export is running at the moment.
 	 *
 	 * @var bool
@@ -151,6 +165,56 @@ class Delayed_Uploads {
 	}
 
 	/**
+	 * Let the given upload wait for its metadata, which other plugins could create in a later request: it is exported as
+	 * soon as they are created, otherwise without them after some minutes.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function wait_for_metadata( int $attachment_id ): void {
+		// save the markers.
+		update_post_meta( $attachment_id, self::METADATA_META, 1 );
+		update_post_meta( $attachment_id, self::META, time() );
+
+		// plan the export together with the other waiting uploads.
+		Attachment_Tasks::get_instance()->schedule( Attachment_Tasks::DELAYED_UPLOADS, $this->get_due_time( $attachment_id ) );
+
+		// log this event.
+		Log::get_instance()->create( __( 'The uploaded file has no metadata yet. It is exported as soon as they are created, otherwise without them in 15 minutes.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 1 );
+	}
+
+	/**
+	 * Return whether the given upload waits for its metadata.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return bool
+	 */
+	public function is_waiting_for_metadata( int $attachment_id ): bool {
+		return 1 === absint( get_post_meta( $attachment_id, self::METADATA_META, true ) );
+	}
+
+	/**
+	 * End the waiting of the given upload for its metadata, as they are created now: it is handled like a new upload.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function end_waiting_for_metadata( int $attachment_id ): void {
+		if ( $this->is_waiting_for_metadata( $attachment_id ) ) {
+			$this->end_waiting( $attachment_id );
+		}
+	}
+
+	/**
 	 * Return whether the given upload waits for its delayed export.
 	 *
 	 * @param int $attachment_id The attachment ID.
@@ -228,6 +292,7 @@ class Delayed_Uploads {
 	public function end_waiting( int $attachment_id ): void {
 		delete_post_meta( $attachment_id, self::META );
 		delete_post_meta( $attachment_id, self::BUSY_META );
+		delete_post_meta( $attachment_id, self::METADATA_META );
 		wp_clear_scheduled_hook( self::CRON_HOOK, array( $attachment_id ) );
 	}
 
@@ -258,7 +323,7 @@ class Delayed_Uploads {
 		}
 
 		// return the time after the delay.
-		return $uploaded + max( MINUTE_IN_SECONDS, $this->get_delay( $attachment_id ) );
+		return $uploaded + max( $this->is_waiting_for_metadata( $attachment_id ) ? self::METADATA_WAIT : MINUTE_IN_SECONDS, $this->get_delay( $attachment_id ) );
 	}
 
 	/**
@@ -295,6 +360,7 @@ class Delayed_Uploads {
 		// end the waiting.
 		delete_post_meta( $attachment_id, self::META );
 		delete_post_meta( $attachment_id, self::BUSY_META );
+		delete_post_meta( $attachment_id, self::METADATA_META );
 
 		// bail if the export is not enabled anymore (the file stays local).
 		if ( ! Export::get_instance()->is_enabled() ) {
@@ -322,5 +388,6 @@ class Delayed_Uploads {
 		wp_unschedule_hook( self::CRON_HOOK );
 		delete_post_meta_by_key( self::META );
 		delete_post_meta_by_key( self::BUSY_META );
+		delete_post_meta_by_key( self::METADATA_META );
 	}
 }

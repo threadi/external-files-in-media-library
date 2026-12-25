@@ -876,7 +876,7 @@ class Variants {
 	 */
 	public function delete_local_files( int $attachment_id ): void {
 		// bail if local files should be kept.
-		if ( 1 === absint( get_option( 'eml_export_do_not_delete_local_files' ) ) ) {
+		if ( Upload_Directories::get_instance()->are_local_files_kept( $attachment_id ) ) {
 			return;
 		}
 

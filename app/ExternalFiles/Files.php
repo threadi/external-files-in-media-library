@@ -495,6 +495,7 @@ class Files {
 			self::FORMER_TITLES_META,
 			Delayed_Uploads::META,
 			Delayed_Uploads::BUSY_META,
+			Delayed_Uploads::METADATA_META,
 			Sizes::RETRY_META,
 			Sizes::KEPT_ORIGINAL_META,
 			Working_Copies::META,
@@ -1082,6 +1083,12 @@ class Files {
 		$working_copy = Working_Copies::get_instance()->get_local_file( $post_id );
 		if ( '' !== $working_copy ) {
 			return $working_copy;
+		}
+
+		// return the local file of an upload, which has been exported in this request, as long as it exists.
+		$new_file = New_Uploads::get_instance()->get_local_file( $post_id );
+		if ( '' !== $new_file ) {
+			return $new_file;
 		}
 
 		// get the external file object.

@@ -140,6 +140,10 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 
+		// delete the local files of exported uploads right after their export: most tests check a later request, but
+		// upload the file in the same one (see ExportOfOtherPlugins for the behavior in the request of the upload).
+		add_filter( 'efml_export_delete_local_files_later', '__return_false' );
+
 		// remember the options to restore them after the test, if the test has saved them permanently (see restore_options()).
 		$this->options_before_test = self::get_options();
 

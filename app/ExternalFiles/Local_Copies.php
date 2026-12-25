@@ -194,6 +194,11 @@ class Local_Copies {
 			return false;
 		}
 
+		// bail if another plugin uses the local files: they are kept intentionally.
+		if ( Upload_Directories::get_instance()->are_files_of_other_plugin( $attachment_id ) ) {
+			return false;
+		}
+
 		// get the original paths.
 		$paths = Restore::get_instance()->get_original_paths( $attachment_id );
 

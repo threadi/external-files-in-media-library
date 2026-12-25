@@ -9,6 +9,31 @@ Developers could mark their own plugins via the hook `efml_supported_plugin_file
 
 Here you find, how these plugins work with external files.
 
+## Uploads and imports of other plugins
+
+Forms in the frontend, mass imports, shops and other plugins could add files to your media library. This plugin does not
+change these uploads. If the export is enabled, the files are exported like your own uploads, with these rules:
+
+- **Files in the normal folders of the media library** (e.g. `uploads/2026/12`): if a file is exported right away, its
+  local files stay until the end of the request, so the other plugin could e.g. send it via email.
+- **Files in the own directory of a plugin** (e.g. `uploads/my-form`): they are exported, but their local files are kept,
+  as the plugin could have saved their URLs, e.g. in the submissions of a form. Their names are not changed. If a file
+  with the same name exists on the external source, the file is saved there in a folder with its ID.
+- **Files in protected directories**: if the `.htaccess` of a directory denies direct access (e.g. for downloads of a
+  shop), its files are only exported to external sources with "[Prevent direct access at the source](private-files.md)",
+  whose files [not everyone can load](file-access.md). Otherwise, they stay local files, the media library shows a lock
+  at them. The protection via the configuration of nginx is not detected, use the hook `efml_export_is_protected_file`.
+- **Files without metadata**: some plugins create the metadata and sizes of a file later. The export waits for them, for
+  15 minutes at most.
+
+Hooks for developers:
+
+- `efml_is_media_directory`: whether a directory belongs to the media library, e.g. if your website sorts its files into
+  own folders.
+- `efml_export_keep_local_files`: whether the local files of a file are kept after its export.
+- `efml_export_is_protected_file`: whether the direct access to a local file is denied.
+- `efml_export_delete_local_files_later`: return `false` to delete local files right after the export.
+
 ## Switch from other offload plugins
 
 ### Advanced Media Offloader

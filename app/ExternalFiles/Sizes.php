@@ -534,7 +534,7 @@ class Sizes {
 		}
 
 		// bail if the local files should be kept anyway.
-		if ( 1 === absint( get_option( 'eml_export_do_not_delete_local_files' ) ) ) {
+		if ( Upload_Directories::get_instance()->are_local_files_kept( $attachment_id ) ) {
 			delete_post_meta( $attachment_id, self::KEPT_ORIGINAL_META );
 			return;
 		}

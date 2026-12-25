@@ -776,6 +776,8 @@ class Log {
 			'ExternalFilesInMediaLibrary\ExternalFiles\Export_Base' => 'export',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Client_Uploads' => 'export',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Delayed_Uploads' => 'export',
+			'ExternalFilesInMediaLibrary\ExternalFiles\New_Uploads' => 'export',
+			'ExternalFilesInMediaLibrary\ExternalFiles\Upload_Directories' => 'export',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Local_Copies' => 'export',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Restore' => 'restore',
 			'ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Revert' => 'restore',

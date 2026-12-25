@@ -163,7 +163,13 @@ class Export extends Tools_Base {
 		add_action( 'admin_action_efml_export_again', array( $this, 'export_again_via_request' ) );
 
 		// remember the uploads of this request, as only they are exported with their metadata.
-		add_action( 'add_attachment', array( $this, 'mark_as_upload' ) );
+		// Other plugins could remove the actions of WordPress for new attachments during their imports, so the first save
+		// of the path of the file is used, too.
+		add_action( 'add_attachment', array( $this, 'add_upload' ) );
+		add_action( 'added_post_meta', array( $this, 'add_upload_by_meta' ), 10, 3 );
+
+		// respect the directories, in which other plugins save their uploads.
+		Upload_Directories::get_instance()->init();
 
 		// prevent the deletion of external sources with exported files, also if the export is not enabled anymore.
 		add_filter( 'efml_directory_listing_item_actions', array( $this, 'remove_listing_delete_action' ), 10, 2 );
@@ -198,6 +204,9 @@ class Export extends Tools_Base {
 
 		// use AJAX.
 		add_action( 'wp_ajax_efml_change_export_state', array( $this, 'export_state_change_via_ajax' ) );
+
+		// handle the new files at the end of the request.
+		New_Uploads::get_instance()->init();
 
 		// use hooks.
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_styles_and_js_admin' ) );
@@ -1359,12 +1368,16 @@ class Export extends Tools_Base {
 	 * @return mixed
 	 */
 	public function export_file_by_upload( mixed $metadata, int $attachment_id ): mixed {
+		// remember that the metadata of this file have been created.
+		New_Uploads::get_instance()->set_checked( $attachment_id );
+
 		// bail if sync or import is running.
 		if ( defined( 'EFML_URL_IMPORT_RUNNING' ) || $this->is_sync_running() ) {
 			return $metadata;
 		}
 
-		// use an array for the further handling.
+		// use an array for the further handling, but return the given value unchanged, if the file is not exported.
+		$unchanged_metadata = $metadata;
 		if ( ! is_array( $metadata ) ) {
 			$metadata = array();
 		}
@@ -1373,20 +1386,23 @@ class Export extends Tools_Base {
 		// request, the upload could be added to another website (e.g. an upload of a website to its central media
 		// library), which uses its own settings.
 		if ( ! $this->is_enabled() ) {
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// bail if WordPress works with the local files of an exported image (e.g. to create its sizes again).
 		if ( Local_Work::get_instance()->is_open( $attachment_id ) ) {
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// bail if this is not an upload, but the metadata of an existing local file are created again (e.g. by a plugin
 		// to regenerate the sizes): it stays local, as other plugins could still work with its files.
 		if ( ! $this->is_upload( $attachment_id ) ) {
 			Log::get_instance()->create( __( 'The metadata of an existing local file have been created again. It is not exported now, use "Export existing files" for it.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 2 );
-			return $metadata;
+			return $unchanged_metadata;
 		}
+
+		// the upload does not wait for its metadata anymore.
+		Delayed_Uploads::get_instance()->end_waiting_for_metadata( $attachment_id );
 
 		// log this event.
 		Log::get_instance()->create( __( 'Checking if new uploaded file should be exported.', 'external-files-in-media-library' ), '', 'info', 2 );
@@ -1396,7 +1412,7 @@ class Export extends Tools_Base {
 		if ( '' !== $problem ) {
 			/* translators: %1$s will be replaced by the reason. */
 			Log::get_instance()->create( sprintf( __( 'The file has not been exported and stays local: %1$s', 'external-files-in-media-library' ), $problem ), (string) wp_get_attachment_url( $attachment_id ), 'error' );
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// bail if the file is not exported at all (e.g. its type is not allowed in the settings): it stays local
@@ -1410,14 +1426,14 @@ class Export extends Tools_Base {
 			} else {
 				Log::get_instance()->create( __( 'The uploaded file is not exported, as its type is not allowed in the settings or its export is prevented.', 'external-files-in-media-library' ), (string) wp_get_attachment_url( $attachment_id ), 'info', 2 );
 			}
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// wait with the export, if the sizes of this upload are created in the browser (they are not available yet).
 		$client_uploads_obj = Client_Uploads::get_instance();
 		if ( $client_uploads_obj->is_client_upload() ) {
 			$client_uploads_obj->wait_for_finalization( $attachment_id );
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// the upload does not wait anymore, e.g. as its sizes have been finalized now.
@@ -1427,7 +1443,7 @@ class Export extends Tools_Base {
 		$delay = Delayed_Uploads::get_instance()->get_delay( $attachment_id );
 		if ( $delay > 0 ) {
 			Delayed_Uploads::get_instance()->schedule( $attachment_id, $delay );
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// export an upload of a website, which arrives in its central media library, in the background of the central
@@ -1440,13 +1456,13 @@ class Export extends Tools_Base {
 			}
 
 			// return the metadata unchanged, as the file stays local until it has been exported.
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// add the file to the queue, if the export should run in background.
 		if ( $this->is_export_in_background_enabled() && Queue::get_instance()->add_export( $attachment_id ) ) {
 			// return the metadata unchanged, as the file stays local until it has been exported.
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// add a large file to the queue, so the upload is not interrupted by time limits of the web server during the
@@ -1456,16 +1472,18 @@ class Export extends Tools_Base {
 			Log::get_instance()->create( sprintf( __( 'The file is larger than %1$s. It is exported in the background right away, so the upload is not interrupted by time limits of the web server.', 'external-files-in-media-library' ), size_format( $this->get_large_file_size() ) ), (string) wp_get_attachment_url( $attachment_id ), 'info', 1 );
 
 			// return the metadata unchanged, as the file stays local until it has been exported.
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// save the metadata now, so the cleanup during the export knows which local files exist.
-		wp_update_attachment_metadata( $attachment_id, $metadata );
+		if ( is_array( $unchanged_metadata ) ) {
+			wp_update_attachment_metadata( $attachment_id, $metadata );
+		}
 
 		// bail if the file has not been exported: try it again later via the queue, if it has failed.
 		if ( ! $this->export_file( $attachment_id ) ) {
 			$this->retry_failed_upload_export( $attachment_id );
-			return $metadata;
+			return $unchanged_metadata;
 		}
 
 		// remove the sizes, as their local files have been deleted during the export.
@@ -1497,6 +1515,49 @@ class Export extends Tools_Base {
 		 * @param int    $term_id           The ID of the external source or 0.
 		 */
 		return (string) apply_filters( 'efml_export_prevent_reason', $reason, $external_file_obj, $term_id );
+	}
+
+	/**
+	 * Remember a new attachment as upload of this request.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function add_upload( int $attachment_id ): void {
+		// mark it as upload.
+		$this->mark_as_upload( $attachment_id );
+
+		// bail if it is imported or synchronized by this plugin.
+		if ( defined( 'EFML_URL_IMPORT_RUNNING' ) || $this->is_sync_running() ) {
+			return;
+		}
+
+		// remember it until the end of the request.
+		New_Uploads::get_instance()->add( $attachment_id );
+	}
+
+	/**
+	 * Remember a new attachment as upload of this request, as soon as the path of its file is saved for the first time.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param mixed $meta_id       The ID of the post meta.
+	 * @param mixed $attachment_id The attachment ID.
+	 * @param mixed $meta_key      The key of the post meta.
+	 *
+	 * @return void
+	 */
+	public function add_upload_by_meta( mixed $meta_id, mixed $attachment_id, mixed $meta_key ): void {
+		// bail if this is not the path of the file of an attachment.
+		if ( '_wp_attached_file' !== $meta_key || 'attachment' !== get_post_type( absint( $attachment_id ) ) ) {
+			return;
+		}
+
+		// remember it.
+		$this->add_upload( absint( $attachment_id ) );
 	}
 
 	/**
@@ -1792,12 +1853,15 @@ class Export extends Tools_Base {
 		// get the folder for this file on this external source (empty, if not supported or not enabled).
 		$folder = $export_obj->supports_folders() ? $this->get_export_folder( $attachment_id, $export_time ) : '';
 
-		// create the export path of this file.
-		$export_path = trailingslashit( $term_url ) . ( '' !== $folder ? trailingslashit( $folder ) : '' ) . basename( $file );
-
 		// get credentials, with the ID of the external source (e.g. to use the connection of its owner).
 		$credentials            = Taxonomy::get_instance()->get_entry( $term_id );
 		$credentials['term_id'] = $term_id;
+
+		// use an additional folder, if the file is from the own directory of another plugin and its name is in use.
+		$folder = $this->get_unique_export_folder( $attachment_id, basename( $file ), $folder, $export_obj, $term_id, $credentials );
+
+		// create the export path of this file.
+		$export_path = trailingslashit( $term_url ) . ( '' !== $folder ? trailingslashit( $folder ) : '' ) . basename( $file );
 
 		// get whether the file should be saved privately on this external source.
 		$private_file = $this->is_private_export( $term_id, $export_obj );
@@ -2872,12 +2936,17 @@ class Export extends Tools_Base {
 	/**
 	 * Delete the local files of exported files for images.
 	 *
-	 * @param array<string,mixed> $data The meta-data.
-	 * @param int                 $attachment_id The attachment ID.
+	 * @param mixed $data          The meta-data (other plugins could save other values than arrays).
+	 * @param int   $attachment_id The attachment ID.
 	 *
-	 * @return array<string,mixed>
+	 * @return mixed
 	 */
-	public function update_attachment_metadata( array $data, int $attachment_id ): array {
+	public function update_attachment_metadata( mixed $data, int $attachment_id ): mixed {
+		// bail if there are no metadata.
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
 		// do not remove the local files, while WordPress works with them (e.g. to create the sizes again).
 		$local_work_obj = Local_Work::get_instance();
 		if ( $local_work_obj->is_open( $attachment_id ) ) {
@@ -2888,7 +2957,7 @@ class Export extends Tools_Base {
 
 			// remove the local files and the sizes from the metadata, as their files are exported now.
 			$local_work_obj->close( $attachment_id, false );
-			if ( 1 !== absint( get_option( 'eml_export_do_not_delete_local_files' ) ) ) {
+			if ( ! Upload_Directories::get_instance()->are_local_files_kept( $attachment_id ) ) {
 				unset( $data['sizes'] );
 			}
 			return $data;
@@ -2917,8 +2986,8 @@ class Export extends Tools_Base {
 			return $data;
 		}
 
-		// bail if the deletion is prevented.
-		if ( 1 === absint( get_option( 'eml_export_do_not_delete_local_files' ) ) ) {
+		// bail if the deletion is prevented by the setting or as another plugin uses the local files.
+		if ( Upload_Directories::get_instance()->are_local_files_kept( $attachment_id ) ) {
 			return $data;
 		}
 
@@ -2957,6 +3026,40 @@ class Export extends Tools_Base {
 			$meta_data['file'] = $file;
 		}
 
+		// remove the sizes from the metadata, as their local files do not exist anymore after this request.
+		unset( $data['sizes'] );
+
+		// delete the local files of a new upload at the end of the request, as other plugins could still work with them,
+		// otherwise now.
+		if ( ! New_Uploads::get_instance()->delete_later( $attachment_id, $meta_data, $sizes, $file ) ) {
+			$this->delete_local_files_after_export( $attachment_id, $meta_data, $sizes, $file );
+		}
+
+		// return the metadata.
+		return $data;
+	}
+
+	/**
+	 * Delete the local files of an exported file.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int                 $attachment_id The attachment ID.
+	 * @param array<string,mixed> $meta_data     The metadata with the local sizes.
+	 * @param array<string,mixed> $sizes         The backup sizes.
+	 * @param string              $file          The path of the file, relative to the uploads directory.
+	 *
+	 * @return void
+	 */
+	public function delete_local_files_after_export( int $attachment_id, array $meta_data, array $sizes, string $file ): void {
+		// get the external file object.
+		$external_file_obj = Files::get_instance()->get_file( $attachment_id );
+
+		// bail if it is not an exported file anymore (e.g. deleted or restored in the meantime).
+		if ( ! $external_file_obj->is_valid() || 0 === absint( get_post_meta( $attachment_id, 'eml_exported_file', true ) ) ) {
+			return;
+		}
+
 		// log this event.
 		Log::get_instance()->create( __( 'Cleanup the attachment files starting.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2, $file );
 
@@ -2972,9 +3075,6 @@ class Export extends Tools_Base {
 		// delete the local files of the exported variants in other formats (e.g. WebP).
 		Variants::get_instance()->delete_local_files( $attachment_id );
 
-		// remove the sizes from the metadata, as their local files do not exist anymore.
-		unset( $data['sizes'] );
-
 		// get WP_Filesystem.
 		$wp_filesystem = Helper::get_wp_filesystem();
 
@@ -2986,7 +3086,7 @@ class Export extends Tools_Base {
 
 		// bail if path does not exist.
 		if ( ! $wp_filesystem->exists( $path ) ) {
-			return $data;
+			return;
 		}
 
 		// delete the original.
@@ -2994,9 +3094,6 @@ class Export extends Tools_Base {
 
 		// log this event.
 		Log::get_instance()->create( __( 'Cleanup the attachment files completed.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2, $file );
-
-		// return the metadata.
-		return $data;
 	}
 
 	/**
@@ -3235,7 +3332,8 @@ class Export extends Tools_Base {
 	 * As exported files are saved flat in the directory of each external source, the filename must be unique
 	 * for all exported files, not only for the actual upload directory (e.g. "2026/11").
 	 *
-	 * Does not run if export is not enabled OR no external sources are configured for export.
+	 * Does not run if export is not enabled OR no external sources are configured for export OR the directory is not used
+	 * for the media library (e.g. temporary files and the own directories of other plugins).
 	 *
 	 * @param string $filename The filename WordPress would use.
 	 * @param string $ext The extension of the file (incl. ".").
@@ -3246,6 +3344,11 @@ class Export extends Tools_Base {
 	public function check_for_exported_filenames( string $filename, string $ext, string $dir ): string {
 		// bail if export is disabled.
 		if ( 1 !== absint( get_option( 'eml_export' ) ) ) {
+			return $filename;
+		}
+
+		// bail if the directory is not used for the media library.
+		if ( ! Upload_Directories::get_instance()->is_media_directory( $dir ) ) {
 			return $filename;
 		}
 
@@ -3315,18 +3418,8 @@ class Export extends Tools_Base {
 		// get the base name without extension.
 		$base = ( '' !== $ext && str_ends_with( $filename, $ext ) ) ? substr( $filename, 0, -strlen( $ext ) ) : $filename;
 
-		// collect the names to check.
-		$names = array( $filename );
-
-		// add the variants WordPress uses for images.
-		$file_type = wp_check_filetype( $filename );
-		if ( is_string( $file_type['type'] ) && str_starts_with( $file_type['type'], 'image/' ) ) {
-			$names[] = $base . '-scaled' . $ext;
-			$names[] = $base . '-rotated' . $ext;
-		}
-
 		// check each name.
-		foreach ( $names as $name ) {
+		foreach ( $this->get_filename_variants( $filename, $base, $ext ) as $name ) {
 			// bail if this name is used by another file in the media library.
 			if ( $this->is_filename_used_in_media_library( $name, $dir ) ) {
 				return true;
@@ -3340,6 +3433,74 @@ class Export extends Tools_Base {
 
 		// return false as the name is not in use.
 		return false;
+	}
+
+	/**
+	 * Return the given filename with the variants WordPress uses for images.
+	 *
+	 * @param string $filename The filename.
+	 * @param string $base     The filename without its extension.
+	 * @param string $ext      The extension of the file (incl. ".").
+	 *
+	 * @return array<int,string>
+	 */
+	private function get_filename_variants( string $filename, string $base, string $ext ): array {
+		// collect the names.
+		$names = array( $filename );
+
+		// add the variants.
+		$file_type = wp_check_filetype( $filename );
+		if ( is_string( $file_type['type'] ) && str_starts_with( $file_type['type'], 'image/' ) ) {
+			$names[] = $base . '-scaled' . $ext;
+			$names[] = $base . '-rotated' . $ext;
+		}
+
+		// return the list.
+		return $names;
+	}
+
+	/**
+	 * Return the folder for a file from the own directory of another plugin on an external source.
+	 *
+	 * The names of these files are not checked during their upload. If one is already used on the external source, the
+	 * file gets its ID as additional folder, so its name and the names of its sizes stay unchanged.
+	 *
+	 * @param int                 $attachment_id The attachment ID.
+	 * @param string              $file_name     The name of the file.
+	 * @param string              $folder        The folder (empty for none).
+	 * @param Export_Base         $export_obj    The export object.
+	 * @param int                 $term_id       The ID of the external source.
+	 * @param array<string,mixed> $credentials   The credentials of the external source.
+	 *
+	 * @return string
+	 */
+	private function get_unique_export_folder( int $attachment_id, string $file_name, string $folder, Export_Base $export_obj, int $term_id, array $credentials ): string {
+		// bail if folders are not supported or the name has been checked during the upload.
+		if ( ! $export_obj->supports_folders() || ! Upload_Directories::get_instance()->is_in_foreign_directory( $attachment_id ) ) {
+			return $folder;
+		}
+
+		// get the name without the additions of WordPress for scaled and rotated images.
+		$ext  = pathinfo( $file_name, PATHINFO_EXTENSION );
+		$ext  = '' !== $ext ? '.' . $ext : '';
+		$base = (string) preg_replace( '/-(scaled|rotated)$/', '', '' !== $ext ? substr( $file_name, 0, -strlen( $ext ) ) : $file_name );
+
+		// create the target.
+		$target = array(
+			'export_obj'  => $export_obj,
+			'path'        => trailingslashit( (string) get_term_meta( $term_id, 'path', true ) ) . $folder,
+			'credentials' => $credentials,
+		);
+
+		// check the names.
+		foreach ( $this->get_filename_variants( $base . $ext, $base, $ext ) as $name ) {
+			if ( $this->is_filename_used_on_export_targets( $name, array( $target ) ) ) {
+				return ( '' !== $folder ? trailingslashit( $folder ) : '' ) . $attachment_id;
+			}
+		}
+
+		// return the folder unchanged.
+		return $folder;
 	}
 
 	/**
@@ -3554,6 +3715,29 @@ class Export extends Tools_Base {
 		 * @param int $term_id The term ID of the external source.
 		 */
 		return (bool) apply_filters( 'efml_export_private', $private, $term_id );
+	}
+
+	/**
+	 * Return whether exported files are saved without direct access on the given external source.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	public function is_private_export_source( int $term_id ): bool {
+		// get the service.
+		$listing_obj = $this->get_service_object_by_type( (string) get_term_meta( $term_id, 'type', true ) );
+
+		// bail if it does not support exports.
+		if ( ! $listing_obj instanceof Service_Base ) {
+			return false;
+		}
+		$export_obj = $listing_obj->get_export_object();
+
+		// return whether the files are private.
+		return $export_obj instanceof Export_Base && $this->is_private_export( $term_id, $export_obj );
 	}
 
 	/**

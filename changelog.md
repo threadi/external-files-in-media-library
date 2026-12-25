@@ -15,6 +15,8 @@
 
 ### Changed
 
+- Local files of uploads, which are exported right away, are deleted at the end of the request, so other plugins could still work with them (e.g. to send them via email)
+- Exported files in the own directories of other plugins (e.g. uploads of forms) keep their local files, as these plugins could have saved their URLs
 - Messages at the fields for missing URLs and missing confirmation of the copyrights in the import dialog
 - Wording of some texts
 
@@ -35,6 +37,11 @@
 - Fixed uploads of other plugins, which allow only specific file types (e.g. only images for avatars): CSV, XML and .gz files are not accepted there anymore
 - Fixed rejection of XML files, which are uploaded for the importers of other plugins
 - Fixed upload of files with the extension .gz, which are no gzip files, if the upload of .tar.gz is allowed
+- Fixed public export of files from directories, which deny direct access (e.g. protected downloads of shops): they are only exported to external sources, on which they are protected, too
+- Fixed changed names of files, which other plugins save in their own directories, and unnecessary requests of external sources for temporary files
+- Fixed possible fatal error, if another plugin saves invalid metadata for a file while the export is enabled
+- Fixed missing export of files, if an import removes the actions of WordPress for new files (e.g. WP All Import)
+- Fixed missing export of files, whose metadata are created later or never by another plugin
 
 ## [6.2.0] - 21.12.2026
 

@@ -9,6 +9,35 @@ Entwickler können eigene Plugins über den Hook `efml_supported_plugin_files` m
 
 Hier findest du, wie diese Plugins mit externen Dateien arbeiten.
 
+## Uploads und Importe anderer Plugins
+
+Formulare im Frontend, Massenimporte, Shops und andere Plugins können Dateien zu deiner Mediathek hinzufügen. Dieses
+Plugin verändert diese Uploads nicht. Ist der Export aktiviert, werden die Dateien wie deine eigenen Uploads exportiert,
+nach diesen Regeln:
+
+- **Dateien in den normalen Ordnern der Mediathek** (z. B. `uploads/2026/12`): Wird eine Datei sofort exportiert, bleiben
+  ihre lokalen Dateien bis zum Ende des Requests erhalten. So kann das andere Plugin sie z. B. noch per E-Mail versenden.
+- **Dateien im eigenen Verzeichnis eines Plugins** (z. B. `uploads/mein-formular`): Sie werden exportiert, ihre lokalen
+  Dateien bleiben aber erhalten, denn das Plugin könnte ihre URLs gespeichert haben, z. B. in den Einsendungen eines
+  Formulars. Ihre Namen werden nicht geändert. Gibt es in der externen Quelle schon eine Datei mit dem gleichen Namen,
+  wird die Datei dort in einem Ordner mit ihrer ID gespeichert.
+- **Dateien in geschützten Verzeichnissen**: Verbietet die `.htaccess` eines Verzeichnisses den direkten Zugriff (z. B.
+  für Downloads eines Shops), werden seine Dateien nur in externe Quellen mit
+  „[Direktzugriff beim Anbieter verhindern](private-files_de.md)“ exportiert, deren Dateien
+  [nicht jeder laden darf](file-access_de.md). Sonst bleiben sie lokale Dateien, die Mediathek zeigt ein Schloss bei
+  ihnen. Ein Schutz über die Konfiguration von nginx wird nicht erkannt, nutze dafür den Hook
+  `efml_export_is_protected_file`.
+- **Dateien ohne Metadaten**: Manche Plugins erzeugen die Metadaten und Größen einer Datei erst später. Der Export wartet
+  darauf, höchstens 15 Minuten.
+
+Hooks für Entwickler:
+
+- `efml_is_media_directory`: ob ein Verzeichnis zur Mediathek gehört, z. B. wenn deine Website ihre Dateien in eigene
+  Ordner sortiert.
+- `efml_export_keep_local_files`: ob die lokalen Dateien einer Datei nach ihrem Export erhalten bleiben.
+- `efml_export_is_protected_file`: ob der direkte Zugriff auf eine lokale Datei verboten ist.
+- `efml_export_delete_local_files_later`: mit `false` werden lokale Dateien direkt nach dem Export gelöscht.
+
 ## Umstieg von anderen Offload-Plugins
 
 ### Advanced Media Offloader

@@ -459,7 +459,7 @@ class Deletion {
 	 *
 	 * @return bool
 	 */
-	private function is_used_by_other_attachment( string $path, int $attachment_id ): bool {
+	public function is_used_by_other_attachment( string $path, int $attachment_id ): bool {
 		global $wpdb;
 
 		return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT `post_id` FROM %i WHERE `meta_key` = %s AND `meta_value` = %s AND `post_id` != %d LIMIT 1', $wpdb->postmeta, '_wp_attached_file', $path, $attachment_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery

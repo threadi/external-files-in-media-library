@@ -1802,6 +1802,47 @@ class MultisiteNetwork extends externalFilesTests {
 	}
 
 	/**
+	 * Test that new files of the central media library are handled in it at the end of a request of another website.
+	 *
+	 * @return void
+	 */
+	public function test_new_files_at_the_end_of_a_request_of_another_website(): void {
+		$this->enable_export_in_central();
+		$new_uploads = \ExternalFilesInMediaLibrary\ExternalFiles\New_Uploads::get_instance();
+		remove_filter( 'efml_export_delete_local_files_later', '__return_false' );
+
+		// add two files to the central media library: one is exported right away, the other one has no metadata.
+		switch_to_blog( $this->central );
+		$files = array();
+		$ids   = array();
+		foreach ( array( 'exported.pdf', 'waiting.pdf' ) as $name ) {
+			$upload  = wp_upload_bits( $name, null, (string) file_get_contents( UNIT_TESTS_DATA_PLUGIN_DIR . 'example.pdf' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$files[] = $upload['file'];
+			$id      = wp_insert_attachment( array( 'post_mime_type' => 'application/pdf', 'post_title' => $name, 'post_status' => 'inherit' ), $upload['file'] );
+			$new_uploads->add( $id );
+			$ids[] = $id;
+		}
+		$new_uploads->set_checked( $ids[0] );
+		$this->assertTrue( Export::get_instance()->export_file( $ids[0] ) );
+		$this->assertFileExists( $files[0] );
+		restore_current_blog();
+
+		// end the request in another website.
+		switch_to_blog( $this->site_a );
+		$new_uploads->finish();
+		$this->assertSame( $this->site_a, get_current_blog_id() );
+		restore_current_blog();
+
+		// check them in the central media library.
+		switch_to_blog( $this->central );
+		$this->assertFileDoesNotExist( $files[0] );
+		$this->assertFileExists( $files[1] );
+		$this->assertTrue( \ExternalFilesInMediaLibrary\ExternalFiles\Delayed_Uploads::get_instance()->is_waiting_for_metadata( $ids[1] ) );
+		wp_delete_file( $files[1] );
+		restore_current_blog();
+	}
+
+	/**
 	 * Return the content of the given file of a website, as its website loads it (e.g. for its proxy).
 	 *
 	 * @param int $blog_id       The website.

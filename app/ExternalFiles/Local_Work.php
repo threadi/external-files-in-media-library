@@ -1168,9 +1168,10 @@ class Local_Work {
 			return;
 		}
 
-		// get the files: the downloaded files and, if they have been exported, the new files.
+		// get the files: the downloaded files and, if they have been exported, the new files (not, if another plugin uses
+		// the local files, which existed before).
 		$files = $session['created'];
-		if ( $session['exported'] ) {
+		if ( $session['exported'] && ! Upload_Directories::get_instance()->are_files_of_other_plugin( $attachment_id ) ) {
 			$files = array_merge( $files, $session['sizes'] );
 			if ( $session['main_changed'] ) {
 				$files[] = $session['file'];
