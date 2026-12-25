@@ -17,6 +17,9 @@
 
 - Local files of uploads, which are exported right away, are deleted at the end of the request, so other plugins could still work with them (e.g. to send them via email)
 - Exported files in the own directories of other plugins (e.g. uploads of forms) keep their local files, as these plugins could have saved their URLs
+- "Import as real file" is available for all external files, e.g. also from Dropbox, FTP, ZIP files and Google Drive
+- Exported files are restored at their original path by "Import as real file", the dialog shows that their copy on the external source is deleted
+- The bulk action "Import as real file" shows how many files have been imported, skipped or could not be imported
 - Messages at the fields for missing URLs and missing confirmation of the copyrights in the import dialog
 - Wording of some texts
 
@@ -42,6 +45,9 @@
 - Fixed possible fatal error, if another plugin saves invalid metadata for a file while the export is enabled
 - Fixed missing export of files, if an import removes the actions of WordPress for new files (e.g. WP All Import)
 - Fixed missing export of files, whose metadata are created later or never by another plugin
+- Fixed remaining data of external sources at files, which have been imported as real files (e.g. synchronized files could not be deleted in the media library)
+- Fixed possible deletion of the local file of another media file, which uses the former path of an exported file, if the exported file is switched to local hosting
+- Fixed deletion of an exported file on its external source, if its local file got another name by switching it to local hosting
 
 ## [6.2.0] - 21.12.2026
 

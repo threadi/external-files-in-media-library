@@ -472,6 +472,19 @@ class Protocol extends Protocol_Base {
 	}
 
 	/**
+	 * Return whether files of this protocol could be imported as real files, which lose their external connection.
+	 *
+	 * Like for the hosting: only a website, which leaves its group, could save these files locally.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return bool
+	 */
+	public function can_be_real_file(): bool {
+		return $this->can_change_hosting();
+	}
+
+	/**
 	 * Return the title of this protocol object.
 	 *
 	 * @return string

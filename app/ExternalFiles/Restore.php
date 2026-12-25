@@ -487,6 +487,36 @@ class Restore {
 	}
 
 	/**
+	 * Return whether the given exported file could be restored at its original path: the path is known and not used by
+	 * another file in the media library.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return bool
+	 */
+	public function has_usable_paths( int $attachment_id ): bool {
+		// get the original paths.
+		$paths = $this->get_original_paths( $attachment_id );
+
+		// bail if they are unknown.
+		if ( '' === $paths['file'] ) {
+			return false;
+		}
+
+		// check whether one of them is used by another file.
+		foreach ( array_filter( $paths ) as $path ) {
+			if ( $this->is_path_used_by_other_file( $path, $attachment_id ) ) {
+				return false;
+			}
+		}
+
+		// return true as they could be used.
+		return true;
+	}
+
+	/**
 	 * Return the original paths of the given exported file relative to the uploads directory.
 	 *
 	 * "file" is the attached file (e.g. image-scaled.jpg), "original" its original image (e.g. image.jpg) or empty.
@@ -679,7 +709,7 @@ class Restore {
 	 *
 	 * @return void
 	 */
-	private function remove_connection( File $external_file_obj ): void {
+	public function remove_connection( File $external_file_obj ): void {
 		// get the ID.
 		$attachment_id = $external_file_obj->get_id();
 

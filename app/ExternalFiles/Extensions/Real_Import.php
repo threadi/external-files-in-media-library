@@ -12,12 +12,15 @@ defined( 'ABSPATH' ) || exit;
 
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
+use ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
+use ExternalFilesInMediaLibrary\ExternalFiles\Migrations;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Restore;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\ExternalFiles\SynchronizationDialog;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -459,7 +462,7 @@ class Real_Import extends Extension_Base {
 		);
 
 		// create the dialog.
-		$dialog = array(
+		$dialog          = array(
 			'className' => 'efml',
 			/* translators: %1$s will be replaced by the file name. */
 			'title'     => sprintf( __( 'Import %1$s as real file', 'external-files-in-media-library' ), $external_file_obj->get_title() ),
@@ -483,6 +486,7 @@ class Real_Import extends Extension_Base {
 				),
 			),
 		);
+		$dialog['texts'] = array_merge( $dialog['texts'], $this->get_hints( $external_file_obj ) );
 
 		?>
 		<li>
@@ -506,50 +510,108 @@ class Real_Import extends Extension_Base {
 			return false;
 		}
 
-		// switch to local if file is external and bail if it is run in an error.
-		if ( ! $external_file_obj->is_locally_saved() && ! $external_file_obj->switch_to_local() ) {
+		// get the data of the file, before its connection is removed.
+		$attachment_id = $external_file_obj->get_id();
+		$url           = $external_file_obj->get_url( true );
+		$restore_obj   = Restore::get_instance();
+
+		// restore an exported file at its original path and delete its copies on the external sources.
+		if ( $external_file_obj->is_exported() && $restore_obj->has_usable_paths( $attachment_id ) ) {
+			// bail if it could not be restored: it stays an exported file.
+			if ( ! $restore_obj->restore_file( $attachment_id, true ) ) {
+				return false;
+			}
+
+			// run the additional tasks (the connection of the file has been removed already).
+			$this->run_tasks( $external_file_obj );
+
+			// return true as the file has been restored.
+			return true;
+		}
+
+		// get the file from its external source, if it does not exist locally, and bail if this is not possible.
+		if ( ! $this->has_local_file( $external_file_obj ) && ! $external_file_obj->switch_to_local( true ) ) {
 			// log this event.
-			Log::get_instance()->create( __( 'File could not be converted to real local file as switching to local hosting failed.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'error' );
+			Log::get_instance()->create( __( 'File could not be converted to real local file as switching to local hosting failed.', 'external-files-in-media-library' ), $url, 'error' );
 
 			// do nothing more.
 			return false;
 		}
 
+		// run the additional tasks (e.g. to delete the copies of an exported file).
+		$this->run_tasks( $external_file_obj );
+
+		// remove the connection to the external source with all its settings (e.g. the markers of a synchronization,
+		// which would prevent the deletion of the file).
+		$restore_obj->remove_connection( $external_file_obj );
+
+		// log this event.
+		Log::get_instance()->create( __( 'File from external URL has been saved local.', 'external-files-in-media-library' ), $url, 'info', 2 );
+
+		// return true if import was successfully.
+		return true;
+	}
+
+	/**
+	 * Return whether the file of the given external file exists locally.
+	 *
+	 * @param File $external_file_obj The external file object.
+	 *
+	 * @return bool
+	 */
+	private function has_local_file( File $external_file_obj ): bool {
+		// bail if it is not saved locally.
+		if ( ! $external_file_obj->is_locally_saved() ) {
+			return false;
+		}
+
+		// check the file.
+		$file = get_attached_file( $external_file_obj->get_id(), true );
+		return is_string( $file ) && ! wp_is_stream( $file ) && is_file( $file );
+	}
+
+	/**
+	 * Run the additional tasks for a file, which is saved as real file.
+	 *
+	 * @param File $external_file_obj The external file object.
+	 *
+	 * @return void
+	 */
+	private function run_tasks( File $external_file_obj ): void {
 		/**
 		 * Run additional tasks to save an external file as local file.
+		 *
+		 * For exported files, which have been restored at their original path (since 6.3.0), it runs after the
+		 * connection to the external source has been removed.
 		 *
 		 * @since 5.0.0 Available since 5.0.0.
 		 * @param File $external_file_obj The external file object.
 		 */
 		do_action( 'efml_real_import_local', $external_file_obj );
+	}
 
-		// remove the URL from file settings.
-		$external_file_obj->remove_url();
+	/**
+	 * Return the hints about the consequences for the given file, which are shown before it is imported as real file.
+	 *
+	 * @param File $external_file_obj The external file object.
+	 *
+	 * @return array<int,string>
+	 */
+	private function get_hints( File $external_file_obj ): array {
+		$hints = array();
 
-		// remove availability.
-		$external_file_obj->remove_availability();
+		// the copies of exported files are deleted.
+		if ( $external_file_obj->is_exported() ) {
+			$hints[] = '<p>' . __( 'The file has been exported. It is restored as local file and <strong>its copy on the external source is deleted</strong>.', 'external-files-in-media-library' ) . '</p>';
+		}
 
-		// remove the locally saved marker.
-		$external_file_obj->remove_local_saved();
+		// the rules for the access are only used for external files.
+		if ( Access_Rules::get_instance()->is_restricted( $external_file_obj->get_id() ) ) {
+			$hints[] = '<p>' . __( 'Only certain users can load this file at the moment. <strong>Afterwards everyone can load it</strong> via its URL.', 'external-files-in-media-library' ) . '</p>';
+		}
 
-		// remove the private marker.
-		$external_file_obj->remove_private();
-
-		// remove the credentials.
-		$external_file_obj->remove_fields();
-
-		// clear the cache.
-		$external_file_obj->delete_cache();
-		$external_file_obj->delete_thumbs();
-
-		// remove the import date.
-		$external_file_obj->remove_date();
-
-		// log this event.
-		Log::get_instance()->create( __( 'File from external URL has been saved local.', 'external-files-in-media-library' ), $external_file_obj->get_url( true ), 'info', 2 );
-
-		// return true if import was successfully.
-		return true;
+		// return the list.
+		return $hints;
 	}
 
 	/**
@@ -592,7 +654,7 @@ class Real_Import extends Extension_Base {
 		$transient_obj = Transients::get_instance()->add();
 		$transient_obj->set_name( 'eml_real_import' );
 		if ( $this->import_local( $external_file_obj ) ) {
-			$transient_obj->set_message( '<strong>' . __( 'The file has been imported.', 'external-files-in-media-library' ) . '</strong> ' . __( 'It is are now stored in the media library without any external connection.', 'external-files-in-media-library' ) );
+			$transient_obj->set_message( '<strong>' . __( 'The file has been imported.', 'external-files-in-media-library' ) . '</strong> ' . __( 'It is now stored in the media library without any external connection.', 'external-files-in-media-library' ) );
 			$transient_obj->set_type( 'success' );
 		} else {
 			if ( current_user_can( 'manage_options' ) ) {
@@ -656,22 +718,86 @@ class Real_Import extends Extension_Base {
 			return $sendback;
 		}
 
+		// count the results.
+		$imported = 0;
+		$skipped  = 0;
+		$failed   = 0;
+
 		// check the files and change its state.
 		foreach ( $items as $attachment_id ) {
 			// bail if the user is not allowed to edit this file.
 			if ( ! current_user_can( 'edit_post', absint( $attachment_id ) ) ) {
+				++$skipped;
 				continue;
 			}
 
 			// get external file object for this attachment.
 			$external_file_obj = Files::get_instance()->get_file( absint( $attachment_id ) );
 
+			// bail if this file could not be imported (e.g. as it is a local file already).
+			if ( ! $this->can_be_imported( $external_file_obj ) ) {
+				++$skipped;
+				continue;
+			}
+
 			// change it.
-			$this->import_local( $external_file_obj );
+			if ( $this->import_local( $external_file_obj ) ) {
+				++$imported;
+			} else {
+				++$failed;
+			}
 		}
+
+		// show the result.
+		$this->show_bulk_result( $imported, $skipped, $failed );
 
 		// return the given value.
 		return $sendback;
+	}
+
+	/**
+	 * Show the result of the bulk action.
+	 *
+	 * @param int $imported The number of files, which have been imported as real files.
+	 * @param int $skipped  The number of files, which could not be imported as real files at all.
+	 * @param int $failed   The number of files, whose import has failed.
+	 *
+	 * @return void
+	 */
+	private function show_bulk_result( int $imported, int $skipped, int $failed ): void {
+		// collect the messages.
+		$messages = array();
+		if ( $imported > 0 ) {
+			/* translators: %1$d will be replaced by a number. */
+			$messages[] = '<strong>' . sprintf( _n( '%1$d file has been imported as real file.', '%1$d files have been imported as real files.', $imported, 'external-files-in-media-library' ), $imported ) . '</strong>';
+		}
+		if ( $skipped > 0 ) {
+			/* translators: %1$d will be replaced by a number. */
+			$messages[] = sprintf( _n( '%1$d file has been skipped, as it is no external file or could not be changed.', '%1$d files have been skipped, as they are no external files or could not be changed.', $skipped, 'external-files-in-media-library' ), $skipped );
+		}
+		if ( $failed > 0 ) {
+			/* translators: %1$d will be replaced by a number. */
+			$message = '<strong>' . sprintf( _n( '%1$d file could not be imported.', '%1$d files could not be imported.', $failed, 'external-files-in-media-library' ), $failed ) . '</strong> ';
+			if ( current_user_can( 'manage_options' ) ) {
+				/* translators: %1$s will be replaced by a URL. */
+				$message .= sprintf( __( 'Check <a href="%1$s">the log</a> to see what happened.', 'external-files-in-media-library' ), Settings::get_instance()->get_url( 'eml_logs' ) );
+			} else {
+				$message .= __( 'Talk to your project administration about this.', 'external-files-in-media-library' );
+			}
+			$messages[] = $message;
+		}
+
+		// bail if there is nothing to show.
+		if ( empty( $messages ) ) {
+			return;
+		}
+
+		// show them.
+		$transient_obj = Transients::get_instance()->add();
+		$transient_obj->set_name( 'eml_real_import' );
+		$transient_obj->set_message( implode( ' ', $messages ) );
+		$transient_obj->set_type( 0 === $imported || $failed > 0 ? 'error' : 'success' );
+		$transient_obj->save();
 	}
 
 	/**
@@ -898,11 +1024,11 @@ class Real_Import extends Extension_Base {
 		);
 
 		// create the dialog.
-		$dialog = array(
+		$dialog          = array(
 			'className' => 'efml',
 			'title'     => __( 'Import external file', 'external-files-in-media-library' ),
 			'texts'     => array(
-				'<p><strong>' . __( 'Do you real want to import this external file as real file in media library?', 'external-files-in-media-library' ) . '</strong></p>',
+				'<p><strong>' . __( 'Do you really want to import this external file as real file in media library?', 'external-files-in-media-library' ) . '</strong></p>',
 				'<p>' . __( 'The file will then exist in the media library like any other local file. It will no longer have an external connection.', 'external-files-in-media-library' ) . '</p>',
 			),
 			'buttons'   => array(
@@ -918,6 +1044,7 @@ class Real_Import extends Extension_Base {
 				),
 			),
 		);
+		$dialog['texts'] = array_merge( $dialog['texts'], $this->get_hints( $external_file_obj ) );
 
 		// add the option.
 		$actions['eml-real-import-file'] = '<a href="' . esc_url( $url ) . '" class="easy-dialog-for-wordpress" data-dialog="' . esc_attr( Helper::get_json( $dialog ) ) . '">' . __( 'Import as real file', 'external-files-in-media-library' ) . '</a>';
@@ -971,16 +1098,23 @@ class Real_Import extends Extension_Base {
 			return false;
 		}
 
-		// get the protocol handler.
-		$protocol_handler_obj = $external_file_obj->get_protocol_handler_obj();
-
-		// bail if protocol could not be loaded.
-		if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
+		// bail if this file has been taken over from another offload plugin, as it still has its local files, which are
+		// used again after its migration has been reverted.
+		if ( is_array( get_post_meta( $external_file_obj->get_id(), Migrations::BACKUP_META, true ) ) ) {
 			return false;
 		}
 
-		// bail if the used protocol does not support hosting changes.
-		if ( ! $protocol_handler_obj->can_change_hosting() ) {
+		// get the protocol handler.
+		$protocol_handler_obj = $external_file_obj->get_protocol_handler_obj();
+
+		// if the protocol could not be loaded (e.g. as its extension is not active), only files, which exist locally,
+		// could be imported.
+		if ( ! $protocol_handler_obj instanceof Protocol_Base ) {
+			return $this->has_local_file( $external_file_obj );
+		}
+
+		// bail if files of the used protocol could not be real files.
+		if ( ! $protocol_handler_obj->can_be_real_file() ) {
 			return false;
 		}
 

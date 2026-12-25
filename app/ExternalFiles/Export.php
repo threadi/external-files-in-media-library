@@ -2133,6 +2133,13 @@ class Export extends Tools_Base {
 			return;
 		}
 
+		// use the name of the exported file, if the file has been switched to local hosting in the meantime: its local
+		// file could have another name now, which could be the name of another file on the external source.
+		$export_name = get_post_meta( $attachment_id, 'efml_export_filename', true );
+		if ( ! $external_file_obj->is_exported() && is_string( $export_name ) && '' !== $export_name ) {
+			$file = $export_name;
+		}
+
 		// delete the files on each external source the file has been exported to, independent of whether the export
 		// is enabled for it: files, which could not be deleted now, are deleted later via the queue.
 		$successfully_deleted = true;
@@ -4589,6 +4596,10 @@ class Export extends Tools_Base {
 	 */
 	public function prevent_export_checks_on_local_switch(): void {
 		remove_filter( 'wp_generate_attachment_metadata', array( $this, 'export_file_by_upload' ), 20 );
+
+		// do not delete local files like after an export: the former local path of an exported file could be used by the
+		// new local file or by another file now.
+		remove_filter( 'wp_update_attachment_metadata', array( $this, 'update_attachment_metadata' ) );
 	}
 
 	/**
@@ -4599,6 +4610,9 @@ class Export extends Tools_Base {
 	public function allow_export_checks_after_local_switch(): void {
 		if ( false === has_filter( 'wp_generate_attachment_metadata', array( $this, 'export_file_by_upload' ) ) ) {
 			add_filter( 'wp_generate_attachment_metadata', array( $this, 'export_file_by_upload' ), 20, 2 );
+		}
+		if ( false === has_filter( 'wp_update_attachment_metadata', array( $this, 'update_attachment_metadata' ) ) ) {
+			add_filter( 'wp_update_attachment_metadata', array( $this, 'update_attachment_metadata' ), 10, 2 );
 		}
 	}
 

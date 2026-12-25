@@ -1008,9 +1008,12 @@ class File {
 	 * 3. Copy the settings of the newly uploaded file in media library to the target file.
 	 * 4. Set attributes on target file to match as local saved external URL.
 	 *
+	 * @param bool $for_real_import True, if the file loses its external connection afterward (since 6.3.0): this is also
+	 *                              possible for files, whose hosting could not be changed.
+	 *
 	 * @return bool
 	 */
-	public function switch_to_local(): bool {
+	public function switch_to_local( bool $for_real_import = false ): bool {
 		// embed the files of WordPress for media_handle_sideload(): they are only loaded in the backend, not in REST,
 		// cron or WP CLI requests.
 		require_once ABSPATH . 'wp-admin/includes/image.php'; // @phpstan-ignore requireOnce.fileNotFound
@@ -1032,8 +1035,8 @@ class File {
 			return false;
 		}
 
-		// bail if protocol does not support external hosting.
-		if ( ! $protocol_handler_obj->can_change_hosting() ) {
+		// bail if protocol does not support external hosting (not relevant, if the file loses its external connection).
+		if ( ! ( $for_real_import ? $protocol_handler_obj->can_be_real_file() : $protocol_handler_obj->can_change_hosting() ) ) {
 			// log this event.
 			Log::get_instance()->create( __( 'Files from this service must remain saved external.', 'external-files-in-media-library' ), $this->get_url( true ), 'error' );
 

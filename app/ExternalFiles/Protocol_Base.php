@@ -946,6 +946,20 @@ class Protocol_Base {
 	}
 
 	/**
+	 * Return whether files of this protocol could be imported as real files, which lose their external connection.
+	 *
+	 * This is independent of the change of their hosting: e.g. files, which must always be saved locally, could not be
+	 * switched to external hosting, but they could be used as real files.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return bool
+	 */
+	public function can_be_real_file(): bool {
+		return true;
+	}
+
+	/**
 	 * Return whether this protocol is available in this hosting.
 	 *
 	 * This depends on the hosting, e.g., if necessary libraries are available.

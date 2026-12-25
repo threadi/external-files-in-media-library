@@ -84,6 +84,21 @@ class New_Uploads {
 	 */
 	public function init(): void {
 		add_action( 'shutdown', array( $this, 'finish' ), 900, 0 );
+		add_action( 'efml_switch_to_local_after', array( $this, 'forget' ) );
+	}
+
+	/**
+	 * Forget a file: it is no new upload, but an external file, which has been saved locally (its path is saved like for
+	 * a new file). Without this it would be exported later, if it is imported as real file.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 *
+	 * @return void
+	 */
+	public function forget( int $attachment_id ): void {
+		unset( $this->files[ get_current_blog_id() ][ $attachment_id ] );
 	}
 
 	/**

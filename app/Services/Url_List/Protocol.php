@@ -158,6 +158,19 @@ class Protocol extends Protocol_Base {
 	}
 
 	/**
+	 * Return whether files of this protocol could be imported as real files, which lose their external connection.
+	 *
+	 * Lists are no files: their files are handled by their own protocols.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return bool
+	 */
+	public function can_be_real_file(): bool {
+		return false;
+	}
+
+	/**
 	 * Return whether this URL could be checked for availability.
 	 *
 	 * @return bool
