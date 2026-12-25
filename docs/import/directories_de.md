@@ -48,6 +48,35 @@ Synchronisierung stattdessen alle Dateien ihrer externen Quelle in einem Request
 wenigen Dateien oder wenn das Zeitlimit deines Hostings hoch genug ist: sonst wird der Request abgebrochen und die
 Synchronisierung bleibt unvollständig. Per WP CLI haben Synchronisierungen kein Zeitlimit.
 
+## Geänderte Dateien bei der Synchronisierung
+
+Wurde eine Datei auf ihrer externen Quelle geändert, aktualisiert die nächste Synchronisierung sie in deiner Mediathek.
+Um das zu ändern, aktiviere die Option „Umgang mit geänderten Dateien“ in den Einstellungen unter „Synchronisierung“.
+Dann kannst du global und für jede externe Quelle in der Konfiguration ihrer Synchronisierung wählen:
+
+* **Vorhandene Datei überschreiben:** der Standard, wie ohne diese Option.
+* **Vorhandene Datei behalten:** Die Änderung wird ignoriert.
+* **Behalten und Änderung protokollieren:** Jede Änderung wird einmal protokolliert.
+* **Behalten bis zur Bestätigung:** Jede Änderung wird einmal protokolliert und das Widget
+  im Dashboard zeigt, wie viele Dateien warten, wenn die externe Quelle automatisch synchronisiert wird. Bestätige die
+  Änderungen in der Vorschau einer manuellen Synchronisierung. Sie wird für diese externen Quellen immer gezeigt, auch
+  wenn die Vorschau deaktiviert ist, aber nur Rollen, die sie sehen dürfen.
+
+Bitte beachte:
+
+* Neue und entfernte Dateien werden wie bisher behandelt.
+* In der Vorschau einer manuellen Synchronisierung gilt deine Auswahl. Mit einer der beiden „Behalten“-Optionen ohne
+  Bestätigung sind geänderte Dateien dort nicht vorausgewählt.
+* Nur lokal gespeicherte Dateien können wirklich behalten werden (z. B. von Dropbox, SFTP und aus lokalen
+  Verzeichnissen). Bei allen anderen nutzt deine Website die Datei auf der externen Quelle: Nur ihre Daten in der
+  Mediathek (z. B. ihre Maße) bleiben unverändert.
+* Die Option gibt es nur für externe Quellen, die eine Liste ihrer Dateien liefern.
+* Eine lokal gespeicherte Datei behält beim Überschreiben ihren Namen und ihre URL. Dateien, die nur auf deiner Website
+  geändert wurden (z. B. durch einen Bildoptimierer), werden erst überschrieben, wenn sie sich auf der externen Quelle
+  ändern. Die bisherigen Größen eines Bildes bleiben erhalten, da sie in deinen Inhalten verwendet sein könnten.
+* Vor Version 6.3.0 wurden lokal gespeicherte Dateien nicht aktualisiert. Um sie neu zu laden, wähle in der Vorschau
+  „Unveränderte Dateien erneut laden“.
+
 ## Unterverzeichnisse bei der Synchronisierung
 
 Jeder Dienst hat einen eigenen Standard, ob die Dateien von Unterverzeichnissen synchronisiert werden:

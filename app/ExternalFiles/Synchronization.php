@@ -17,6 +17,7 @@ use easySettingsForWordPress\Fields\MultiSelect;
 use easySettingsForWordPress\Fields\Select;
 use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Section;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Changed_Files;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Sources_DataView;
@@ -29,6 +30,7 @@ use ExternalFilesInMediaLibrary\Plugin\Schedules_Base;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Services;
+use WP_Error;
 use WP_Post;
 use WP_Query;
 use WP_Term;
@@ -87,6 +89,13 @@ class Synchronization extends Tools_Base {
 	 * @since 6.2.0 Available since 6.2.0.
 	 */
 	public const STARTED_META = 'efml_sync_started';
+
+	/**
+	 * Name of the post meta with the hash of the file on the external source, from which the local file has been created.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const HASH_META = 'efml_sync_hash';
 
 	/**
 	 * Prefix of the option, which locks the start of a synchronization of an external source (with its ID).
@@ -645,12 +654,13 @@ class Synchronization extends Tools_Base {
 	public function get_sync_now_dialog( Service_Base $listing_obj, int $term_id ): array {
 		// use only the confirmation, if the user could not use the preview.
 		$preview_obj = Sync_Preview::get_instance();
-		if ( ! $preview_obj->is_available() ) {
-			return $this->get_confirm_dialog( $listing_obj, $term_id );
+		if ( ! $preview_obj->is_available( $term_id ) ) {
+			$hint = Sync_Changed_Files::get_instance()->is_confirmation_required( $term_id ) ? '<p>' . esc_html__( 'Changed files are not updated, as they must be confirmed by a user, who is allowed to see the preview.', 'external-files-in-media-library' ) . '</p>' : '';
+			return $this->get_confirm_dialog( $listing_obj, $term_id, $hint );
 		}
 
 		// load the preview, if the user has not hidden it.
-		if ( ! $preview_obj->is_hidden_by_user() ) {
+		if ( ! $preview_obj->is_hidden_by_user( $term_id ) ) {
 			return $preview_obj->get_loading_dialog( $listing_obj, $term_id );
 		}
 
@@ -2008,6 +2018,140 @@ class Synchronization extends Tools_Base {
 		} else {
 			delete_post_meta( $external_file_obj->get_id(), Sync_Preview::STATE_META );
 		}
+
+		// forget a change, which has not been adopted before.
+		delete_post_meta( $external_file_obj->get_id(), Sync_Changed_Files::CHANGE_META );
+	}
+
+	/**
+	 * Return the hash of the loaded file, if a synchronization is running.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param array<string,mixed> $file_data The data of the loaded file.
+	 *
+	 * @return string Empty, if no synchronization is running or the file is not loaded.
+	 */
+	public function get_hash( array $file_data ): string {
+		$file = $file_data['tmp-file'] ?? '';
+		return $this->hooks_term_id > 0 && is_string( $file ) && is_file( $file ) ? (string) md5_file( $file ) : '';
+	}
+
+	/**
+	 * Replace the local file of an already synchronized file with the loaded one, if it has been changed on the
+	 * external source. Its name and URL are not changed.
+	 *
+	 * A local file, which has only been changed on this website (e.g. by an image optimizer), is kept.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int                 $attachment_id The ID of the file.
+	 * @param array<string,mixed> $file_data     The data of the loaded file.
+	 * @param string              $hash          The hash of the loaded file.
+	 *
+	 * @return int|WP_Error The ID of the file or the error, if it could not be replaced.
+	 */
+	public function update_local_file( int $attachment_id, array $file_data, string $hash ): int|WP_Error {
+		// get the original of the local file.
+		$file = wp_get_original_image_path( $attachment_id, true );
+		if ( ! $file ) {
+			$file = get_attached_file( $attachment_id, true );
+		}
+
+		// bail if there is nothing to replace.
+		if ( '' === $hash || ! $file || ! is_file( $file ) || ! Files::get_instance()->get_file( $attachment_id )->is_locally_saved() ) {
+			return $attachment_id;
+		}
+
+		// bail if the file has not been changed on the external source.
+		if ( ! $this->is_local_file_outdated( $attachment_id, $file_data, $hash ) || md5_file( $file ) === $hash ) {
+			return $attachment_id;
+		}
+
+		// save the loaded file with the checks of WordPress at the same place.
+		$set_directory = static function ( array $directory ) use ( $file ): array {
+			$directory['path'] = dirname( $file );
+			return $directory;
+		};
+		$set_name      = static function () use ( $file ): string {
+			return wp_basename( $file );
+		};
+		$upload        = array(
+			'name'     => wp_basename( $file ),
+			'type'     => (string) $file_data['mime-type'],
+			'tmp_name' => (string) $file_data['tmp-file'],
+			'error'    => 0,
+			'size'     => absint( $file_data['filesize'] ),
+		);
+		add_filter( 'upload_dir', $set_directory, PHP_INT_MAX );
+		add_filter( 'wp_unique_filename', $set_name, PHP_INT_MAX );
+		try {
+			$result = wp_handle_sideload( $upload, array( 'test_form' => false ) );
+		} finally {
+			remove_filter( 'upload_dir', $set_directory, PHP_INT_MAX );
+			remove_filter( 'wp_unique_filename', $set_name, PHP_INT_MAX );
+		}
+
+		// bail on errors: the existing file is kept.
+		if ( isset( $result['error'] ) ) {
+			return new WP_Error( 'upload_error', (string) $result['error'] );
+		}
+
+		// keep the former sizes of an image, as they could be used in contents: they are deleted together with the file.
+		$metadata = wp_get_attachment_metadata( $attachment_id, true );
+		$sizes    = is_array( $metadata ) && ! empty( $metadata['sizes'] ) ? $metadata['sizes'] : array();
+		$file     = $result['file'];
+		update_attached_file( $attachment_id, $file );
+		$metadata = wp_generate_attachment_metadata( $attachment_id, $file );
+		wp_update_attachment_metadata( $attachment_id, $metadata );
+		$used_files = array_column( is_array( $metadata['sizes'] ?? null ) ? $metadata['sizes'] : array(), 'file' );
+		$backups    = get_post_meta( $attachment_id, '_wp_attachment_backup_sizes', true );
+		$backups    = is_array( $backups ) ? $backups : array();
+		foreach ( $sizes as $name => $size ) {
+			if ( ! empty( $size['file'] ) && ! in_array( $size['file'], array_merge( $used_files, array_column( $backups, 'file' ) ), true ) ) {
+				$backups[ $name . '-' . substr( $hash, 0, 12 ) ] = $size;
+			}
+		}
+		if ( ! empty( $backups ) ) {
+			update_post_meta( $attachment_id, '_wp_attachment_backup_sizes', $backups );
+		}
+
+		// log this event.
+		Log::get_instance()->create( __( 'The local file has been replaced by the changed file of the external source.', 'external-files-in-media-library' ), (string) $file_data['url'], 'success', 1 );
+
+		// return the ID.
+		return $attachment_id;
+	}
+
+	/**
+	 * Return whether the file on the external source has been changed since the local file has been created from it.
+	 *
+	 * @param int                 $attachment_id The ID of the file.
+	 * @param array<string,mixed> $file_data     The data of the loaded file.
+	 * @param string              $hash          The hash of the loaded file.
+	 *
+	 * @return bool
+	 */
+	private function is_local_file_outdated( int $attachment_id, array $file_data, string $hash ): bool {
+		// the user wants to load all files again.
+		$selection = Sync_Preview::get_instance()->get_running_selection( $this->hooks_term_id );
+		if ( ! is_null( $selection ) && in_array( 'unchanged', $selection['changes'], true ) ) {
+			return true;
+		}
+
+		// compare it with the file of the last synchronization.
+		$saved_hash = (string) get_post_meta( $attachment_id, self::HASH_META, true );
+		if ( '' !== $saved_hash ) {
+			return $saved_hash !== $hash;
+		}
+
+		// files, which have been synchronized before version 6.3.0, have no hash: use their time.
+		$synced_time = absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) );
+		$time        = absint( explode( '|', $this->file_state )[1] ?? 0 );
+		if ( 0 === $time ) {
+			$time = absint( $file_data['last-modified'] ?? 0 );
+		}
+		return $synced_time > 0 && $time > $synced_time;
 	}
 
 	/**

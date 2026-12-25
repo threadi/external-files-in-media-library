@@ -14,7 +14,9 @@ use easyDirectoryListingForWordPress\Directory_Listings;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Changed_Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
+use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use WP_Term;
@@ -278,6 +280,19 @@ class Dashboard {
 				'url'   => Directory_Listing::get_instance()->get_listing_url(),
 				'label' => __( 'Check external sources', 'external-files-in-media-library' ),
 			);
+		}
+
+		// changed files, which wait for the confirmation of a user.
+		foreach ( $sync_terms as $term ) {
+			$count = Sync_Preview::get_instance()->is_available( $term->term_id ) ? Sync_Changed_Files::get_instance()->count_unconfirmed( $term->term_id ) : 0;
+			if ( $count > 0 ) {
+				$problems[] = array(
+					/* translators: %1$s will be replaced by a number, %2$s by the name of an external source. */
+					'text'  => sprintf( _n( '%1$s changed file of %2$s must be confirmed.', '%1$s changed files of %2$s must be confirmed.', $count, 'external-files-in-media-library' ), number_format_i18n( $count ), '<em>' . esc_html( $term->name ) . '</em>' ),
+					'url'   => Directory_Listing::get_instance()->get_listing_url(),
+					'label' => __( 'Synchronize manually', 'external-files-in-media-library' ),
+				);
+			}
 		}
 
 		// the files of all users are only relevant for users, who could edit them.

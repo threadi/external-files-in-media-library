@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use easyDirectoryListingForWordPress\Directory_Listings;
 use easyDirectoryListingForWordPress\Taxonomy;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Changed_Files;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
@@ -177,11 +178,13 @@ class Sync_Preview extends Tools_Base {
 	 *
 	 * @since 6.3.0 Available since 6.3.0.
 	 *
+	 * @param int $term_id The ID of the external source, which should be synchronized (0 for any).
+	 *
 	 * @return bool
 	 */
-	public function is_available(): bool {
-		// bail if it is disabled in the settings or the user could not synchronize.
-		if ( 1 !== absint( get_option( self::OPTION, 1 ) ) || ! current_user_can( 'efml_cap_tools_sync' ) ) {
+	public function is_available( int $term_id = 0 ): bool {
+		// bail if it is disabled in the settings (except it is needed to confirm changes) or the user could not synchronize.
+		if ( ( 1 !== absint( get_option( self::OPTION, 1 ) ) && ! Sync_Changed_Files::get_instance()->is_confirmation_required( $term_id ) ) || ! current_user_can( 'efml_cap_tools_sync' ) ) {
 			return false;
 		}
 
@@ -193,14 +196,16 @@ class Sync_Preview extends Tools_Base {
 	}
 
 	/**
-	 * Return whether the actual user has hidden the preview.
+	 * Return whether the actual user has hidden the preview (not possible, if it is needed to confirm changes).
 	 *
 	 * @since 6.3.0 Available since 6.3.0.
 	 *
+	 * @param int $term_id The ID of the external source, which should be synchronized (0 for any).
+	 *
 	 * @return bool
 	 */
-	public function is_hidden_by_user(): bool {
-		return 1 === absint( get_user_meta( get_current_user_id(), self::USER_META, true ) );
+	public function is_hidden_by_user( int $term_id = 0 ): bool {
+		return ! Sync_Changed_Files::get_instance()->is_confirmation_required( $term_id ) && 1 === absint( get_user_meta( get_current_user_id(), self::USER_META, true ) );
 	}
 
 	/**
@@ -263,7 +268,7 @@ class Sync_Preview extends Tools_Base {
 
 		// bail if the user could not use the preview or the external source.
 		$term_id = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
-		if ( ! $this->is_available() || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
+		if ( ! $this->is_available( $term_id ) || ! Directory_Listing::get_instance()->is_source_allowed_for_current_user( $term_id ) ) {
 			wp_send_json_error( null, 403 );
 		}
 
@@ -337,7 +342,7 @@ class Sync_Preview extends Tools_Base {
 		$term_id     = absint( Request::get( INPUT_POST, 'term', FILTER_SANITIZE_NUMBER_INT ) );
 
 		// use the simple confirmation, if the user has hidden the preview since the page has been loaded.
-		if ( $this->is_hidden_by_user() ) {
+		if ( $this->is_hidden_by_user( $term_id ) ) {
 			wp_send_json_success( array( 'dialog' => array( 'detail' => Synchronization::get_instance()->get_sync_now_dialog( $listing_obj, $term_id ) ) ) );
 		}
 
@@ -654,9 +659,10 @@ class Sync_Preview extends Tools_Base {
 	 * @param array<int,array<string,mixed>> $files   The files from the external source.
 	 * @param int                            $term_id The ID of the external source.
 	 *
-	 * @return array<int,array{change: string, id: int, keep: array<int,int>, reason: string}> The result for each file: the change
+	 * @return array<int,array{change: string, id: int, keep: array<int,int>, reason: string, first: bool}> The result for each file: the change
 	 *         ("new", "update", "unchanged", "error" or empty, if it is not synchronized), the ID of the existing file,
-	 *         the IDs of all existing files with this URL, if they are kept, and the reason of an error.
+	 *         the IDs of all existing files with this URL, if they are kept, the reason of an error and whether an
+	 *         existing file is synchronized for the first time with this external source.
 	 */
 	private function compare( array $files, int $term_id ): array {
 		$existing = $this->get_existing_files( $files );
@@ -682,6 +688,7 @@ class Sync_Preview extends Tools_Base {
 				'id'     => $attachment_id,
 				'keep'   => array(),
 				'reason' => '',
+				'first'  => false,
 			);
 
 			// files, which have been exported to this external source, are not synchronized.
@@ -738,7 +745,8 @@ class Sync_Preview extends Tools_Base {
 
 			// compare it with the existing file.
 			$result['keep']    = $attachment_ids;
-			$result['change']  = $this->is_changed( $attachment_id, $file, $term_id ) ? 'update' : 'unchanged';
+			$result['first']   = ! $this->is_synchronized( $attachment_id, $term_id );
+			$result['change']  = $result['first'] || $this->is_changed( $attachment_id, $file ) ? 'update' : 'unchanged';
 			$results[ $index ] = $result;
 		}
 
@@ -806,21 +814,26 @@ class Sync_Preview extends Tools_Base {
 	}
 
 	/**
+	 * Return whether the given file belongs to the external source and has already been synchronized.
+	 *
+	 * @param int $attachment_id The ID of the existing file.
+	 * @param int $term_id       The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	private function is_synchronized( int $attachment_id, int $term_id ): bool {
+		return absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) ) > 0 && has_term( $term_id, Taxonomy::get_instance()->get_name(), $attachment_id );
+	}
+
+	/**
 	 * Return whether the given file has been changed since its last synchronization.
 	 *
 	 * @param int                 $attachment_id The ID of the existing file.
 	 * @param array<string,mixed> $file          The file from the external source.
-	 * @param int                 $term_id       The ID of the external source.
 	 *
 	 * @return bool
 	 */
-	private function is_changed( int $attachment_id, array $file, int $term_id ): bool {
-		// it has been changed, if it does not belong to this external source yet or has never been synchronized.
-		$synced_time = absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) );
-		if ( 0 === $synced_time || ! has_term( $term_id, Taxonomy::get_instance()->get_name(), $attachment_id ) ) {
-			return true;
-		}
-
+	private function is_changed( int $attachment_id, array $file ): bool {
 		// without any data it could not be compared, so it is updated.
 		$state = $this->get_state( $file );
 		if ( '' === $state ) {
@@ -834,9 +847,10 @@ class Sync_Preview extends Tools_Base {
 		}
 
 		// files, which have been synchronized before version 6.3.0, have no saved state: use their size and time.
-		$metadata   = wp_get_attachment_metadata( $attachment_id, true );
-		$saved_size = is_array( $metadata ) ? absint( $metadata['filesize'] ?? 0 ) : 0;
-		$size       = absint( $file['filesize'] ?? 0 );
+		$synced_time = absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) );
+		$metadata    = wp_get_attachment_metadata( $attachment_id, true );
+		$saved_size  = is_array( $metadata ) ? absint( $metadata['filesize'] ?? 0 ) : 0;
+		$size        = absint( $file['filesize'] ?? 0 );
 		return ( $saved_size > 0 && $size > 0 && $saved_size !== $size ) || absint( $file['last-modified'] ?? 0 ) > $synced_time;
 	}
 
@@ -882,6 +896,11 @@ class Sync_Preview extends Tools_Base {
 			'remove' => sprintf( _n( 'Remove %1$s file, which does not belong to the synchronization anymore', 'Remove %1$s files, which do not belong to the synchronization anymore', $counts['remove'], 'external-files-in-media-library' ), number_format_i18n( $counts['remove'] ) ),
 		);
 
+		// changed files are only preselected, if they are updated automatically or have to be confirmed.
+		$changed_files_obj = Sync_Changed_Files::get_instance();
+		$is_overwriting    = $changed_files_obj->is_overwriting( $term_id );
+		$is_preselected    = $is_overwriting || $changed_files_obj->is_confirmation_required( $term_id );
+
 		// create the form.
 		$has_changes = false;
 		$form        = '';
@@ -890,7 +909,7 @@ class Sync_Preview extends Tools_Base {
 				continue;
 			}
 			$has_changes = true;
-			$form       .= '<div><label><input type="checkbox" class="efml-sync-change" value="' . esc_attr( $change ) . '" checked> ' . esc_html( $text ) . '</label>' . $this->get_names( $preview['names'][ $change ], $counts[ $change ] ) . '</div>';
+			$form       .= '<div><label><input type="checkbox" class="efml-sync-change" value="' . esc_attr( $change ) . '"' . checked( 'update' !== $change || $is_preselected, true, false ) . '> ' . esc_html( $text ) . '</label>' . $this->get_names( $preview['names'][ $change ], $counts[ $change ] ) . '</div>';
 		}
 		if ( $counts['error'] > 0 ) {
 			/* translators: %1$s will be replaced by a number. */
@@ -917,9 +936,14 @@ class Sync_Preview extends Tools_Base {
 			$texts[] = '<p>' . esc_html__( 'The external source contains no files. Existing files are kept, as this could also be a problem of the external source.', 'external-files-in-media-library' ) . '</p>';
 		}
 
+		// tell about changed files, which are only updated here.
+		if ( ! $is_overwriting && $counts['update'] > 0 ) {
+			$texts[] = '<p>' . esc_html__( 'Changed files of this external source are only updated, if you choose this here.', 'external-files-in-media-library' ) . '</p>';
+		}
+
 		// tell about the automatic synchronization, which does not know the choice.
-		if ( $has_changes && 1 === absint( get_term_meta( $term_id, 'sync', true ) ) ) {
-			$texts[] = '<p>' . esc_html__( 'This external source is also synchronized automatically: changes you deselect here will be made by the next automatic synchronization.', 'external-files-in-media-library' ) . '</p>';
+		if ( ( $counts['new'] > 0 || $counts['remove'] > 0 || ( $is_overwriting && $counts['update'] > 0 ) ) && 1 === absint( get_term_meta( $term_id, 'sync', true ) ) ) {
+			$texts[] = '<p>' . esc_html__( 'This external source is also synchronized automatically: changes you deselect here will be made by the next automatic synchronization.', 'external-files-in-media-library' ) . ( $is_overwriting || 0 === $counts['update'] ? '' : ' ' . esc_html__( 'This does not apply to changed files.', 'external-files-in-media-library' ) ) . '</p>';
 		}
 
 		// collect the buttons: the first one is disabled via JavaScript, as long as nothing is chosen.
@@ -934,11 +958,13 @@ class Sync_Preview extends Tools_Base {
 			);
 		}
 		$buttons[] = $this->get_cancel_button();
-		$buttons[] = array(
-			'action'  => 'efml_sync_set_preview(' . $parameters . ', 1);',
-			'variant' => 'tertiary',
-			'text'    => __( 'Disable preview', 'external-files-in-media-library' ),
-		);
+		if ( ! $changed_files_obj->is_confirmation_required( $term_id ) ) {
+			$buttons[] = array(
+				'action'  => 'efml_sync_set_preview(' . $parameters . ', 1);',
+				'variant' => 'tertiary',
+				'text'    => __( 'Disable preview', 'external-files-in-media-library' ),
+			);
+		}
 
 		/**
 		 * Filter the dialog with the preview of a synchronization.
@@ -1030,8 +1056,22 @@ class Sync_Preview extends Tools_Base {
 	}
 
 	/**
-	 * Return only the files, which should be loaded by a synchronization with chosen changes. The other existing files
-	 * are marked, so they are not deleted at the end of the synchronization.
+	 * Return whether not all files are loaded by the running synchronization of the given external source: the user has
+	 * chosen the changes or changed files are not overwritten.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	public function is_filtered( int $term_id ): bool {
+		return ! is_null( $this->get_running_selection( $term_id ) ) || ! Sync_Changed_Files::get_instance()->is_overwriting( $term_id );
+	}
+
+	/**
+	 * Return only the files, which should be loaded by a synchronization with chosen changes or if changed files are not
+	 * overwritten. The other existing files are marked, so they are not deleted at the end of the synchronization.
 	 *
 	 * @since 6.3.0 Available since 6.3.0.
 	 *
@@ -1042,16 +1082,16 @@ class Sync_Preview extends Tools_Base {
 	 */
 	public function filter_files( array $files, int $term_id ): array {
 		// bail if all changes should be made.
-		$selection = $this->get_running_selection( $term_id );
-		if ( is_null( $selection ) ) {
+		if ( ! $this->is_filtered( $term_id ) ) {
 			return $files;
 		}
+		$selection = $this->get_running_selection( $term_id );
 
 		// check each file.
 		$list = array();
 		foreach ( $this->compare( $files, $term_id ) as $index => $result ) {
-			// use it.
-			if ( in_array( $result['change'], $selection['changes'], true ) ) {
+			// use it: the choice of the user wins, otherwise only already synchronized files are not loaded.
+			if ( is_null( $selection ) ? $result['first'] || ! in_array( $result['change'], array( 'update', 'unchanged' ), true ) : in_array( $result['change'], $selection['changes'], true ) ) {
 				$list[] = $files[ $index ];
 				continue;
 			}
@@ -1067,6 +1107,12 @@ class Sync_Preview extends Tools_Base {
 			if ( 'unchanged' === $result['change'] ) {
 				update_post_meta( $result['id'], 'eml_synced_time', time() );
 				update_post_meta( $result['id'], self::STATE_META, $this->get_state( $files[ $index ] ) );
+				delete_post_meta( $result['id'], Sync_Changed_Files::CHANGE_META );
+			}
+
+			// remember changed files, which are not updated.
+			if ( 'update' === $result['change'] && ! $result['first'] ) {
+				Sync_Changed_Files::get_instance()->add_change( $result['id'], (string) $files[ $index ]['url'], $this->get_state( $files[ $index ] ), $term_id );
 			}
 		}
 

@@ -913,6 +913,8 @@ class Real_Import extends Extension_Base {
 		delete_post_meta( $external_file_obj->get_id(), 'eml_synced' );
 		delete_post_meta( $external_file_obj->get_id(), 'eml_synced_time' );
 		delete_post_meta( $external_file_obj->get_id(), Sync_Preview::STATE_META );
+		delete_post_meta( $external_file_obj->get_id(), Synchronization::HASH_META );
+		delete_post_meta( $external_file_obj->get_id(), Sync_Changed_Files::CHANGE_META );
 		wp_delete_object_term_relationships( $external_file_obj->get_id(), Taxonomy::get_instance()->get_name() );
 	}
 

@@ -287,10 +287,12 @@ class Import extends Directory_Listing_Base {
 		}
 
 		/**
-		 * Do nothing, if no run could be started for a synchronization with changes chosen by the user: all changes
-		 * would be made otherwise.
+		 * Do nothing, if no run could be started for a synchronization with changes chosen by the user or without
+		 * overwriting changed files: all changes would be made otherwise. The handling of changed files is not
+		 * supported for external sources, which could not list their files.
 		 */
-		if ( empty( $import_runs->get_current_run() ) && ! is_null( Sync_Preview::get_instance()->get_running_selection( Synchronization::get_instance()->get_running_term_id() ) ) ) {
+		$sync_term_id = Synchronization::get_instance()->get_running_term_id();
+		if ( empty( $import_runs->get_current_run() ) && $sync_term_id > 0 && ( ! is_null( Sync_Preview::get_instance()->get_running_selection( $sync_term_id ) ) || ( Sync_Preview::get_instance()->is_filtered( $sync_term_id ) && $protocol_handler_obj->supports_file_list() && $protocol_handler_obj->is_directory() ) ) ) {
 			$log->create( __( 'The files of the external source could not be listed, so the chosen changes have not been made.', 'external-files-in-media-library' ), $url, 'error', 0, $this->get_identifier() );
 			return false;
 		}
@@ -504,6 +506,9 @@ class Import extends Directory_Listing_Base {
 				// log this event.
 				$log->create( __( 'The URL will be saved locally.', 'external-files-in-media-library' ), $file_url, 'info', 2, $this->get_identifier() );
 
+				// get the hash of the file for the next synchronization.
+				$sync_hash = Synchronization::get_instance()->get_hash( $file_data );
+
 				// import file as attachment via WP-own functions, if ID is not already set.
 				if ( empty( $post_array['ID'] ) ) {
 					$array         = array(
@@ -515,7 +520,12 @@ class Import extends Directory_Listing_Base {
 					);
 					$attachment_id = media_handle_sideload( $array, 0, null, $post_array );
 				} else {
-					$attachment_id = $post_array['ID'];
+					$attachment_id = Synchronization::get_instance()->update_local_file( absint( $post_array['ID'] ), $file_data, $sync_hash );
+				}
+
+				// save the hash.
+				if ( '' !== $sync_hash && ! is_wp_error( $attachment_id ) ) {
+					update_post_meta( $attachment_id, Synchronization::HASH_META, $sync_hash );
 				}
 
 				// delete the tmp file (if media_handle_sideload() does not have it already done).
@@ -540,7 +550,7 @@ class Import extends Directory_Listing_Base {
 			// bail on any error.
 			if ( is_wp_error( $attachment_id ) ) {
 				/* translators: %1$s will be replaced by a WP-error-message */
-				$log->create( sprintf( __( 'The URL could not be saved due to the following error: %1$s<br><br>Using following file data: %2$s', 'external-files-in-media-library' ), '<code>' . wp_json_encode( $attachment_id->errors['upload_error'][0] ) . '</code>', '<code>' . wp_json_encode( $file_data ) . '</code>' ), $file_url, 'error', 0, $this->get_identifier() );
+				$log->create( sprintf( __( 'The URL could not be saved due to the following error: %1$s<br><br>Using following file data: %2$s', 'external-files-in-media-library' ), '<code>' . wp_json_encode( $attachment_id->get_error_message() ) . '</code>', '<code>' . wp_json_encode( $file_data ) . '</code>' ), $file_url, 'error', 0, $this->get_identifier() );
 
 				// create the error entry.
 				$error_obj = new Url_Result();

@@ -46,6 +46,35 @@ all files of its external source in one request instead. Use it only for externa
 limit of your hosting is high enough: otherwise the request is stopped and the synchronization stays incomplete. Via
 WP CLI synchronizations have no time limit.
 
+## Changed files during the synchronization
+
+If a file has been changed on its external source, the next synchronization updates it in your media library. To change
+this, enable the option "Handling of changed files" in the settings under "Synchronization". Then you could choose
+globally and for each external source in the configuration of its synchronization:
+
+* **Overwrite existing file:** the default, like without this option.
+* **Keep existing file:** the change is ignored.
+* **Keep and log the change:** each change is logged once.
+* **Keep until confirmed:** each change is logged once and the widget in the dashboard
+  shows how many files are waiting, if the external source is synchronized automatically. Confirm the changes in the
+  preview of a manual synchronization. It is always shown for these external sources, also if the preview is disabled,
+  but only to roles, which are allowed to see it.
+
+Please note:
+
+* New and removed files are handled like before.
+* In the preview of a manual synchronization your choice wins. With one of the two "keep" options without confirmation,
+  changed files are not preselected there.
+* Only locally saved files could really be kept (e.g. from Dropbox, SFTP and local directories). For all others, your
+  website uses the file on the external source: only its data in the media library (e.g. its dimensions) remain
+  unchanged.
+* The option is only available for external sources, which provide a list of their files.
+* A locally saved file keeps its name and URL, if it is overwritten. Files, which have only been changed on your website
+  (e.g. by an image optimizer), are not overwritten, until they are changed on the external source. The former sizes of
+  an image are kept, as they could be used in your contents.
+* Before version 6.3.0 locally saved files have not been updated. To load them again, choose "Load unchanged files again"
+  in the preview.
+
 ## Subdirectories during the synchronization
 
 Each service has its own default, whether the files of subdirectories are synchronized:

@@ -308,10 +308,10 @@ class Import_Runs {
 		}
 
 		// bail if synchronizations should import all files in one request (instead of in parts in the background). A run
-		// is necessary, if changes have been chosen in the preview or if the dialog continues the synchronization: it
-		// does not use the background then (see start()).
+		// is necessary, if changes have been chosen in the preview, if changed files are not overwritten or if the dialog
+		// continues the synchronization: it does not use the background then (see start()).
 		$sync_term_id = Synchronization::get_instance()->get_running_term_id();
-		if ( $sync_term_id > 0 && ! $this->is_sync_in_parts && is_null( Sync_Preview::get_instance()->get_running_selection( $sync_term_id ) ) && 1 === absint( get_option( 'eml_sync_without_background' ) ) ) {
+		if ( $sync_term_id > 0 && ! $this->is_sync_in_parts && ! Sync_Preview::get_instance()->is_filtered( $sync_term_id ) && 1 === absint( get_option( 'eml_sync_without_background' ) ) ) {
 			return false;
 		}
 
