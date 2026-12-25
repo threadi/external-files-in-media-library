@@ -26,6 +26,8 @@ class AjaxSecurity extends externalFilesTests {
 			'export config dialog'      => array( 'ExternalFilesInMediaLibrary\ExternalFiles\ExportDialog', 'get_dialog', 'efml-export-config-nonce' ),
 			'export config save'        => array( 'ExternalFilesInMediaLibrary\ExternalFiles\ExportDialog', 'save_via_ajax', 'efml-export-save-config-nonce' ),
 			'sync'                      => array( 'ExternalFilesInMediaLibrary\ExternalFiles\Synchronization', 'sync_via_ajax', 'efml-sync-nonce' ),
+			'sync preview'              => array( 'ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview', 'send_preview', 'efml-sync-nonce' ),
+			'sync preview setting'      => array( 'ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview', 'save_user_setting', 'efml-sync-nonce' ),
 			'sync info'                 => array( 'ExternalFilesInMediaLibrary\ExternalFiles\Synchronization', 'sync_info', 'efml-sync-info-nonce' ),
 			'delete synced files'       => array( 'ExternalFilesInMediaLibrary\ExternalFiles\Synchronization', 'delete_synced_via_ajax', 'efml-deleted-synced-nonce' ),
 			'delete synced files info'  => array( 'ExternalFilesInMediaLibrary\ExternalFiles\Synchronization', 'delete_synced_info', 'efml-deleted-synced-info-nonce' ),

@@ -12,6 +12,7 @@
 - Added protected directory for locally saved files, which not everyone can load
 - Added permission to define who can set the access to files (only administrators by default)
 - Added widget in the dashboard: what has to be done, what is running, the next synchronizations and the amount of external files
+- Added preview of manual synchronizations: shows how many files would be added, updated, removed or could not be processed, you choose which changes are made (could be disabled in the settings, per role and by each user)
 - Added filter in the media library for external files, which are not available on their external source, if there are any
 - Added new hooks and PHP Unit tests
 
@@ -27,6 +28,7 @@
 
 ### Fixed
 
+- Fixed timeout of manual synchronizations with many or large files, if "Synchronize without background processing" is enabled: the dialog continues them with several requests
 - Fixed width of dialogs on small screens
 - Fixed start of an import without any URL in the import dialog
 - Fixed label of the login field and missing name of the help link in the import dialog

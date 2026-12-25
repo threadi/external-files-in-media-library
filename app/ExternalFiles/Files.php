@@ -460,6 +460,7 @@ class Files {
 			'eml_proxied',
 			'eml_synced',
 			'eml_synced_time',
+			Sync_Preview::STATE_META,
 			'eml_job_id',
 			'eml_exported_file',
 			'efml_export_sources',

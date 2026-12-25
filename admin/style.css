@@ -946,3 +946,16 @@ body.settings_page_eml_settings .esfw-settings-header {
 .efml-access:not(:has(input[value="selected"]:checked)) .efml-access-selection {
 	display: none;
 }
+
+/* preview of a synchronization */
+.efml-sync-preview .spinner { float: none; margin: 0 0.5em 0 0 }
+.efml-sync-changes > div { margin-bottom: 1em }
+.efml-sync-changes p { margin: 0 0 0.5em }
+.efml-sync-changes label:has(+ details), .efml-sync-changes p:has(+ details) { display: inline-block !important; margin: 0 0.75em 0 0 !important }
+.efml-sync-changes details, .efml-sync-changes summary { display: inline }
+.efml-sync-changes summary { color: var(--wp-admin-theme-color, #2271b1) }
+.efml-sync-changes summary:hover { text-decoration: underline }
+.efml.efml-sync-preview .efml-sync-changes details summary::before { content: none }
+.efml-sync-changes details[open] .efml-show, .efml-sync-changes details:not([open]) .efml-hide { display: none }
+.efml-sync-changes ul { margin: 0.5em 0 0 2.5em; max-height: 200px; overflow-y: auto }
+.efml-sync-changes li { overflow-wrap: anywhere }

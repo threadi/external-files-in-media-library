@@ -21,6 +21,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Migrations;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Restore;
+use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\ExternalFiles\SynchronizationDialog;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -911,6 +912,7 @@ class Real_Import extends Extension_Base {
 		// remove the sync markers.
 		delete_post_meta( $external_file_obj->get_id(), 'eml_synced' );
 		delete_post_meta( $external_file_obj->get_id(), 'eml_synced_time' );
+		delete_post_meta( $external_file_obj->get_id(), Sync_Preview::STATE_META );
 		wp_delete_object_term_relationships( $external_file_obj->get_id(), Taxonomy::get_instance()->get_name() );
 	}
 

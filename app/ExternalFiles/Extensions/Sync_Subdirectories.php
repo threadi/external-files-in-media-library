@@ -114,6 +114,8 @@ class Sync_Subdirectories extends Extension_Base {
 		add_action( 'efml_sync_save_config', array( $this, 'save_sync_config' ), 10, 2 );
 		add_action( 'efml_before_sync', array( $this, 'add_hooks_before_sync' ), 10, 3 );
 		add_action( 'efml_after_sync', array( $this, 'remove_hooks_after_sync' ), 10, 0 );
+		add_action( 'efml_before_sync_preview', array( $this, 'add_hooks_before_sync' ), 10, 3 );
+		add_action( 'efml_after_sync_preview', array( $this, 'remove_hooks_after_sync' ), 10, 0 );
 	}
 
 	/**

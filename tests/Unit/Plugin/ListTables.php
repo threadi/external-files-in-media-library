@@ -152,6 +152,11 @@ class ListTables extends externalFilesTests {
 
 		// the synchronization could be started for the FTP source, the local source does not support it.
 		$column = $this->get_column( 'synchronization', $ftp );
+		$this->assertStringContainsString( 'efml_sync_load_preview', $column );
+
+		// without preview the synchronization is only confirmed.
+		update_option( 'eml_sync_preview', 0 );
+		$column = $this->get_column( 'synchronization', $ftp );
 		$this->assertStringContainsString( 'efml_sync_from_directory(\\&quot;ftp\\&quot;, ' . $ftp . ')', $column );
 		$this->assertStringContainsString( '<span class="button button-secondary efml-sync" data-term-id="' . $ftp . '">Configure</span>', $column );
 		$this->assertStringNotContainsString( 'efml_sync_from_directory', $this->get_column( 'synchronization', $local ) );

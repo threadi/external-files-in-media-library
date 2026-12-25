@@ -187,6 +187,8 @@ class Export extends Tools_Base {
 		add_filter( 'efml_directory_listing_column', array( $this, 'add_column_content_files' ), 10, 3 );
 		add_action( 'efml_before_sync', array( $this, 'add_sync_filter' ), 10, 3 );
 		add_action( 'efml_after_sync', array( $this, 'remove_sync_filter' ), 10, 0 );
+		add_action( 'efml_before_sync_preview', array( $this, 'add_sync_filter' ), 10, 3 );
+		add_action( 'efml_after_sync_preview', array( $this, 'remove_sync_filter' ), 10, 0 );
 		add_action( 'efml_before_deleting_synced_files', array( $this, 'add_sync_filter_during_deletion' ) );
 		add_action( 'efml_after_deleting_synced_files', array( $this, 'remove_sync_filter' ), 10, 0 );
 		add_filter( 'efml_directory_listing_item_actions', array( $this, 'add_export_in_directory_listing' ), 10, 2 );

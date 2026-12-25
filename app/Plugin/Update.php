@@ -23,6 +23,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Media_Dialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Ftp;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
+use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Schedules\Check_Files;
@@ -645,6 +646,9 @@ class Update {
 		// use own directories in the URLs of the proxy for files with the same name (continued via WP-Cron, if it does
 		// not fit into this request).
 		$this->check_proxy_names( 10 );
+
+		// add the capability for the preview of synchronizations.
+		$this->add_sync_preview_capability();
 	}
 
 	/**
@@ -1022,6 +1026,32 @@ class Update {
 
 		// set the capability.
 		Roles::get_instance()->set( array_map( 'strval', $roles ), Media_Dialog::CAPABILITY );
+	}
+	/**
+	 * Add the capability to see the preview of synchronizations to its default roles.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return void
+	 */
+	public function add_sync_preview_capability(): void {
+		// get the option and the default roles.
+		$option  = 'eml_tools_settings_tools_' . Sync_Preview::get_instance()->get_name() . '_allowed_roles';
+		$default = Sync_Preview::get_instance()->get_capability_default();
+
+		// save the default roles, if the option is missing.
+		if ( false === get_option( $option, false ) ) {
+			add_option( $option, $default, '', true );
+		}
+
+		// get the roles.
+		$roles = get_option( $option, $default );
+		if ( ! is_array( $roles ) ) {
+			$roles = $default;
+		}
+
+		// set the capability.
+		Roles::get_instance()->set( array_map( 'strval', $roles ), 'efml_cap_tools_' . Sync_Preview::get_instance()->get_name() );
 	}
 
 	/**

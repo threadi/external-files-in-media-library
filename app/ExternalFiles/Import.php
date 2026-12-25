@@ -287,6 +287,15 @@ class Import extends Directory_Listing_Base {
 		}
 
 		/**
+		 * Do nothing, if no run could be started for a synchronization with changes chosen by the user: all changes
+		 * would be made otherwise.
+		 */
+		if ( empty( $import_runs->get_current_run() ) && ! is_null( Sync_Preview::get_instance()->get_running_selection( Synchronization::get_instance()->get_running_term_id() ) ) ) {
+			$log->create( __( 'The files of the external source could not be listed, so the chosen changes have not been made.', 'external-files-in-media-library' ), $url, 'error', 0, $this->get_identifier() );
+			return false;
+		}
+
+		/**
 		 * Get information about files under the given URL.
 		 */
 		$this->loading_files = true;

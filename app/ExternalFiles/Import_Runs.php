@@ -125,6 +125,13 @@ class Import_Runs {
 	private bool $in_sync_call = false;
 
 	/**
+	 * Marker whether the dialog in the backend continues the actual synchronization with further requests.
+	 *
+	 * @var bool
+	 */
+	private bool $is_sync_in_parts = false;
+
+	/**
 	 * Cache for the URLs of all external files in the media library.
 	 *
 	 * @var array<string,bool>|null
@@ -300,8 +307,11 @@ class Import_Runs {
 			return false;
 		}
 
-		// bail if synchronizations should import all files in one request (instead of in parts in the background).
-		if ( Synchronization::get_instance()->get_running_term_id() > 0 && 1 === absint( get_option( 'eml_sync_without_background' ) ) ) {
+		// bail if synchronizations should import all files in one request (instead of in parts in the background). A run
+		// is necessary, if changes have been chosen in the preview or if the dialog continues the synchronization: it
+		// does not use the background then (see start()).
+		$sync_term_id = Synchronization::get_instance()->get_running_term_id();
+		if ( $sync_term_id > 0 && ! $this->is_sync_in_parts && is_null( Sync_Preview::get_instance()->get_running_selection( $sync_term_id ) ) && 1 === absint( get_option( 'eml_sync_without_background' ) ) ) {
 			return false;
 		}
 
@@ -368,9 +378,17 @@ class Import_Runs {
 		// mark the run as part of the actual synchronization call.
 		$this->in_sync_call = 'sync' === $type;
 
+		// use only this request, if synchronizations should not run in the background and are not continued by the dialog.
+		$deadline = 'sync' === $type && ! $this->is_sync_in_parts && 1 === absint( get_option( 'eml_sync_without_background' ) ) ? PHP_FLOAT_MAX : $this->get_deadline();
+
+		// do not process it in the background, as long as the dialog continues it.
+		if ( 'sync' === $type && $this->is_sync_in_parts ) {
+			$this->update( absint( $run['id'] ), array( 'background' => 0 ) );
+		}
+
 		// run it.
 		try {
-			$this->work( absint( $run['id'] ), $this->get_deadline(), $this->is_dialog_request() );
+			$this->work( absint( $run['id'] ), $deadline, $this->is_dialog_request() );
 		} finally {
 			$this->in_sync_call = false;
 		}
@@ -397,7 +415,7 @@ class Import_Runs {
 		}
 
 		// add a hint, if all files of the directory are already in the media library.
-		if ( 0 === absint( $run['total'] ) && absint( $run['skipped'] ) > 0 ) {
+		if ( 'import' === $type && 0 === absint( $run['total'] ) && absint( $run['skipped'] ) > 0 ) {
 			$result_obj = new Url_Result();
 			$result_obj->set_url( $url );
 			$result_obj->set_result_text( __( 'All files of this directory are already in your media library.', 'external-files-in-media-library' ) );
@@ -1106,7 +1124,7 @@ class Import_Runs {
 	 * @return bool
 	 */
 	public function is_listing_complete( array $run ): bool {
-		return 'done' === $run['state'] && 0 === absint( $run['listing_failed'] ) && absint( $run['total'] ) > 0;
+		return 'done' === $run['state'] && 0 === absint( $run['listing_failed'] ) && absint( $run['total'] ) + ( 'sync' === $run['type'] ? absint( $run['skipped'] ) : 0 ) > 0;
 	}
 
 	/**
@@ -1462,6 +1480,12 @@ class Import_Runs {
 			$this->update( $run_id, array( 'background' => 1 ) );
 		}
 
+		// the dialog continues the synchronization: use the background only, if it is closed before.
+		if ( 'sync' === $run['type'] && $this->is_sync_in_parts ) {
+			$this->schedule( self::DIALOG_TIMEOUT );
+			return;
+		}
+
 		// process the rest in the background.
 		$this->schedule();
 	}
@@ -1598,9 +1622,17 @@ class Import_Runs {
 		 */
 		$files = apply_filters( 'efml_import_run_files', $files, $run );
 
+		// use only the files for the changes, which the user has chosen for this synchronization.
+		$skipped = 0;
+		if ( 'sync' === $run['type'] ) {
+			$count   = count( $files );
+			$files   = Sync_Preview::get_instance()->filter_files( $files, absint( $run['term_id'] ) );
+			$skipped = $count - count( $files );
+		}
+
 		// collect the entries for the queue.
 		$entries = array();
-		$skipped = 0;
+		$states  = array();
 		foreach ( $files as $file ) {
 			// bail if no URL is given.
 			if ( empty( $file['url'] ) ) {
@@ -1618,13 +1650,18 @@ class Import_Runs {
 
 			// add the entry.
 			$entries[ md5( $file_url ) ] = $file_url;
+
+			// remember the state of the file for the next synchronization.
+			if ( 'sync' === $run['type'] ) {
+				$states[ md5( $file_url ) ] = Sync_Preview::get_instance()->get_state( $file );
+			}
 		}
 
 		// remove the files, which are already in the queue for this run.
-		$inserted = $this->add_entries( $run_id, $entries );
+		$inserted = $this->add_entries( $run_id, $entries, $states );
 
 		// log the skipped files.
-		if ( $skipped > 0 ) {
+		if ( $skipped > 0 && 'sync' !== $run['type'] ) {
 			/* translators: %1$d will be replaced by a number. */
 			Log::get_instance()->create( sprintf( _n( '%1$d file has been skipped, as it is already in your media library.', '%1$d files have been skipped, as they are already in your media library.', $skipped, 'external-files-in-media-library' ), $skipped ), (string) $run['url'], 'info', 1, Import::get_instance()->get_identifier() );
 		}
@@ -1799,10 +1836,11 @@ class Import_Runs {
 	 *
 	 * @param int                  $run_id  The ID of the run.
 	 * @param array<string,string> $entries List of URLs with their MD5 hashes as keys.
+	 * @param array<string,string> $states  The states of the files on the external source for a synchronization (hash of the URL => state).
 	 *
 	 * @return int
 	 */
-	private function add_entries( int $run_id, array $entries ): int {
+	private function add_entries( int $run_id, array $entries, array $states = array() ): int {
 		global $wpdb;
 
 		// bail if list is empty.
@@ -1829,7 +1867,7 @@ class Import_Runs {
 			$args   = array( $this->get_queue_table_name() );
 			foreach ( $chunk as $hash => $url ) {
 				$values[] = '(%s, %s, %s, %s, %s, %s, %s, %d)';
-				array_push( $args, $time, $url, $hash, '', 'new', '', 'import', $run_id );
+				array_push( $args, $time, $url, $hash, '', 'new', ! empty( $states[ $hash ] ) ? (string) wp_json_encode( array( 'sync_state' => $states[ $hash ] ) ) : '', 'import', $run_id );
 			}
 			$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (`time`, `url`, `url_hash`, `fields`, `state`, `options`, `type`, `run_id`) VALUES ' . implode( ', ', $values ), $args ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Only static placeholders, all values passed via prepare().
 		}
@@ -2020,7 +2058,12 @@ class Import_Runs {
 		}
 
 		// get the URL.
-		$url = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT `url` FROM %i WHERE `id` = %d', array( $this->get_queue_table_name(), $id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$entry = Helper::get_db_result( $wpdb->get_row( $wpdb->prepare( 'SELECT `url`, `options` FROM %i WHERE `id` = %d', array( $this->get_queue_table_name(), $id ) ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$url   = (string) ( $entry['url'] ?? '' );
+
+		// set the state of the file on the external source for its synchronization.
+		$options = json_decode( (string) ( $entry['options'] ?? '' ), true );
+		Synchronization::get_instance()->set_file_state( is_array( $options ) ? (string) ( $options['sync_state'] ?? '' ) : '' );
 
 		// get the import object.
 		$import = Import::get_instance();
@@ -2052,6 +2095,7 @@ class Import_Runs {
 			Log::get_instance()->create( __( 'Error during the import of this URL via queue:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $url, 'error', 0, Import::get_instance()->get_identifier() );
 		} finally {
 			// restore the settings.
+			Synchronization::get_instance()->set_file_state( '' );
 			$this->current_run = array();
 			$import->set_fields( $previous_fields );
 			$import->set_term_id( $previous_term_id );
@@ -2839,6 +2883,65 @@ class Import_Runs {
 			$synchronization->end_part( (string) $run['url'], absint( $run['term_id'] ) );
 		}
 	}
+	/**
+	 * Set whether the dialog in the backend continues the actual synchronization with further requests, instead of
+	 * using the background or a single long request.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param bool $is_sync_in_parts True if the dialog continues it.
+	 *
+	 * @return void
+	 */
+	public function set_sync_in_parts( bool $is_sync_in_parts ): void {
+		$this->is_sync_in_parts = $is_sync_in_parts;
+	}
+
+	/**
+	 * Return whether the dialog in the backend should continue the synchronization of the given external source.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return bool
+	 */
+	public function is_sync_continued_by_dialog( int $term_id ): bool {
+		$run = $this->get_active_sync_run( $term_id );
+		return ! empty( $run ) && 0 === absint( $run['background'] );
+	}
+
+	/**
+	 * Continue the synchronization of the given external source in the request of the dialog.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return void
+	 */
+	public function continue_sync( int $term_id ): void {
+		// bail if there is nothing to continue.
+		if ( ! $this->is_sync_continued_by_dialog( $term_id ) ) {
+			return;
+		}
+		$run = $this->get_active_sync_run( $term_id );
+
+		// mark the activity of the dialog, so the run is not processed in the background at the same time.
+		$this->update( absint( $run['id'] ), array( 'time' => gmdate( 'Y-m-d H:i:s' ) ) );
+
+		// reset an entry, whose processing has been aborted (e.g. by a timeout).
+		$this->reset_aborted_entries();
+
+		// work on it.
+		$this->set_sync_in_parts( true );
+		try {
+			$this->work_in_background( $run, $this->get_deadline() );
+		} finally {
+			$this->set_sync_in_parts( false );
+		}
+	}
+
 
 	/**
 	 * Reset entries, whose processing has been aborted more than 30 minutes ago (e.g. by a timeout), so they are

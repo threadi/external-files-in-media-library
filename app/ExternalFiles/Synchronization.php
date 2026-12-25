@@ -67,6 +67,13 @@ class Synchronization extends Tools_Base {
 	private int $hooks_term_id = 0;
 
 	/**
+	 * The state of the file on the external source, which is synchronized at the moment.
+	 *
+	 * @var string
+	 */
+	private string $file_state = '';
+
+	/**
 	 * Name of the term meta with the URLs of the subdirectories, which have been skipped during the synchronization.
 	 */
 	public const SKIPPED_DIRECTORIES_META = 'efml_sync_skipped_directories';
@@ -134,6 +141,9 @@ class Synchronization extends Tools_Base {
 
 		// take over the structure of subdirectories in folder plugins (if enabled for an external source).
 		Folder_Structure::get_instance()->init();
+
+		// show a preview before manual synchronizations.
+		Sync_Preview::get_instance()->init();
 
 		// use our own hooks.
 		add_filter( 'efml_directory_listing_columns', array( $this, 'add_columns' ) );
@@ -252,6 +262,16 @@ class Synchronization extends Tools_Base {
 		$field->add_depend( $automatic_setting, 1 );
 		$setting->set_field( $field );
 
+		// add setting for the preview.
+		$setting = $settings_obj->add_setting( Sync_Preview::OPTION );
+		$setting->set_section( $sync_settings_section );
+		$setting->set_default( 1 );
+		$field = new Checkbox( $settings_obj );
+		$field->set_title( __( 'Show preview', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'Shows before each manual synchronization how many files would be added, updated and removed. The user chooses which of these changes are made. Each user can hide the preview. Choose in the permissions, which roles see it.', 'external-files-in-media-library' ) );
+		$field->add_depend( $sync_settings_setting, 1 );
+		$setting->set_field( $field );
+
 		// add setting for unused files after sync.
 		$setting = $settings_obj->add_setting( 'eml_sync_delete_unused_files_after_sync' );
 		$setting->set_section( $sync_settings_section );
@@ -268,7 +288,7 @@ class Synchronization extends Tools_Base {
 		$setting->set_default( 0 );
 		$field = new Checkbox( $settings_obj );
 		$field->set_title( __( 'Synchronize without background processing', 'external-files-in-media-library' ) );
-		$field->set_description( __( 'If enabled, each synchronization imports all files of its external source in one request, instead of continuing large synchronizations in the background. The request could be stopped by the time limit of your hosting for external sources with many files: use WP CLI for them.', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'If enabled, large synchronizations are not continued in the background. If you start a synchronization manually, keep its dialog open until it is finished. Scheduled synchronizations import all files in one request, which could be stopped by the time limit of your hosting for external sources with many files: use WP CLI for them.', 'external-files-in-media-library' ) );
 		$field->add_depend( $sync_settings_setting, 1 );
 		$setting->set_field( $field );
 
@@ -347,6 +367,7 @@ class Synchronization extends Tools_Base {
 				'info_timeout'               => $info_timeout,
 				'title_loading'              => __( 'Loading ..', 'external-files-in-media-library' ),
 				'text_loading'               => __( 'Please wait for a moment.', 'external-files-in-media-library' ),
+				'text_invalid_response'      => __( 'The server did not answer as expected.', 'external-files-in-media-library' ),
 			)
 		);
 	}
@@ -621,14 +642,47 @@ class Synchronization extends Tools_Base {
 	 *
 	 * @return array<string,mixed>
 	 */
-	private function get_sync_now_dialog( Service_Base $listing_obj, int $term_id ): array {
+	public function get_sync_now_dialog( Service_Base $listing_obj, int $term_id ): array {
+		// use only the confirmation, if the user could not use the preview.
+		$preview_obj = Sync_Preview::get_instance();
+		if ( ! $preview_obj->is_available() ) {
+			return $this->get_confirm_dialog( $listing_obj, $term_id );
+		}
+
+		// load the preview, if the user has not hidden it.
+		if ( ! $preview_obj->is_hidden_by_user() ) {
+			return $preview_obj->get_loading_dialog( $listing_obj, $term_id );
+		}
+
+		// add the button to show it again.
+		$dialog              = $this->get_confirm_dialog( $listing_obj, $term_id );
+		$dialog['buttons'][] = array(
+			'action'  => 'efml_sync_set_preview("' . $listing_obj->get_name() . '", ' . $term_id . ', 0);',
+			'variant' => 'tertiary',
+			'text'    => __( 'Enable preview', 'external-files-in-media-library' ),
+		);
+		return $dialog;
+	}
+
+	/**
+	 * Return the dialog to confirm the synchronization without a preview.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param Service_Base $listing_obj The service of the external source.
+	 * @param int          $term_id     The ID of the external source.
+	 * @param string       $hint        Additional hint as HTML.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_confirm_dialog( Service_Base $listing_obj, int $term_id, string $hint = '' ): array {
 		return array(
 			'className' => 'efml',
 			'title'     => __( 'Synchronize now?', 'external-files-in-media-library' ),
 			'texts'     => array(
 				'<p><strong>' . __( 'Are you sure you want to synchronize files from this external source with your media library?', 'external-files-in-media-library' ) . '</strong></p>',
 				'<p>' . __( 'During synchronization, files are synchronized between the source and the media library.', 'external-files-in-media-library' ) . '<br>' . __( 'New files are imported, existing files are retained, files that no longer exist in the source are deleted from the media library.', 'external-files-in-media-library' ) . '<br>' . __( 'Files that do not belong to this source remain untouched.', 'external-files-in-media-library' ) . '</p>',
-				'<p>' . __( 'Synchronization may take some time.', 'external-files-in-media-library' ) . '</p>',
+				$hint . '<p>' . __( 'Synchronization may take some time.', 'external-files-in-media-library' ) . '</p>',
 			),
 			'buttons'   => array(
 				array(
@@ -722,13 +776,14 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Run synchronization.
 	 *
-	 * @param string              $url                   The URL to sync.
-	 * @param array<string,mixed> $term_data             The term data.
-	 * @param int                 $term_id               The used term ID.
+	 * @param string                                                         $url                   The URL to sync.
+	 * @param array<string,mixed>                                            $term_data             The term data.
+	 * @param int                                                            $term_id               The used term ID.
+	 * @param array{changes: array<int,string>, remove: array<int,int>}|null $selection The changes chosen by the user in the preview, null for all changes.
 	 *
 	 * @return void
 	 */
-	public function sync( string $url, array $term_data, int $term_id ): void {
+	public function sync( string $url, array $term_data, int $term_id, ?array $selection = null ): void {
 		$false = false;
 		/**
 		 * Filter whether the given URL should be synchronized.
@@ -775,7 +830,7 @@ class Synchronization extends Tools_Base {
 			}
 
 			// run the synchronization.
-			$this->sync_locked( $url, $term_data, $term_id );
+			$this->sync_locked( $url, $term_data, $term_id, $selection );
 		} finally {
 			$this->unlock( $term_id );
 		}
@@ -786,13 +841,14 @@ class Synchronization extends Tools_Base {
 	 *
 	 * @since 6.2.0 Available since 6.2.0 (before part of sync()).
 	 *
-	 * @param string              $url       The URL to sync.
-	 * @param array<string,mixed> $term_data The term data.
-	 * @param int                 $term_id   The used term ID.
+	 * @param string                                                         $url       The URL to sync.
+	 * @param array<string,mixed>                                            $term_data The term data.
+	 * @param int                                                            $term_id   The used term ID.
+	 * @param array{changes: array<int,string>, remove: array<int,int>}|null $selection The changes chosen by the user in the preview, null for all changes.
 	 *
 	 * @return void
 	 */
-	private function sync_locked( string $url, array $term_data, int $term_id ): void {
+	private function sync_locked( string $url, array $term_data, int $term_id, ?array $selection = null ): void {
 		// save the start of this synchronization: files, which are not synchronized since then, are deleted at its end
 		// (the markers of the files are not reset, so a synchronization running in parallel could not delete files,
 		// which this synchronization has marked).
@@ -801,6 +857,13 @@ class Synchronization extends Tools_Base {
 
 		// forget the subdirectories, which have been skipped during the last synchronization.
 		delete_term_meta( $term_id, self::SKIPPED_DIRECTORIES_META );
+
+		// save the changes chosen by the user, also for the parts in the background, or forget former ones.
+		if ( is_null( $selection ) ) {
+			delete_term_meta( $term_id, Sync_Preview::SELECTION_META );
+		} else {
+			update_term_meta( $term_id, Sync_Preview::SELECTION_META, $selection );
+		}
 
 		// add the hooks, which are only used during the synchronization (e.g. to disable the duplicate check).
 		$this->add_sync_hooks( $term_id );
@@ -855,7 +918,9 @@ class Synchronization extends Tools_Base {
 		if ( ! empty( $run ) ) {
 			// end this part of the synchronization, if the run is continued in the background.
 			if ( ! $import_runs->is_finished( $run ) ) {
-				Log::get_instance()->create( __( 'Synchronization continues in the background.', 'external-files-in-media-library' ), $url, 'info', 1 );
+				if ( ! $import_runs->is_sync_continued_by_dialog( $term_id ) ) {
+					Log::get_instance()->create( __( 'Synchronization continues in the background.', 'external-files-in-media-library' ), $url, 'info', 1 );
+				}
 
 				/** This action is documented in app/ExternalFiles/Synchronization.php */
 				do_action( 'efml_after_sync', $url, $term_data, $term_id );
@@ -1135,6 +1200,9 @@ class Synchronization extends Tools_Base {
 			$this->delete_unused_files( $url, $term_id, $started > 0 ? $started : $this->get_started( $term_id ) );
 		}
 
+		// forget the changes chosen by the user.
+		delete_term_meta( $term_id, Sync_Preview::SELECTION_META );
+
 		/**
 		 * Allow to add additional tasks after sync has been running.
 		 *
@@ -1202,34 +1270,12 @@ class Synchronization extends Tools_Base {
 			);
 		}
 
-		// get again all files from given external source, which does not have the update marker.
-		// use the term ID, as the name of the term is not always the used URL (e.g. for YouTube channels).
-		$query  = array(
-			'post_type'      => 'attachment',
-			'post_status'    => array( 'inherit', 'trash' ),
-			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filter for additional data.
-				'relation' => 'AND',
-				array(
-					'key'     => EFML_POST_META_URL,
-					'compare' => 'EXISTS',
-				),
-				$marker_filter,
-				array(
-					'key'     => 'eml_exported_file',
-					'compare' => 'NOT EXISTS',
-				),
-			),
-			'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Filter for term.
-				array(
-					'taxonomy' => Taxonomy::get_instance()->get_name(),
-					'field'    => 'term_id',
-					'terms'    => $term_id,
-				),
-			),
-			'posts_per_page' => - 1,
-			'fields'         => 'ids',
-		);
-		$result = new WP_Query( $query );
+		// get the files: if the user has chosen the changes, only the ones from the preview are deleted.
+		$attachment_ids = $this->get_files_for_cleanup( $term_id, $marker_filter );
+		$selection      = Sync_Preview::get_instance()->get_running_selection( $term_id );
+		if ( ! is_null( $selection ) ) {
+			$attachment_ids = array_values( array_intersect( $attachment_ids, array_map( 'absint', $selection['remove'] ) ) );
+		}
 
 		// allow the deletion of the synchronized files, which is prevented in the media library (if enabled).
 		$prevent_deletion_priority = has_filter( 'pre_delete_attachment', array( $this, 'prevent_deletion' ) );
@@ -1240,9 +1286,9 @@ class Synchronization extends Tools_Base {
 
 		// delete this files.
 		try {
-			foreach ( $result->get_posts() as $post_id ) {
+			foreach ( $attachment_ids as $attachment_id ) {
 				// get the external file object of this attachment.
-				$external_file_obj = Files::get_instance()->get_file( absint( $post_id ) );
+				$external_file_obj = Files::get_instance()->get_file( $attachment_id );
 
 				// bail if object could not be loaded.
 				if ( ! $external_file_obj->is_valid() ) {
@@ -1266,6 +1312,56 @@ class Synchronization extends Tools_Base {
 
 		// log this event.
 		Log::get_instance()->create( __( 'Synchronization cleanup ended.', 'external-files-in-media-library' ), $url, 'info', 1 );
+	}
+
+	/**
+	 * Return the IDs of the files of the given external source, which are deleted, if they do not exist there anymore
+	 * (not the files, which have been exported to it).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int                     $term_id The ID of the external source.
+	 * @param array<int|string,mixed> $filter  Additional condition for the meta query.
+	 *
+	 * @return array<int,int>
+	 */
+	public function get_files_for_cleanup( int $term_id, array $filter = array() ): array {
+		// use the term ID, as the name of the term is not always the used URL (e.g. for YouTube channels).
+		$query = array(
+			'post_type'      => 'attachment',
+			'post_status'    => array( 'inherit', 'trash' ),
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filter for additional data.
+				'relation' => 'AND',
+				array(
+					'key'     => EFML_POST_META_URL,
+					'compare' => 'EXISTS',
+				),
+				array(
+					'key'     => 'eml_exported_file',
+					'compare' => 'NOT EXISTS',
+				),
+			),
+			'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Filter for term.
+				array(
+					'taxonomy' => Taxonomy::get_instance()->get_name(),
+					'field'    => 'term_id',
+					'terms'    => $term_id,
+				),
+			),
+			'posts_per_page' => - 1,
+			'fields'         => 'ids',
+		);
+		if ( ! empty( $filter ) ) {
+			$query['meta_query'][] = $filter;
+		}
+		$result = new WP_Query( $query );
+
+		// return the IDs.
+		$attachment_ids = array();
+		foreach ( $result->get_posts() as $post_id ) {
+			$attachment_ids[] = absint( $post_id );
+		}
+		return $attachment_ids;
 	}
 
 	/**
@@ -1349,7 +1445,7 @@ class Synchronization extends Tools_Base {
 	 *
 	 * @return bool
 	 */
-	private function is_in_skipped_directory( string $url, array $skipped_directories ): bool {
+	public function is_in_skipped_directory( string $url, array $skipped_directories ): bool {
 		// local files are saved with "file://", their directories are listed without it.
 		$url = (string) preg_replace( '#^file://#', '', $url );
 
@@ -1507,6 +1603,15 @@ class Synchronization extends Tools_Base {
 		// get the URL.
 		$url = $directory_listing_obj->get_url( $term_data['directory'] );
 
+		// continue the synchronization, which the dialog has started.
+		$in_parts = 1 === absint( Request::get( INPUT_POST, 'in_parts', FILTER_SANITIZE_NUMBER_INT ) ) && 1 === absint( get_option( 'eml_sync_without_background' ) );
+		if ( 1 === absint( Request::get( INPUT_POST, 'continue', FILTER_SANITIZE_NUMBER_INT ) ) ) {
+			update_option( 'eml_sync_running', time() );
+			Import_Runs::get_instance()->continue_sync( $term_id );
+			delete_option( 'eml_sync_running' );
+			$this->send_sync_result( $term_id );
+		}
+
 		// bail if the synchronization of this external source is already running: the dialog tells it.
 		$problem = $this->get_running_problem( $term_id );
 		if ( '' !== $problem ) {
@@ -1523,6 +1628,17 @@ class Synchronization extends Tools_Base {
 			);
 		}
 
+		// get the changes, which the user has chosen in the preview.
+		$selection = null;
+		if ( isset( $_POST['changes'] ) ) {
+			$selection = Sync_Preview::get_instance()->get_selection( $term_id, array_map( 'sanitize_key', (array) wp_unslash( $_POST['changes'] ) ) );
+
+			// bail if the preview does not exist anymore: otherwise all changes would be made.
+			if ( is_null( $selection ) ) {
+				wp_send_json_error( array( 'dialog' => Sync_Preview::get_instance()->get_message_dialog( __( 'The preview is not valid anymore. Please start the synchronization again.', 'external-files-in-media-library' ) ) ) );
+			}
+		}
+
 		// mark sync as running.
 		update_option( 'eml_sync_running', time() );
 
@@ -1534,10 +1650,32 @@ class Synchronization extends Tools_Base {
 		update_option( 'eml_sync_title', __( 'Sync of files starting ...', 'external-files-in-media-library' ) );
 
 		// run the synchronization.
-		$this->sync( $url, $term_data, $term_id );
+		Import_Runs::get_instance()->set_sync_in_parts( $in_parts );
+		try {
+			$this->sync( $url, $term_data, $term_id, $selection );
+		} finally {
+			Import_Runs::get_instance()->set_sync_in_parts( false );
+		}
 
 		// mark sync as not running.
 		delete_option( 'eml_sync_running' );
+
+		// send the result.
+		$this->send_sync_result( $term_id );
+	}
+
+	/**
+	 * Send the result of a synchronization, which has been started or continued in the dialog.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return void
+	 */
+	private function send_sync_result( int $term_id ): void {
+		// let the dialog continue the synchronization.
+		if ( Import_Runs::get_instance()->is_sync_continued_by_dialog( $term_id ) ) {
+			wp_send_json_success( array( 'continue' => true ) );
+		}
 
 		// tell about a synchronization, which continues in the background.
 		if ( ! empty( Import_Runs::get_instance()->get_active_sync_run( $term_id ) ) ) {
@@ -1863,6 +2001,26 @@ class Synchronization extends Tools_Base {
 		// end (with microseconds, so a synchronization started in the same second as the last one works).
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced', sprintf( '%.6F', microtime( true ) ) );
 		update_post_meta( $external_file_obj->get_id(), 'eml_synced_time', time() );
+
+		// save its size and time on the external source, to detect changes later.
+		if ( '' !== $this->file_state ) {
+			update_post_meta( $external_file_obj->get_id(), Sync_Preview::STATE_META, $this->file_state );
+		} else {
+			delete_post_meta( $external_file_obj->get_id(), Sync_Preview::STATE_META );
+		}
+	}
+
+	/**
+	 * Set the state of the file, which is synchronized next (see Sync_Preview::get_state()).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $state The state, empty if it is not known.
+	 *
+	 * @return void
+	 */
+	public function set_file_state( string $state ): void {
+		$this->file_state = $state;
 	}
 
 	/**

@@ -17,6 +17,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Extensions;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
+use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Tools;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Services_DataView;
 use ExternalFilesInMediaLibrary\Services\Services;
@@ -487,7 +488,7 @@ class Uninstall {
 
 		// collect the user meta: the settings of the extensions and services, the "hide_dialog", the copyright
 		// setting and the last job ID.
-		$meta_keys = array( 'efml_hide_dialog', 'efml_no_privacy_hint', 'efml_last_job_id' );
+		$meta_keys = array( 'efml_hide_dialog', 'efml_no_privacy_hint', 'efml_last_job_id', Sync_Preview::USER_META );
 		foreach ( Extensions::get_instance()->get_extensions_as_objects() as $extension_obj ) {
 			$meta_keys[] = 'efml_' . $extension_obj->get_name();
 		}

@@ -23,6 +23,15 @@ Alternative text, caption and description are taken from the source, if it has t
 Save a directory as external source and let new, changed and deleted files be synchronized at an interval you choose. Large directories with thousands of files are imported in the background. Optionally, the files of subdirectories are synchronized too. As long as the synchronization of an external source runs, it is not started again (e.g. by its interval or by "Now"): the running synchronization is completed.
 
 * In the backend: Media → "Your external sources", settings → "Synchronization"
+
+**Preview:** If you synchronize an external source manually, you see before what would happen: how many files would be added, updated and removed, which files cannot be processed (e.g. as their file type is not allowed) and how many remain unchanged. Choose which of these changes are made. Unchanged files are not loaded again.
+
+* The preview only reads the list of files, it loads and changes nothing. Problems during the download of a file are therefore only visible afterwards.
+* A file is changed, if its size or its modification time differs from the last synchronization. For files, which have been synchronized before version 6.3.0, the first preview is an estimate.
+* Files are only removed, if "Delete unused files" is enabled in the settings, and only those you have seen in the preview.
+* The preview is available for services, which provide a list of their files: FTP, SFTP, DropBox and the extensions for S3, Google Cloud Storage, Google Drive and WebDAV. For all others you only confirm the synchronization.
+* The scheduled synchronization, WP CLI and the abilities make all changes without preview, also those you have deselected before.
+* Disable the preview for all in the settings → "Synchronization" → "Show preview", for single roles in the "Permissions for tools" or only for yourself with "Disable preview" in the dialog. "Enable preview" in the same dialog shows it again.
 * Documentation: [Directories](import/directories.md)
 
 ### … share external sources with other users

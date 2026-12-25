@@ -11,6 +11,7 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Subdirectories;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
+use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 
 /**
  * Tests for the synchronization of subdirectories.
@@ -78,6 +79,34 @@ trait SubdirectoriesSyncTrait {
 
 		$this->assertTrue( $this->has_file( $source['url'] . 'example-red.jpg' ) );
 		$this->assertFalse( $this->has_file( $source['url'] . 'subdirectory/example-grey.jpg' ) );
+	}
+
+	/**
+	 * After a synchronization the preview finds no changes. It uses the setting for subdirectories.
+	 *
+	 * @return void
+	 */
+	public function test_preview_after_synchronization(): void {
+		$this->enable_subdirectories_extension();
+		$source = $this->create_source_with_subdirectories();
+		update_term_meta( $source['term_id'], Sync_Subdirectories::SETTING, Sync_Subdirectories::YES );
+		$this->sync_source( 'cron', $source );
+
+		$preview = Sync_Preview::get_instance()->create_preview( $source['term_id'], array(), microtime( true ) + 20 );
+		$this->assertTrue( $preview['complete'] );
+		$count = $preview['counts']['unchanged'];
+		$this->assertGreaterThan( 1, $count );
+		$this->assertSame( 0, $preview['counts']['update'] );
+		$this->assertSame( 0, $preview['counts']['remove'] );
+
+		// only a broken file, which could not be loaded, is offered again.
+		$this->assertSame( array(), array_values( array_diff( $preview['names']['new'], array( 'example-broken.gif' ) ) ) );
+
+		// without subdirectories their file is removed.
+		update_term_meta( $source['term_id'], Sync_Subdirectories::SETTING, Sync_Subdirectories::NO );
+		$preview = Sync_Preview::get_instance()->create_preview( $source['term_id'], array(), microtime( true ) + 20 );
+		$this->assertSame( 1, $preview['counts']['remove'] );
+		$this->assertSame( $count - 1, $preview['counts']['unchanged'] );
 	}
 
 	/**
