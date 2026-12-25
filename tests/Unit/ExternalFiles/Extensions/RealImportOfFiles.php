@@ -209,26 +209,77 @@ class RealImportOfFiles extends externalFilesTests {
 	}
 
 	/**
-	 * Test an exported file, whose original path is used by another file in the meantime: it gets another name.
+	 * Test exported files, whose original path is used by another file in the meantime: they get another name. The
+	 * service does not return infos about the exported file (e.g. as it expects an ID instead of its URL).
 	 *
 	 * @return void
 	 */
 	public function test_exported_file_with_used_path(): void {
-		$attachment_id = $this->create_image();
-		$path          = get_post_meta( $attachment_id, '_wp_attached_file', true );
-		$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+		foreach ( array( 800, 3000 ) as $width ) {
+			$attachment_id = $this->create_image( $width );
+			$path          = get_post_meta( $attachment_id, '_wp_attached_file', true );
+			$directory     = trailingslashit( dirname( trailingslashit( wp_get_upload_dir()['basedir'] ) . $path ) );
+			$metadata      = wp_get_attachment_metadata( $attachment_id );
+			$names         = array_merge( array( wp_basename( $path ), $metadata['original_image'] ?? wp_basename( $path ) ), array_values( wp_list_pluck( $metadata['sizes'], 'file' ) ) );
+			$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+			New_Uploads::get_instance()->finish();
 
-		// another file uses the path now.
-		$local_file = trailingslashit( wp_get_upload_dir()['basedir'] ) . $path;
-		file_put_contents( $local_file, 'other file' );
-		$other_id = self::factory()->attachment->create();
-		update_post_meta( $other_id, '_wp_attached_file', $path );
+			// another file uses the path and the names of the sizes now.
+			foreach ( $names as $name ) {
+				file_put_contents( $directory . $name, 'other file' );
+			}
+			$other_id = self::factory()->attachment->create();
+			update_post_meta( $other_id, '_wp_attached_file', $path );
+
+			// a normal restore does not use another path.
+			$this->assertFalse( \ExternalFilesInMediaLibrary\ExternalFiles\Restore::get_instance()->restore_file( $attachment_id ) );
+
+			// import it.
+			add_filter( 'efml_external_file_infos', '__return_empty_array', 999 );
+			add_filter( 'efml_external_files_infos', '__return_empty_array', 999 );
+			$this->assertStringContainsString( '1 file has been imported', $this->import( array( $attachment_id ) ) );
+			$this->assert_real_file( $attachment_id );
+
+			// it has another path in the same directory.
+			$new_path = get_post_meta( $attachment_id, '_wp_attached_file', true );
+			$this->assertNotSame( $path, $new_path );
+			$this->assertSame( dirname( $path ), dirname( $new_path ) );
+			$this->assertSame( 'image/jpeg', wp_get_image_mime( get_attached_file( $attachment_id ) ) );
+			$new_metadata = wp_get_attachment_metadata( $attachment_id );
+			$this->assertSame( $new_path, $new_metadata['file'] );
+			$this->assertSame( $metadata['width'], $new_metadata['width'] );
+			$this->assertNotEmpty( $new_metadata['sizes'] );
+			$this->assertSame( isset( $metadata['original_image'] ), isset( $new_metadata['original_image'] ) );
+			if ( isset( $new_metadata['original_image'] ) ) {
+				$this->assertStringEndsWith( '-scaled.jpg', $new_path );
+				$this->assertSame( 'image/jpeg', wp_get_image_mime( (string) wp_get_original_image_path( $attachment_id ) ) );
+			}
+
+			// the files of the other file are unchanged, the copies on the external source are deleted.
+			foreach ( $names as $name ) {
+				$this->assertSame( 'other file', file_get_contents( $directory . $name ), $name );
+			}
+			$this->assertEmpty( glob( $this->export_directory . '*' ) );
+		}
+	}
+
+	/**
+	 * Test an exported file, whose original path is unknown: it is saved in the actual directory.
+	 *
+	 * @return void
+	 */
+	public function test_exported_file_with_unknown_path(): void {
+		$attachment_id = $this->create_image();
+		$this->assertTrue( Export::get_instance()->export_file( $attachment_id ) );
+		New_Uploads::get_instance()->finish();
+		delete_post_meta( $attachment_id, \ExternalFilesInMediaLibrary\ExternalFiles\Local_Urls::META );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'guid' => 'https://example.net/1' ), array( 'ID' => $attachment_id ) );
+		clean_post_cache( $attachment_id );
+		$this->assertSame( '', \ExternalFilesInMediaLibrary\ExternalFiles\Restore::get_instance()->get_original_paths( $attachment_id )['file'] );
 
 		$this->assertStringContainsString( '1 file has been imported', $this->import( array( $attachment_id ) ) );
 		$this->assert_real_file( $attachment_id );
-		$this->assertNotSame( $path, get_post_meta( $attachment_id, '_wp_attached_file', true ) );
-		$this->assertSame( 'other file', file_get_contents( $local_file ) );
-		$this->assertEmpty( glob( $this->export_directory . '*' ) );
+		$this->assertStringStartsWith( ltrim( wp_upload_dir()['subdir'], '/' ) . '/efml-real-', get_post_meta( $attachment_id, '_wp_attached_file', true ) );
 	}
 
 	/**

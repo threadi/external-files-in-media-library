@@ -511,14 +511,14 @@ class Real_Import extends Extension_Base {
 		}
 
 		// get the data of the file, before its connection is removed.
-		$attachment_id = $external_file_obj->get_id();
-		$url           = $external_file_obj->get_url( true );
-		$restore_obj   = Restore::get_instance();
+		$url         = $external_file_obj->get_url( true );
+		$restore_obj = Restore::get_instance();
 
-		// restore an exported file at its original path and delete its copies on the external sources.
-		if ( $external_file_obj->is_exported() && $restore_obj->has_usable_paths( $attachment_id ) ) {
+		// restore an exported file and delete its copies on the external sources. It gets another path, if its original
+		// path is used by another file.
+		if ( $external_file_obj->is_exported() ) {
 			// bail if it could not be restored: it stays an exported file.
-			if ( ! $restore_obj->restore_file( $attachment_id, true ) ) {
+			if ( ! $restore_obj->restore_file( $external_file_obj->get_id(), true, true ) ) {
 				return false;
 			}
 
@@ -538,7 +538,7 @@ class Real_Import extends Extension_Base {
 			return false;
 		}
 
-		// run the additional tasks (e.g. to delete the copies of an exported file).
+		// run the additional tasks (e.g. to delete the copies of a formerly exported file).
 		$this->run_tasks( $external_file_obj );
 
 		// remove the connection to the external source with all its settings (e.g. the markers of a synchronization,
@@ -581,7 +581,7 @@ class Real_Import extends Extension_Base {
 		/**
 		 * Run additional tasks to save an external file as local file.
 		 *
-		 * For exported files, which have been restored at their original path (since 6.3.0), it runs after the
+		 * For exported files, which have been restored (since 6.3.0), it runs after the
 		 * connection to the external source has been removed.
 		 *
 		 * @since 5.0.0 Available since 5.0.0.

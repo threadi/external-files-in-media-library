@@ -328,10 +328,12 @@ class Restore {
 	 *
 	 * @param int  $attachment_id    The attachment ID.
 	 * @param bool $delete_on_target True to delete the copies on the external sources afterward.
+	 * @param bool $use_free_path    True to use another path, if the original path is unknown or used by another file
+	 *                               (since 6.3.0). Otherwise, the file is not restored then.
 	 *
 	 * @return bool
 	 */
-	public function restore_file( int $attachment_id, bool $delete_on_target = false ): bool {
+	public function restore_file( int $attachment_id, bool $delete_on_target = false, bool $use_free_path = false ): bool {
 		// get the external file object.
 		$external_file_obj = Files::get_instance()->get_file( $attachment_id );
 
@@ -352,6 +354,12 @@ class Restore {
 
 		// get the original paths.
 		$paths = $this->get_original_paths( $attachment_id );
+
+		// use other paths, if they could not be used.
+		$is_new_path = $use_free_path && ! $this->are_paths_usable( $paths, $attachment_id );
+		if ( $is_new_path ) {
+			$paths = $this->get_free_paths( $paths, $external_file_obj );
+		}
 
 		// bail if they are unknown.
 		if ( empty( $paths['file'] ) ) {
@@ -381,11 +389,15 @@ class Restore {
 			return false;
 		}
 
-		// save the variants in other formats (e.g. WebP) at their local paths, so image optimizers find them again.
-		Variants::get_instance()->restore( $external_file_obj );
+		// save the variants in other formats (e.g. WebP) at their local paths, so image optimizers find them again (not
+		// with other paths, as the former ones could be used by the other file).
+		if ( ! $is_new_path ) {
+			Variants::get_instance()->restore( $external_file_obj );
+		}
 
 		// get the file names of the sizes before the export (before the post meta of this plugin is removed).
-		$sizes = Local_Urls::get_instance()->get_local_sizes( $attachment_id );
+		// With another path the sizes get new names, too.
+		$sizes = $is_new_path ? array() : Local_Urls::get_instance()->get_local_sizes( $attachment_id );
 
 		// delete the copies on the external sources, if requested.
 		if ( $delete_on_target ) {
@@ -403,7 +415,8 @@ class Restore {
 
 		// log this event.
 		/* translators: %1$s will be replaced by a path. */
-		Log::get_instance()->create( sprintf( __( 'The file has been restored as local file at its original path %1$s.', 'external-files-in-media-library' ), '<code>' . esc_html( $paths['file'] ) . '</code>' ), $url, 'success', 2 );
+		$message = $is_new_path ? __( 'The file has been restored as local file at the new path %1$s, as its original path could not be used.', 'external-files-in-media-library' ) : __( 'The file has been restored as local file at its original path %1$s.', 'external-files-in-media-library' );
+		Log::get_instance()->create( sprintf( $message, '<code>' . esc_html( $paths['file'] ) . '</code>' ), $url, 'success', 2 );
 
 		/**
 		 * Run additional tasks after an exported file has been restored as local file.
@@ -487,19 +500,15 @@ class Restore {
 	}
 
 	/**
-	 * Return whether the given exported file could be restored at its original path: the path is known and not used by
-	 * another file in the media library.
+	 * Return whether the given original paths could be used: they are known and not used by another file in the media
+	 * library.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
-	 *
-	 * @param int $attachment_id The attachment ID.
+	 * @param array{file: string, original: string} $paths         The paths relative to the uploads directory.
+	 * @param int                                   $attachment_id The attachment ID.
 	 *
 	 * @return bool
 	 */
-	public function has_usable_paths( int $attachment_id ): bool {
-		// get the original paths.
-		$paths = $this->get_original_paths( $attachment_id );
-
+	private function are_paths_usable( array $paths, int $attachment_id ): bool {
 		// bail if they are unknown.
 		if ( '' === $paths['file'] ) {
 			return false;
@@ -514,6 +523,65 @@ class Restore {
 
 		// return true as they could be used.
 		return true;
+	}
+
+	/**
+	 * Return free paths for an exported file, whose original paths could not be used: in the same directory (or the
+	 * actual one, if it is unknown) with another file name.
+	 *
+	 * @param array{file: string, original: string} $paths             The original paths relative to the uploads directory.
+	 * @param File                                  $external_file_obj The external file object.
+	 *
+	 * @return array{file: string, original: string}
+	 */
+	private function get_free_paths( array $paths, File $external_file_obj ): array {
+		// use the actual directory and the name of the file, if the path is unknown.
+		if ( '' === $paths['file'] ) {
+			$upload_dir = wp_upload_dir();
+			$name       = sanitize_file_name( $external_file_obj->get_local_file_name() );
+			if ( ! empty( $upload_dir['error'] ) || '' === $name ) {
+				return $paths;
+			}
+			return array(
+				'file'     => ltrim( trailingslashit( $upload_dir['subdir'] ) . wp_unique_filename( $upload_dir['path'], $name ), '/' ),
+				'original' => '',
+			);
+		}
+
+		// get the main path, from which the name of the scaled file is derived.
+		$main      = '' !== $paths['original'] ? $paths['original'] : $paths['file'];
+		$directory = '.' === dirname( $main ) ? '' : trailingslashit( dirname( $main ) );
+		$path      = trailingslashit( wp_get_upload_dir()['basedir'] ) . $directory;
+		wp_mkdir_p( $path );
+
+		// get a free name for it.
+		$name = wp_unique_filename( untrailingslashit( $path ), wp_basename( $main ) );
+
+		// return it, if there is no scaled file.
+		if ( '' === $paths['original'] ) {
+			return array(
+				'file'     => $directory . $name,
+				'original' => '',
+			);
+		}
+
+		// use the same name with the former suffix for the scaled file.
+		$former_stem = pathinfo( wp_basename( $paths['original'] ), PATHINFO_FILENAME );
+		$scaled      = wp_basename( $paths['file'] );
+		if ( str_starts_with( $scaled, $former_stem ) ) {
+			$scaled = pathinfo( $name, PATHINFO_FILENAME ) . substr( $scaled, strlen( $former_stem ) );
+		}
+
+		// get a free name for it only if it is necessary, as WordPress adds a number to each name with "-scaled".
+		if ( file_exists( $path . $scaled ) ) {
+			$scaled = wp_unique_filename( untrailingslashit( $path ), $scaled );
+		}
+
+		// return both.
+		return array(
+			'file'     => $directory . $scaled,
+			'original' => $directory . $name,
+		);
 	}
 
 	/**
