@@ -1753,4 +1753,51 @@ class Helper {
 		// return the URL.
 		return 'https://github.com/threadi/external-files-in-media-library/blob/master/docs/' . $name . $suffix . '.md';
 	}
+
+	/**
+	 * Return the mime types, which a plugin allows for its own upload (e.g. only images in a form).
+	 *
+	 * WordPress passes them as fourth parameter to the hook "wp_check_filetype_and_ext".
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param mixed $mimes The mime types of the upload.
+	 *
+	 * @return array<string,string> The list or an empty array, if the upload uses the list of WordPress.
+	 */
+	public static function get_mime_types_of_upload( mixed $mimes ): array {
+		// bail if no own list is given.
+		if ( ! is_array( $mimes ) || empty( $mimes ) ) {
+			return array();
+		}
+
+		// bail if it contains the complete list of WordPress, as it is no restriction then.
+		if ( empty( array_diff_assoc( get_allowed_mime_types(), $mimes ) ) ) {
+			return array();
+		}
+
+		// return the own list.
+		return $mimes;
+	}
+
+	/**
+	 * Return the mime type of the given file extension from a list of mime types in the format of WordPress.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string               $extension  The file extension (e.g. "xml").
+	 * @param array<string,string> $mime_types The mime types with their extensions as key (e.g. "jpg|jpeg|jpe").
+	 *
+	 * @return string The mime type or an empty string, if the extension is not part of the list.
+	 */
+	public static function get_mime_type_of_extension( string $extension, array $mime_types ): string {
+		foreach ( $mime_types as $extensions => $mime_type ) {
+			if ( in_array( $extension, explode( '|', strtolower( (string) $extensions ) ), true ) ) {
+				return (string) $mime_type;
+			}
+		}
+
+		// return an empty string, as it is not part of the list.
+		return '';
+	}
 }

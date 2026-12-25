@@ -157,7 +157,7 @@ class Zip extends Service_Base implements Service {
 
 		// misc.
 		add_filter( 'media_row_actions', array( $this, 'change_media_row_actions' ), 20, 2 );
-		add_filter( 'wp_check_filetype_and_ext', array( $this, 'allow_tar_gz_uploads' ), 10, 3 );
+		add_filter( 'wp_check_filetype_and_ext', array( $this, 'allow_tar_gz_uploads' ), 10, 4 );
 	}
 
 	/**
@@ -1064,28 +1064,42 @@ class Zip extends Service_Base implements Service {
 	/**
 	 * Allow the upload of .tar.gz and .gz files.
 	 *
-	 * @param array<string,mixed> $data The upload data.
-	 * @param string              $file The file path.
+	 * If another plugin allows only specific file types for its upload, these files are only allowed, if they are one
+	 * of them.
+	 *
+	 * @param array<string,mixed> $data     The upload data.
+	 * @param string              $file     The file path.
 	 * @param string              $filename The file name.
+	 * @param mixed               $mimes    The mime types, which are allowed for this upload (empty for the list of WordPress).
 	 *
 	 * @return array<string,mixed>
-	 * @noinspection PhpUnusedParameterInspection
 	 */
-	public function allow_tar_gz_uploads( array $data, string $file, string $filename ): array {
+	public function allow_tar_gz_uploads( array $data, string $file, string $filename, mixed $mimes = null ): array {
 		// bail if setting is disabled.
 		if ( 1 !== absint( get_option( 'eml_zip_allow_gz' ) ) ) {
 			return $data;
 		}
 
-		// get the path infos for this file.
-		$ext = pathinfo( $filename, PATHINFO_EXTENSION );
-
-		// allow the file if the extension is .gz or .tar.gz.
-		if ( 'gz' === $ext || str_ends_with( $filename, '.tar.gz' ) ) {
-			$data['ext']             = 'gz';
-			$data['type']            = 'application/gzip';
-			$data['proper_filename'] = $filename;
+		// bail if the extension is not .gz (also as part of .tar.gz).
+		if ( 'gz' !== strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) ) ) {
+			return $data;
 		}
+
+		// bail if the uploading plugin allows only other file types for this upload.
+		$own_mime_types = Helper::get_mime_types_of_upload( $mimes );
+		if ( ! empty( $own_mime_types ) && '' === Helper::get_mime_type_of_extension( 'gz', $own_mime_types ) ) {
+			return $data;
+		}
+
+		// bail if this is not a gzip file (each of them starts with these two bytes).
+		if ( ! is_readable( $file ) || "\x1f\x8b" !== file_get_contents( $file, false, null, 0, 2 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Only the first bytes are necessary.
+			return $data;
+		}
+
+		// allow the file.
+		$data['ext']             = 'gz';
+		$data['type']            = 'application/gzip';
+		$data['proper_filename'] = $filename;
 
 		// return resulting data array.
 		return $data;

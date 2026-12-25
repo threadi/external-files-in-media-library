@@ -45,6 +45,12 @@ use WP_Query;
  * Object as base for services, which import URLs from lists.
  */
 abstract class Url_List_Base extends Service_Base implements Service {
+	/**
+	 * The reason, why the content of the last checked upload has been rejected (empty, if it has not been rejected).
+	 *
+	 * @var string
+	 */
+	private string $upload_error = '';
 
 	/**
 	 * Name of the field, which contains the URL of the server this service connects to.
@@ -202,9 +208,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 		add_filter( 'attachment_fields_to_edit', array( $this, 'add_cleanup_hint' ), 21, 2 );
 		add_action( 'add_meta_boxes_attachment', array( $this, 'add_cleanup_meta_box' ), 20 );
 		add_filter( 'upload_mimes', array( $this, 'allow_upload' ) );
-		add_filter( 'wp_check_filetype_and_ext', array( $this, 'check_upload' ), 10, 3 );
-		add_filter( 'wp_handle_upload_prefilter', array( $this, 'check_uploaded_file' ) );
-		add_filter( 'wp_handle_sideload_prefilter', array( $this, 'check_uploaded_file' ) );
+		add_filter( 'wp_check_filetype_and_ext', array( $this, 'check_upload' ), 10, 4 );
 	}
 
 	/**
@@ -1514,22 +1518,41 @@ abstract class Url_List_Base extends Service_Base implements Service {
 		add_filter( 'upload_mimes', array( $this, 'add_mime_types' ) );
 
 		// save the file.
-		$attachment_id = media_handle_sideload( $file_array, 0, null, $post_data );
+		$this->upload_error = '';
+		$attachment_id      = media_handle_sideload( $file_array, 0, null, $post_data );
 
 		// remove our filter.
 		remove_filter( 'upload_mimes', array( $this, 'add_mime_types' ) );
 
 		// bail on any error.
 		if ( is_wp_error( $attachment_id ) ) {
+			// get the message, with the specific reason, if the content of the file has been rejected.
+			$message = $this->get_upload_error();
+			if ( '' === $message ) {
+				$message = $attachment_id->get_error_message();
+			}
+
 			// log this event.
-			Log::get_instance()->create( __( 'The list could not be saved in the media library. Error occurred:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $attachment_id->get_error_message() ) . '</code>', $filename, 'error' );
+			Log::get_instance()->create( __( 'The list could not be saved in the media library. Error occurred:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $message ) . '</code>', $filename, 'error' );
 
 			/* translators: %1$s will be replaced by an error message. */
-			return new WP_Error( 'efml_service_' . $this->get_name(), sprintf( __( 'The file could not be saved in the media library: %1$s', 'external-files-in-media-library' ), esc_html( $attachment_id->get_error_message() ) ) );
+			return new WP_Error( 'efml_service_' . $this->get_name(), sprintf( __( 'The file could not be saved in the media library: %1$s', 'external-files-in-media-library' ), esc_html( $message ) ) );
 		}
 
 		// return the ID.
 		return $attachment_id;
+	}
+
+	/**
+	 * Return the reason, why the content of the last upload has been rejected (set via hook during the upload).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string
+	 * @phpstan-impure
+	 */
+	private function get_upload_error(): string {
+		return $this->upload_error;
 	}
 
 	/**
@@ -2818,37 +2841,59 @@ abstract class Url_List_Base extends Service_Base implements Service {
 	}
 
 	/**
-	 * Allow the real mime types of this format during the check of uploaded files.
+	 * Check uploaded files of this format: allow their real mime types and reject unsafe content.
 	 *
 	 * The real mime type detected by PHP could differ from the mime type of the file extension
 	 * (e.g. "application/xml" instead of "text/xml").
 	 *
-	 * @param array<string,mixed> $data The data of the file.
-	 * @param string              $file The path to the file.
+	 * Uploaded files are delivered by the web server from the uploads directory. Files of this format could contain
+	 * content, which browsers execute (e.g. XML with HTML or SVG elements), so they are only accepted, if their
+	 * content is safe.
+	 *
+	 * Uploads of other plugins are respected:
+	 * - If they allow only specific file types for their upload, this format is only allowed, if it is one of them.
+	 * - Files, which are allowed without this service, are not checked for unsafe content. WordPress does not use this
+	 *   hook at all, if a plugin disables the check of the file type (e.g. importers for their own XML files).
+	 *
+	 * @param array<string,mixed> $data     The data of the file.
+	 * @param string              $file     The path to the file.
 	 * @param string              $filename The name of the file.
+	 * @param mixed               $mimes    The mime types, which are allowed for this upload (empty for the list of WordPress).
 	 *
 	 * @return array<string,mixed>
 	 */
-	public function check_upload( array $data, string $file, string $filename ): array {
-		// bail if the file is already allowed.
-		if ( ! empty( $data['ext'] ) && ! empty( $data['type'] ) ) {
-			return $data;
-		}
-
+	public function check_upload( array $data, string $file, string $filename, mixed $mimes = null ): array {
 		// bail if the file extension does not match this format.
 		$extension = strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) );
 		if ( ! in_array( $extension, $this->get_extensions(), true ) ) {
 			return $data;
 		}
 
-		// bail if the extension is not allowed for uploads in this request.
-		$allowed = false;
-		foreach ( array_keys( get_allowed_mime_types() ) as $extensions ) {
-			if ( in_array( $extension, explode( '|', (string) $extensions ), true ) ) {
-				$allowed = true;
-			}
+		// get the file types, which the uploading plugin allows for this upload.
+		$own_mime_types = Helper::get_mime_types_of_upload( $mimes );
+
+		// reject a file with unsafe content, if only this service allows its upload.
+		if ( empty( $own_mime_types ) && ! $this->is_extension_allowed_without_service( $extension ) && is_readable( $file ) && ! $this->is_upload_content_safe( $file ) ) {
+			// remember the reason, as WordPress only shows a general message.
+			$this->upload_error = __( 'This file could not be uploaded, as it contains content which browsers could execute (e.g. HTML or SVG elements, a stylesheet or a DOCTYPE). Lists of URLs do not need such content.', 'external-files-in-media-library' );
+
+			// log this event.
+			Log::get_instance()->create( __( 'The upload of a list of URLs has been prevented, as it contains content which browsers could execute.', 'external-files-in-media-library' ), esc_html( $filename ), 'error' );
+
+			// mark the file as not allowed.
+			$data['ext']  = false;
+			$data['type'] = false;
+			return $data;
 		}
-		if ( ! $allowed ) {
+
+		// bail if the file is already allowed.
+		if ( ! empty( $data['ext'] ) && ! empty( $data['type'] ) ) {
+			return $data;
+		}
+
+		// bail if the extension is not allowed for this upload.
+		$mime_type = Helper::get_mime_type_of_extension( $extension, empty( $own_mime_types ) ? get_allowed_mime_types() : $own_mime_types );
+		if ( '' === $mime_type ) {
 			return $data;
 		}
 
@@ -2860,61 +2905,10 @@ abstract class Url_List_Base extends Service_Base implements Service {
 
 		// allow this file.
 		$data['ext']  = $extension;
-		$data['type'] = $this->get_list_mime_types()[0];
+		$data['type'] = $mime_type;
 
 		// return the resulting data.
 		return $data;
-	}
-
-	/**
-	 * Check the content of an uploaded file of this format, which is only allowed by this service.
-	 *
-	 * Uploaded files are delivered by the web server from the uploads directory. Files of this format could contain
-	 * content, which browsers execute (e.g. XML with HTML or SVG elements), so they are only accepted, if their
-	 * content is safe. Files of this format, which are allowed by WordPress or other plugins anyway, are not checked.
-	 *
-	 * @since 6.2.0 Available since 6.2.0.
-	 *
-	 * @param array<string,mixed> $file The data of the uploaded file.
-	 *
-	 * @return array<string,mixed>
-	 */
-	public function check_uploaded_file( array $file ): array {
-		// bail if the upload has an error already.
-		if ( ! empty( $file['error'] ) ) {
-			return $file;
-		}
-
-		// bail if the file extension does not match this format.
-		$extension = strtolower( pathinfo( (string) ( $file['name'] ?? '' ), PATHINFO_EXTENSION ) );
-		if ( ! in_array( $extension, $this->get_extensions(), true ) ) {
-			return $file;
-		}
-
-		// bail if this extension is allowed without this service.
-		if ( $this->is_extension_allowed_without_service( $extension ) ) {
-			return $file;
-		}
-
-		// bail if the file could not be read.
-		$tmp_file = (string) ( $file['tmp_name'] ?? '' );
-		if ( '' === $tmp_file || ! is_readable( $tmp_file ) ) {
-			return $file;
-		}
-
-		// bail if the content is safe.
-		if ( $this->is_upload_content_safe( $tmp_file ) ) {
-			return $file;
-		}
-
-		// prevent the upload.
-		$file['error'] = __( 'This file could not be uploaded, as it contains content which browsers could execute (e.g. HTML or SVG elements, a stylesheet or a DOCTYPE). Lists of URLs do not need such content.', 'external-files-in-media-library' );
-
-		// log this event.
-		Log::get_instance()->create( __( 'The upload of a list of URLs has been prevented, as it contains content which browsers could execute.', 'external-files-in-media-library' ), esc_html( (string) ( $file['name'] ?? '' ) ), 'error' );
-
-		// return the resulting data.
-		return $file;
 	}
 
 	/**
@@ -2945,14 +2939,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 		}
 
 		// return whether the extension is part of this list.
-		foreach ( array_keys( $mime_types ) as $extensions ) {
-			if ( in_array( $extension, explode( '|', (string) $extensions ), true ) ) {
-				return true;
-			}
-		}
-
-		// return false as it is not allowed.
-		return false;
+		return '' !== Helper::get_mime_type_of_extension( $extension, $mime_types );
 	}
 
 	/**

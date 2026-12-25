@@ -32,6 +32,9 @@
 - Fixed 404 for files with the same name delivered via the proxy: the additional files get their ID as directory in the URL (e.g. "/emlproxy/4711/image.jpg"), the file name stays unchanged
 - Fixed skipped files during the import of ZIP archives via the import dialog, if a file with the same name exists already
 - Fixed missing hint for administrators about external sources, which could not be used for the export as their extension is not active
+- Fixed uploads of other plugins, which allow only specific file types (e.g. only images for avatars): CSV, XML and .gz files are not accepted there anymore
+- Fixed rejection of XML files, which are uploaded for the importers of other plugins
+- Fixed upload of files with the extension .gz, which are no gzip files, if the upload of .tar.gz is allowed
 
 ## [6.2.0] - 21.12.2026
 

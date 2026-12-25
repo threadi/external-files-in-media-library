@@ -35,23 +35,30 @@ class XmlUploads extends externalFilesTests {
 	}
 
 	/**
-	 * Return the data of an upload with the given content, like WordPress passes it to the prefilter.
+	 * Prepare the test environment for each test: a user with the capability for this service.
+	 *
+	 * @return void
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_get_current_user()->add_cap( 'efml_cap_xml' );
+		Xml::get_instance()->init();
+	}
+
+	/**
+	 * Return whether WordPress would accept an upload with the given content.
 	 *
 	 * @param string $content The content of the file.
 	 *
-	 * @return array<string,mixed>
+	 * @return bool
 	 */
-	private function get_upload( string $content ): array {
+	private function is_accepted( string $content ): bool {
 		$tmp_file      = wp_tempnam( 'efml-test.xml' );
 		$this->files[] = $tmp_file;
 		file_put_contents( $tmp_file, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		return array(
-			'name'     => 'list.xml',
-			'type'     => 'text/xml',
-			'tmp_name' => $tmp_file,
-			'error'    => 0,
-			'size'     => strlen( $content ),
-		);
+		$result = wp_check_filetype_and_ext( $tmp_file, 'list.xml' );
+		return ! empty( $result['ext'] ) && ! empty( $result['type'] );
 	}
 
 	/**
@@ -95,8 +102,7 @@ class XmlUploads extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_safe_files_are_accepted( string $content ): void {
-		$result = Xml::get_instance()->check_uploaded_file( $this->get_upload( $content ) );
-		$this->assertEmpty( $result['error'] );
+		$this->assertTrue( $this->is_accepted( $content ) );
 	}
 
 	/**
@@ -109,8 +115,7 @@ class XmlUploads extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_unsafe_files_are_rejected( string $content ): void {
-		$result = Xml::get_instance()->check_uploaded_file( $this->get_upload( $content ) );
-		$this->assertNotEmpty( $result['error'] );
+		$this->assertFalse( $this->is_accepted( $content ) );
 	}
 
 	/**
@@ -125,8 +130,7 @@ class XmlUploads extends externalFilesTests {
 		};
 		add_filter( 'upload_mimes', $callback, 5 );
 
-		$result = Xml::get_instance()->check_uploaded_file( $this->get_upload( '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>' ) );
-		$this->assertEmpty( $result['error'] );
+		$this->assertTrue( $this->is_accepted( '<?xml version="1.0"?><!DOCTYPE list SYSTEM "list.dtd"><list/>' ) );
 
 		remove_filter( 'upload_mimes', $callback, 5 );
 	}
