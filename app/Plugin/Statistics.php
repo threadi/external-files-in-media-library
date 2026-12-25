@@ -385,6 +385,42 @@ class Statistics {
 	}
 
 	/**
+	 * Return the number of external files and the size of the files, which are hosted externally.
+	 *
+	 * The size is only calculated, if it is cached or if there are not more than the given number of files, as each file
+	 * must be loaded for it.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $max_files The maximum number of files to calculate the size.
+	 *
+	 * @return array{count: int, external_size: int|null} The size is null, if it is unknown.
+	 */
+	public function get_totals( int $max_files ): array {
+		global $wpdb;
+
+		// count the files, if the values are not cached.
+		if ( ! is_array( get_transient( self::TOTALS_CACHE_KEY ) ) ) {
+			$count = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT p.`ID`) FROM %i AS u INNER JOIN %i AS p ON p.`ID` = u.`post_id` AND p.`post_type` = %s WHERE u.`meta_key` = %s AND u.`meta_value` != %s', $wpdb->postmeta, $wpdb->posts, 'attachment', EFML_POST_META_URL, '' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery
+
+			// return only the number, if there are too many files.
+			if ( $count > $max_files ) {
+				return array(
+					'count'         => $count,
+					'external_size' => null,
+				);
+			}
+		}
+
+		// return the values.
+		$data = $this->get_data();
+		return array(
+			'count'         => $data['count'],
+			'external_size' => array_sum( $data['services'] ),
+		);
+	}
+
+	/**
 	 * Return the number of external files.
 	 *
 	 * @return int

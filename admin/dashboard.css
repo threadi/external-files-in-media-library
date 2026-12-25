@@ -1,0 +1,80 @@
+/**
+ * Styles for the widget in the dashboard.
+ */
+#efml_dashboard_widget h3 {
+	margin: 16px 0 8px;
+	font-weight: 600;
+}
+
+#efml_dashboard_widget ul,
+#efml_dashboard_widget p {
+	margin: 0 0 8px;
+}
+
+#efml_dashboard_widget .efml-dashboard-state {
+	display: flex;
+	gap: 8px;
+}
+
+#efml_dashboard_widget .efml-dashboard-state > :last-child {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+#efml_dashboard_widget .efml-dashboard-ok .dashicons {
+	color: #008a20;
+}
+
+#efml_dashboard_widget .efml-dashboard-problem .dashicons {
+	color: #d63638;
+}
+
+#efml_dashboard_widget .efml-dashboard-info .dashicons {
+	color: var(--wp-admin-theme-color, #2271b1);
+}
+
+#efml_dashboard_widget progress {
+	display: block;
+	width: 100%;
+	margin-bottom: 4px;
+}
+
+#efml_dashboard_widget table {
+	width: 100%;
+	margin-bottom: 8px;
+	border-collapse: collapse;
+}
+
+#efml_dashboard_widget th,
+#efml_dashboard_widget td {
+	padding: 4px 12px 4px 0;
+	text-align: start;
+	vertical-align: top;
+	font-weight: 400;
+}
+
+#efml_dashboard_widget thead th {
+	color: #646970;
+}
+
+#efml_dashboard_widget tbody th {
+	overflow-wrap: anywhere;
+}
+
+#efml_dashboard_widget td {
+	white-space: nowrap;
+}
+
+#efml_dashboard_widget .efml-dashboard-footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 16px;
+	margin: 12px -12px 0;
+	padding: 12px 12px 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+#efml_dashboard_widget .efml-dashboard-footer p {
+	margin: 0;
+}

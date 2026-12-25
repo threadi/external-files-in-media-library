@@ -16,6 +16,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Forms;
 use ExternalFilesInMediaLibrary\ExternalFiles\Tables;
 use ExternalFilesInMediaLibrary\Plugin\CapabilitySets;
+use ExternalFilesInMediaLibrary\Plugin\Dashboard;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Intro;
 use ExternalFilesInMediaLibrary\Plugin\Languages;
@@ -98,6 +99,9 @@ class Admin {
 
 		// initialize the site health object.
 		Site_Health::get_instance()->init();
+
+		// initialize the widget in the dashboard.
+		Dashboard::get_instance()->init();
 
 		// add admin hooks.
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_dialog_scripts_where_needed' ) );

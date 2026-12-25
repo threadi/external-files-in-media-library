@@ -3091,6 +3091,51 @@ class Import_Runs {
 	}
 
 	/**
+	 * Return the given progress as text, e.g. "5 of 10 external files imported".
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param array<string,int> $progress The progress from get_progress() with at least one run.
+	 *
+	 * @return string
+	 */
+	public function get_progress_text( array $progress ): string {
+		// collect the texts for the imports, exports etc.
+		$texts = array();
+		if ( $progress['runs'] > $progress['exports'] + $progress['restores'] + $progress['size_runs'] + $progress['cleanups'] + $progress['working_runs'] ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			$texts[] = sprintf( __( '%1$d of %2$d external files imported', 'external-files-in-media-library' ), $progress['done'] - $progress['export_done'] - $progress['restore_done'] - $progress['size_done'] - $progress['cleanup_done'] - $progress['working_done'], $progress['total'] - $progress['export_total'] - $progress['restore_total'] - $progress['size_total'] - $progress['cleanup_total'] - $progress['working_total'] );
+		}
+		if ( $progress['working_runs'] > 0 ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			$texts[] = sprintf( __( 'working copies of %1$d of %2$d exported images processed', 'external-files-in-media-library' ), $progress['working_done'], $progress['working_total'] );
+		}
+		if ( $progress['cleanups'] > 0 ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			$texts[] = sprintf( __( 'local copies of %1$d of %2$d exported files deleted', 'external-files-in-media-library' ), $progress['cleanup_done'], $progress['cleanup_total'] );
+		}
+		if ( $progress['size_runs'] > 0 ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			$texts[] = sprintf( __( 'sizes of %1$d of %2$d exported images exported', 'external-files-in-media-library' ), $progress['size_done'], $progress['size_total'] );
+		}
+		if ( $progress['exports'] > 0 ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			$texts[] = sprintf( __( '%1$d of %2$d local files exported', 'external-files-in-media-library' ), $progress['export_done'], $progress['export_total'] );
+		}
+		if ( $progress['restores'] > 0 ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			$texts[] = sprintf( __( '%1$d of %2$d exported files restored', 'external-files-in-media-library' ), $progress['restore_done'], $progress['restore_total'] );
+		}
+		$text = implode( ', ', $texts );
+		if ( $progress['listing'] > 0 ) {
+			$text .= ' ' . __( '(more files are being listed)', 'external-files-in-media-library' );
+		}
+
+		// return the resulting text.
+		return $text;
+	}
+
+	/**
 	 * Show the progress of the import runs in the admin bar, as long as they are running.
 	 *
 	 * @param WP_Admin_Bar $admin_bar The admin bar object.
@@ -3112,36 +3157,8 @@ class Import_Runs {
 		// calculate the percentage.
 		$percentage = $progress['total'] > 0 ? (int) floor( $progress['done'] / $progress['total'] * 100 ) : 0;
 
-		// create the title-attribute for the imports and the exports.
-		$titles = array();
-		if ( $progress['runs'] > $progress['exports'] + $progress['restores'] + $progress['size_runs'] + $progress['cleanups'] + $progress['working_runs'] ) {
-			/* translators: %1$d and %2$d will be replaced by numbers. */
-			$titles[] = sprintf( __( '%1$d of %2$d external files imported', 'external-files-in-media-library' ), $progress['done'] - $progress['export_done'] - $progress['restore_done'] - $progress['size_done'] - $progress['cleanup_done'] - $progress['working_done'], $progress['total'] - $progress['export_total'] - $progress['restore_total'] - $progress['size_total'] - $progress['cleanup_total'] - $progress['working_total'] );
-		}
-		if ( $progress['working_runs'] > 0 ) {
-			/* translators: %1$d and %2$d will be replaced by numbers. */
-			$titles[] = sprintf( __( 'working copies of %1$d of %2$d exported images processed', 'external-files-in-media-library' ), $progress['working_done'], $progress['working_total'] );
-		}
-		if ( $progress['cleanups'] > 0 ) {
-			/* translators: %1$d and %2$d will be replaced by numbers. */
-			$titles[] = sprintf( __( 'local copies of %1$d of %2$d exported files deleted', 'external-files-in-media-library' ), $progress['cleanup_done'], $progress['cleanup_total'] );
-		}
-		if ( $progress['size_runs'] > 0 ) {
-			/* translators: %1$d and %2$d will be replaced by numbers. */
-			$titles[] = sprintf( __( 'sizes of %1$d of %2$d exported images exported', 'external-files-in-media-library' ), $progress['size_done'], $progress['size_total'] );
-		}
-		if ( $progress['exports'] > 0 ) {
-			/* translators: %1$d and %2$d will be replaced by numbers. */
-			$titles[] = sprintf( __( '%1$d of %2$d local files exported', 'external-files-in-media-library' ), $progress['export_done'], $progress['export_total'] );
-		}
-		if ( $progress['restores'] > 0 ) {
-			/* translators: %1$d and %2$d will be replaced by numbers. */
-			$titles[] = sprintf( __( '%1$d of %2$d exported files restored', 'external-files-in-media-library' ), $progress['restore_done'], $progress['restore_total'] );
-		}
-		$title = implode( ', ', $titles );
-		if ( $progress['listing'] > 0 ) {
-			$title .= ' ' . __( '(more files are being listed)', 'external-files-in-media-library' );
-		}
+		// create the title-attribute.
+		$title = $this->get_progress_text( $progress );
 
 		// get the link to the queue.
 		$url = '';

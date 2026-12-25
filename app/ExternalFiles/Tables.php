@@ -140,6 +140,11 @@ class Tables {
 			$options['export-failed']  = __( 'Export failed', 'external-files-in-media-library' );
 		}
 
+		// add the option for external files, which are not available anymore, if such files exist.
+		if ( $this->has_unavailable_files() ) {
+			$options['unavailable'] = __( 'Not available on their external source', 'external-files-in-media-library' );
+		}
+
 		/**
 		 * Filter the possible options.
 		 *
@@ -174,6 +179,18 @@ class Tables {
 
 		// return whether a file with one of the markers exists.
 		return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT `post_id` FROM %i WHERE `meta_key` IN (%s, %s, %s, %s) LIMIT 1', $wpdb->postmeta, 'efml_export_queued', 'efml_export_failed', Delayed_Uploads::META, Client_Uploads::META ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery
+	}
+
+	/**
+	 * Return whether external files exist, which are not available on their external source.
+	 *
+	 * @return bool
+	 */
+	private function has_unavailable_files(): bool {
+		global $wpdb;
+
+		// return whether a file with this marker exists.
+		return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT `post_id` FROM %i WHERE `meta_key` = %s AND `meta_value` != %s LIMIT 1', $wpdb->postmeta, EFML_POST_META_AVAILABILITY, '1' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery
 	}
 
 	/**
@@ -272,6 +289,22 @@ class Tables {
 				array(
 					'key'     => 'efml_export_failed',
 					'compare' => 'EXISTS',
+				),
+			);
+		}
+
+		// filter for external files, which are not available on their external source.
+		if ( 'unavailable' === $filter ) {
+			return array(
+				'relation' => 'AND',
+				array(
+					'key'     => EFML_POST_META_URL,
+					'compare' => 'EXISTS',
+				),
+				array(
+					'key'     => EFML_POST_META_AVAILABILITY,
+					'value'   => '1',
+					'compare' => '!=',
 				),
 			);
 		}

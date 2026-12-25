@@ -11,6 +11,8 @@
 - Added option to define who can load external files via your website: everyone, logged-in users or selected roles and users, for all files, for each external source and for each file
 - Added protected directory for locally saved files, which not everyone can load
 - Added permission to define who can set the access to files (only administrators by default)
+- Added widget in the dashboard: what has to be done, what is running, the next synchronizations and the amount of external files
+- Added filter in the media library for external files, which are not available on their external source, if there are any
 - Added new hooks and PHP Unit tests
 
 ### Changed
