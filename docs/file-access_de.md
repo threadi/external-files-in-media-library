@@ -12,6 +12,8 @@ Erfordert _External Files in Media Library_ 6.3.0 oder neuer.
 | Eine externe Quelle | Medien → „Deine externen Quellen“ → Aktion „Zugriff auf Dateien“ |
 | Einzelne Dateien | Datei bearbeiten → Box „Externe Datei“ → „Zugriff ändern“, für mehrere Dateien die Mehrfachaktion „Zugriff auf externe Dateien festlegen“ in der Listenansicht der Mediathek |
 
+Die Aktion bei externen Quellen erscheint nur, wenn du sie in den Einstellungen → „Allgemeine Einstellungen“ → „Optionen für den Umgang mit Dateien“ → „Zusätzliche Aktionen für externe Quellen“ aktivierst. Bestehende Einschränkungen gelten weiter, wenn du sie deaktivierst.
+
 Es gilt die genaueste Einstellung: die der Datei, sonst die ihrer externen Quelle, sonst die für alle externen Dateien. Eine einzelne Datei kann also öffentlich sein, obwohl ihre externe Quelle eingeschränkt ist. Gehört eine Datei zu mehreren externen Quellen mit eigener Einstellung, muss ein Benutzer alle erfüllen.
 
 Zur Auswahl stehen:

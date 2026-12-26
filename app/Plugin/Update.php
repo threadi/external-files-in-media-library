@@ -649,6 +649,11 @@ class Update {
 
 		// add the capability for the preview of synchronizations.
 		$this->add_sync_preview_capability();
+
+		// keep the export of external sources as JSON, which was always available before, if nothing is chosen yet.
+		if ( false === get_option( Directory_Listing::OPTION_ACTIONS, false ) ) {
+			update_option( Directory_Listing::OPTION_ACTIONS, array( 'export' => 1 ) );
+		}
 	}
 
 	/**

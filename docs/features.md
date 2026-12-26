@@ -50,6 +50,7 @@ The connection test checks an external source step by step and shows in plain wo
 Administrators can share single external sources with roles and users, e.g. the Dropbox folder with the press images with all editors. These users can open the external source and import files from it, also in the media dialog of the editors. Synchronization, export, renaming, deleting and saving an own copy are reserved for its owner and administrators.
 
 * In the backend: Media → "Your external sources", action "Share" in the menu of the external source
+* If you do not see the action: enable it in the settings → "General Settings" → "Options for handling files" → "Additional actions for external sources".
 * Requirement: the users are allowed to use external files and the service of the external source (settings → "Permissions"). The dialog shows, who does not have the permission for the service yet.
 * The access data are not shown to these users and only used for files of this external source.
 * For FTP, SFTP, WebDAV, Dropbox and local directories the sharing is limited to the saved directory. For services without fixed paths, e.g. AWS S3, Google Cloud Storage and Google Drive, the external source also shows only its directory. But who knows the exact address of another file in the same bucket or account, can import it. Use own access data with limited rights there.
@@ -102,7 +103,7 @@ Export files to storages, which are not public. Nobody could load them directly 
 
 Restrict external files to logged-in users or to chosen roles and users: for all files, for each external source or for single files. All others get the message that the file was not found.
 
-* In the backend: settings → "Delivery" → "Proxy", action "Access to files" at an external source, "Change access" at a file
+* In the backend: settings → "Delivery" → "Proxy", action "Access to files" at an external source (enable it in the settings → "General Settings" → "Options for handling files"), "Change access" at a file
 * Documentation: [Who can load external files](file-access.md)
 
 ### … keep access data out of the database
@@ -137,7 +138,7 @@ Choose a website of the network as central media library, also several ones in g
 * **Quickstart:** Media → "Add External Files" → "Quickstart" guides you through the most common tasks, see [quickstart](setup.md). It is only shown to administrators.
 * **Choose a service:** Media → "Add external files" shows all services as tiles. Icons show which features each service offers (synchronization, export, no direct access at the source, access data via constants). Use the filter "Features" above them to show only services with specific features. Services from extensions, which are not active, are listed below "More services with free extensions" and could be installed and activated there. Services, which need a connection first, show the button "Connect". Why some services need an extension is explained in [extensions](extensions.md).
 * **View of the services:** Since WordPress 7.0 you can search and sort the services and choose between grid and table. The gear offers further settings, e.g. the size of the tiles. Your settings are saved for your user, "Reset view" restores the defaults. Older versions of WordPress show simple tiles with the filter "Feature".
-* **View of your external sources:** Since WordPress 7.0 you can search, sort and filter your external sources, e.g. by their service or by the state of synchronization and export, and choose between table and grid. Switches turn synchronization and export on and off, the buttons next to them start the synchronization or open the settings. All other actions, e.g. to rename an external source or to delete its files, are in the menu at the end of each row. If something is not available, a click on the state explains why. Your settings are saved for your user. Users only see the options they have the permission for and only their own external sources, administrators see all of them. Older versions of WordPress show a table with the same options.
+* **View of your external sources:** Since WordPress 7.0 you can search, sort and filter your external sources, e.g. by their service or by the state of synchronization and export, and choose between table and grid. The columns show the state of synchronization and export, a click on it opens the settings to turn them on and off. "Synchronize" starts the synchronization right away. All other actions, e.g. to rename an external source or to delete its files, are in the menu at the end of each row, also the settings. The actions "Share", "Access to files" and "Export as JSON" are only shown, if you choose them in the settings → "General Settings" → "Options for handling files". If something is not available, the column shows it and a click explains why. Your settings are saved for your user. Users only see the options they have the permission for and only their own external sources, administrators see all of them. Older versions of WordPress show a table with the same options.
 * **Dashboard:** The widget "External files" shows what has to be done (e.g. files that could not be exported or are not available anymore), what is running at the moment, your next synchronizations and the amount of external files. Without external files it leads administrators to the quickstart. It is only shown if you use the export or the synchronization or if there is something to do, and each user only sees what they are allowed to use. You can hide it via "Screen Options".
 * **Command palette:** Press `Ctrl + K` (`Cmd + K` on macOS) on any page of the backend and enter e.g. "FTP", "S3", "Export" or the name of one of your external sources. Services are also found by other names, e.g. "Nextcloud" for WebDAV or "Hetzner" for the S3 extension. The command palette is available on all pages of the backend since WordPress 6.9. It also finds single settings, e.g. "offload" or "timeout", and opens them highlighted.
 * **Search in the settings:** The field at the top right of the settings filters the settings of the actual tab while typing. The tabs show the number of their matches, a list below the settings shows the matches in other tabs and pages of this plugin. Settings, which are only shown if another setting is enabled, are listed with a link to this setting.
@@ -148,7 +149,7 @@ Choose a website of the network as central media library, also several ones in g
 
 | Tab | Contains |
 |---|---|
-| General Settings | Basic settings for the import and the dialog |
+| General Settings | Basic settings for the import, the dialog and the handling of files, additional actions for external sources |
 | Services | Overview of all services and their settings |
 | Delivery | Settings for each file type (images, videos, PDF …) and for the proxy |
 | Export | Export of files to external sources |

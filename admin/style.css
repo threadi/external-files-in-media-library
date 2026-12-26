@@ -959,3 +959,12 @@ body.settings_page_eml_settings .esfw-settings-header {
 .efml-sync-changes details[open] .efml-show, .efml-sync-changes details:not([open]) .efml-hide { display: none }
 .efml-sync-changes ul { margin: 0.5em 0 0 2.5em; max-height: 200px; overflow-y: auto }
 .efml-sync-changes li { overflow-wrap: anywhere }
+
+/* additional actions for external sources: set each action with its description apart and indent the description. */
+div:has(> input[id^="eml_source_actions"]) {
+	margin-bottom: 12px;
+}
+
+div:has(> input[id^="eml_source_actions"]) > p.description {
+	margin: 2px 0 0 25px;
+}

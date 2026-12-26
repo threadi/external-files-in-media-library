@@ -173,8 +173,9 @@ class SynchronizationDialog {
 			$term_interval = get_option( 'eml_sync_interval' );
 		}
 
-		// create the interval field.
-		$form = '<div><label for="interval">' . __( 'Choose an interval:', 'external-files-in-media-library' ) . '</label><select id="interval">';
+		// create the field to enable it and the interval field.
+		$form  = '<div><label for="sync">' . __( 'Synchronize automatically:', 'external-files-in-media-library' ) . '</label><input type="checkbox" name="sync" id="sync" value="1"' . ( 1 === absint( get_term_meta( $term_id, 'sync', true ) ) ? ' checked="checked"' : '' ) . '></div>';
+		$form .= '<div><label for="interval">' . __( 'Choose an interval:', 'external-files-in-media-library' ) . '</label><select id="interval">';
 		foreach ( Intervals::get_instance()->get_intervals_for_settings() as $name => $label ) {
 			// bail if this is the disabled entry.
 			if ( 'eml_disable_check' === $name ) {
@@ -314,6 +315,11 @@ class SynchronizationDialog {
 
 		// save this interval on the term as setting.
 		update_term_meta( $term_id, 'interval', $interval );
+
+		// save the state, if it is given and has been changed.
+		if ( isset( $fields['sync'] ) && absint( $fields['sync'] ) !== absint( get_term_meta( $term_id, 'sync', true ) ) ) {
+			Synchronization::get_instance()->set_state( $term_id, absint( $fields['sync'] ) );
+		}
 
 		/**
 		 * Run additional tasks during saving a new sync configuration.

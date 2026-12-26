@@ -370,6 +370,9 @@ function efml_sync_save_config() {
   });
   fields['term_id'] = jQuery('#term_id').val();
 
+  // send also, if the automatic synchronization should be disabled.
+  fields['sync'] = jQuery( '.efml-sync-config #sync' ).is( ':checked' ) ? 1 : 0;
+
   // send request.
   jQuery.ajax({
     url: efmlJsSyncVars.ajax_url,

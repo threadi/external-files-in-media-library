@@ -719,42 +719,45 @@ class Synchronization extends Tools_Base {
 	 * @return array<string,mixed>
 	 */
 	public function get_dataview_cell( int $term_id ): array {
+		// create the action to synchronize it, which could not be used until everything is checked.
+		$action = array(
+			'label'    => __( 'Synchronize', 'external-files-in-media-library' ),
+			'primary'  => true,
+			'disabled' => true,
+		);
+
 		// get the listing object.
 		$listing_obj = Directory_Listings::get_instance()->get_directory_listing_object_by_name( (string) get_term_meta( $term_id, 'type', true ) );
 
 		// bail if the service is unknown.
 		if ( ! $listing_obj ) {
-			return Sources_DataView::get_instance()->get_hint();
+			return Sources_DataView::get_instance()->get_hint() + array( 'actions' => array( 'synchronize' => $action ) );
 		}
 
 		// bail if object does not allow sync.
 		if ( ! $listing_obj instanceof Service_Base || $listing_obj->is_sync_disabled() ) {
-			return Sources_DataView::get_instance()->get_hint( __( 'Not supported', 'external-files-in-media-library' ), $this->get_not_supported_dialog( $listing_obj->get_label() ) );
+			return Sources_DataView::get_instance()->get_hint( __( 'Not supported', 'external-files-in-media-library' ), $this->get_not_supported_dialog( $listing_obj->get_label() ) ) + array( 'actions' => array( 'synchronize' => $action ) );
 		}
 
 		// bail if synchronization is disabled in the settings.
 		if ( 1 !== absint( get_option( 'eml_sync' ) ) ) {
-			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_disabled_dialog() );
+			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_disabled_dialog() ) + array( 'actions' => array( 'synchronize' => $action ) );
 		}
 
 		// bail if listing object is disabled.
 		if ( $listing_obj->is_disabled() ) {
-			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_not_enabled_dialog( $listing_obj ) );
+			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_not_enabled_dialog( $listing_obj ) ) + array( 'actions' => array( 'synchronize' => $action ) );
 		}
 
-		// get the switch with the interval, which is used if none is set yet.
-		$interval           = (string) get_term_meta( $term_id, 'interval', true );
-		$cell               = Sources_DataView::get_instance()->get_switch( 1 === absint( get_term_meta( $term_id, 'sync', true ) ), 'efml_change_sync_state', 'efml-sync-state-nonce', $term_id );
-		$cell['text']       = wp_get_schedules()[ '' !== $interval ? $interval : 'efml_hourly' ]['display'] ?? '';
-		$cell['text_if_on'] = true;
-		$cell['buttons']    = array(
-			array(
-				'label'  => __( 'Synchronize now', 'external-files-in-media-library' ),
-				'icon'   => 'update',
-				'dialog' => $this->get_sync_now_dialog( $listing_obj, $term_id ),
-			),
-			Sources_DataView::get_instance()->get_configure_button( 'efml_get_sync_config_dialog', 'efml-sync-config-nonce', $term_id ),
-		);
+		// get the state with the interval, which is used if none is set yet.
+		$interval = (string) get_term_meta( $term_id, 'interval', true );
+		$label    = (string) ( wp_get_schedules()[ '' !== $interval ? $interval : 'efml_hourly' ]['display'] ?? '' );
+		$cell     = Sources_DataView::get_instance()->get_state( 1 === absint( get_term_meta( $term_id, 'sync', true ) ), $label, 'efml_get_sync_config_dialog', 'efml-sync-config-nonce', $term_id );
+
+		// enable the action.
+		$action['disabled'] = false;
+		$action['dialog']   = $this->get_sync_now_dialog( $listing_obj, $term_id );
+		$cell['actions']    = array( 'synchronize' => $action );
 
 		// return the resulting data.
 		return $cell;

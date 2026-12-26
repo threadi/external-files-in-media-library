@@ -4925,12 +4925,18 @@ class Export extends Tools_Base {
 			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_disabled_dialog() );
 		}
 
-		// show the switch with the reason, if the export is enabled, but the service is not available at the moment.
+		// show the state with the reason, if the export is enabled, but the service is not available at the moment.
 		if ( $enabled && $this->is_enabled() && ( ! $is_supported || $listing_obj->is_disabled() ) ) {
-			$problem         = $this->get_export_source_problem( $term_id );
-			$cell            = Sources_DataView::get_instance()->get_switch( true, 'efml_change_export_state', 'efml-export-state-nonce', $term_id );
-			$cell['warning'] = trim( __( 'Not usable at the moment.', 'external-files-in-media-library' ) . ' ' . wp_strip_all_tags( $problem ) );
-			return $cell;
+			$warning = trim( __( 'Not usable at the moment.', 'external-files-in-media-library' ) . ' ' . wp_strip_all_tags( $this->get_export_source_problem( $term_id ) ) );
+			return array(
+				'html'    => '',
+				'value'   => 'on',
+				'state'   => array(
+					'label'  => __( 'On', 'external-files-in-media-library' ),
+					'dialog' => $this->get_disable_dialog( $term_id, $warning ),
+				),
+				'warning' => $warning,
+			);
 		}
 
 		// bail if the service does not support the export.
@@ -4943,16 +4949,47 @@ class Export extends Tools_Base {
 			return Sources_DataView::get_instance()->get_hint( __( 'Not enabled', 'external-files-in-media-library' ), $this->get_not_enabled_dialog( $listing_obj ) );
 		}
 
-		// get the switch. It is locked, until a required URL is set.
-		$cell            = Sources_DataView::get_instance()->get_switch( $enabled, 'efml_change_export_state', 'efml-export-state-nonce', $term_id );
-		$cell['buttons'] = array( Sources_DataView::get_instance()->get_configure_button( 'efml_get_export_config_dialog', 'efml-export-config-nonce', $term_id ) );
+		// get the state with a hint about a missing URL.
+		$cell = Sources_DataView::get_instance()->get_state( $enabled, '', 'efml_get_export_config_dialog', 'efml-export-config-nonce', $term_id );
 		if ( $export_obj->is_url_required() && empty( get_term_meta( $term_id, 'efml_export_url', true ) ) ) {
-			$cell['toggle']['disabled'] = true;
-			$cell['text']               = __( 'Please configure it first', 'external-files-in-media-library' );
+			$cell['text'] = __( 'Please configure it first', 'external-files-in-media-library' );
 		}
 
 		// return the resulting data.
 		return $cell;
+	}
+
+	/**
+	 * Return the dialog to disable the export to an external source, whose settings could not be loaded as its service is not available.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int    $term_id The ID of the external source.
+	 * @param string $reason The reason.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_disable_dialog( int $term_id, string $reason ): array {
+		return array(
+			'className' => 'efml',
+			'title'     => __( 'Disable export?', 'external-files-in-media-library' ),
+			'texts'     => array(
+				'<p>' . esc_html( $reason ) . '</p>',
+				'<p>' . __( 'If you do not need this external source for exports anymore, you can disable the export here.', 'external-files-in-media-library' ) . '</p>',
+			),
+			'buttons'   => array(
+				array(
+					'action'  => 'efml_export_disable(' . $term_id . ');',
+					'variant' => 'primary',
+					'text'    => __( 'Disable export', 'external-files-in-media-library' ),
+				),
+				array(
+					'action'  => 'closeDialog();',
+					'variant' => 'secondary',
+					'text'    => __( 'Cancel', 'external-files-in-media-library' ),
+				),
+			),
+		);
 	}
 
 	/**

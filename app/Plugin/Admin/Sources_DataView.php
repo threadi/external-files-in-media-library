@@ -76,17 +76,41 @@ class Sources_DataView {
 	private function get_tools(): array {
 		return array(
 			'synchronization' => array(
-				'object'       => Synchronization::get_instance(),
-				'files_column' => 'synced_files',
-				'hint_column'  => 'efml_sync_hint',
-				'delete_label' => __( 'Delete synchronized files', 'external-files-in-media-library' ),
+				'object'         => Synchronization::get_instance(),
+				'files_column'   => 'synced_files',
+				'hint_column'    => 'efml_sync_hint',
+				'settings_label' => __( 'Synchronization settings', 'external-files-in-media-library' ),
+				'files_label'    => __( 'Synchronized files', 'external-files-in-media-library' ),
 			),
 			'efml_export'     => array(
-				'object'       => Export::get_instance(),
-				'files_column' => 'efml_export_files',
-				'hint_column'  => 'efml_export_hint',
-				'delete_label' => __( 'Delete exported files', 'external-files-in-media-library' ),
+				'object'         => Export::get_instance(),
+				'files_column'   => 'efml_export_files',
+				'hint_column'    => 'efml_export_hint',
+				'settings_label' => __( 'Export settings', 'external-files-in-media-library' ),
+				'files_label'    => __( 'Exported files', 'external-files-in-media-library' ),
 			),
+		);
+	}
+
+	/**
+	 * Return the positions of the actions: use it, manage it, check and open it, delete something.
+	 *
+	 * All other actions, e.g. from other plugins, are shown before the deletion (position 50). The deletion of the external source is always the last one.
+	 *
+	 * @return array<string,int>
+	 */
+	private function get_action_positions(): array {
+		return array(
+			'synchronize'              => 10,
+			'synchronization_settings' => 20,
+			'efml_export_settings'     => 21,
+			'rename'                   => 22,
+			'share'                    => 23,
+			'access'                   => 24,
+			'connection_test'          => 30,
+			'platform'                 => 31,
+			'export'                   => 32,
+			'delete_files'             => 90,
 		);
 	}
 
@@ -170,6 +194,11 @@ class Sources_DataView {
 			$item['cells']['date']['value'] = absint( get_term_meta( $term->term_id, 'date', true ) );
 		}
 
+		// the name of the external source is already the link to open it.
+		if ( ! empty( $item['url'] ) ) {
+			unset( $item['actions']['connect'] );
+		}
+
 		// use a unique name, as there is also a column "Export".
 		if ( isset( $item['actions']['export'] ) ) {
 			$item['actions']['export']['label'] = __( 'Export as JSON', 'external-files-in-media-library' );
@@ -185,14 +214,26 @@ class Sources_DataView {
 					}
 				}
 			}
-			return $item;
+			return $this->sort_actions( $item );
 		}
 
 		// add the state and the options of each tool, which the user is allowed to use.
+		$deletions = array();
 		foreach ( $this->get_tools() as $column => $tool ) {
 			foreach ( array( $column, $tool['hint_column'] ) as $name ) {
-				if ( isset( $item['cells'][ $name ] ) ) {
-					$item['cells'][ $name ] = $tool['object']->get_dataview_cell( $term->term_id );
+				if ( ! isset( $item['cells'][ $name ] ) ) {
+					continue;
+				}
+
+				// get the state and move its actions to the other actions.
+				$cell             = $tool['object']->get_dataview_cell( $term->term_id );
+				$item['actions'] += $cell['actions'] ?? array();
+				unset( $cell['actions'] );
+				$item['cells'][ $name ] = $cell;
+
+				// add the settings also as action, as the user could hide the column.
+				if ( isset( $cell['state']['request'] ) ) {
+					$item['actions'][ $column . '_settings' ] = array_merge( $cell['state'], array( 'label' => $tool['settings_label'] ) );
 				}
 			}
 
@@ -213,16 +254,82 @@ class Sources_DataView {
 					);
 					continue;
 				}
-				$item['actions'][ $tool['files_column'] . '_' . $index ] = 1 === $index ? array(
-					'html'        => $html,
-					'label'       => $tool['delete_label'],
-					'destructive' => true,
-				) : $html;
+				if ( 1 === $index ) {
+					$deletions[ $tool['files_label'] ] = $html;
+					continue;
+				}
+				$item['actions'][ $tool['files_column'] . '_' . $index ] = $html;
 			}
 		}
 
+		// add a single action to delete files.
+		if ( ! empty( $deletions ) ) {
+			$item['actions']['delete_files'] = $this->get_delete_files_action( $deletions );
+		}
+
 		// return the resulting data.
+		return $this->sort_actions( $item );
+	}
+
+	/**
+	 * Add the position to each action.
+	 *
+	 * @param array<string,mixed> $item The data of an external source.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function sort_actions( array $item ): array {
+		foreach ( array_intersect_key( $this->get_action_positions(), $item['actions'] ) as $name => $position ) {
+			$action                               = $item['actions'][ $name ];
+			$item['actions'][ $name ]             = is_array( $action ) ? $action : array( 'html' => $action );
+			$item['actions'][ $name ]['position'] = $position;
+		}
 		return $item;
+	}
+
+	/**
+	 * Return the action to delete the files of an external source: the user chooses which, if there are synchronized and exported files.
+	 *
+	 * @param array<string,string> $deletions The links to delete them as HTML code with their labels as index.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_delete_files_action( array $deletions ): array {
+		// use the only link, its dialog names the files.
+		$label = __( 'Delete files', 'external-files-in-media-library' );
+		if ( 1 === count( $deletions ) ) {
+			return array(
+				'html'  => (string) reset( $deletions ),
+				'label' => $label,
+			);
+		}
+
+		// let the user choose, each button opens the dialog to confirm it.
+		$buttons = array();
+		foreach ( $deletions as $files_label => $html ) {
+			$link      = \easyDirectoryListingForWordPress\Sources_DataView::get_instance()->get_link( $html );
+			$buttons[] = array(
+				'action'  => 'efml_create_dialog(' . Helper::get_json( array( 'detail' => $link['dialog'] ) ) . ');',
+				'variant' => 'secondary',
+				'text'    => $files_label,
+			);
+		}
+		$buttons[] = array(
+			'action'  => 'closeDialog();',
+			'variant' => 'tertiary',
+			'text'    => __( 'Cancel', 'external-files-in-media-library' ),
+		);
+		return array(
+			'label'  => $label,
+			'dialog' => array(
+				'className' => 'efml',
+				'title'     => $label,
+				'texts'     => array(
+					'<p>' . __( 'Which files do you want to delete? You have to confirm it in the next step.', 'external-files-in-media-library' ) . '</p>',
+				),
+				'buttons'   => $buttons,
+			),
+		);
 	}
 
 	/**
@@ -248,44 +355,26 @@ class Sources_DataView {
 	}
 
 	/**
-	 * Return the data for a tool, which could be switched on and off.
+	 * Return the data for a tool, which could be switched on and off: its state opens its settings.
 	 *
-	 * @param bool   $checked True if it is switched on.
-	 * @param string $action The name of the AJAX action to save the state.
+	 * @param bool   $enabled True if it is switched on.
+	 * @param string $label The label for the state, if it is switched on (optional).
+	 * @param string $action The name of the AJAX action, which returns the dialog with the settings.
 	 * @param string $nonce The name of its nonce.
 	 * @param int    $term_id The ID of the external source.
 	 *
 	 * @return array<string,mixed>
 	 */
-	public function get_switch( bool $checked, string $action, string $nonce, int $term_id ): array {
+	public function get_state( bool $enabled, string $label, string $action, string $nonce, int $term_id ): array {
+		$label = '' !== $label ? $label : __( 'On', 'external-files-in-media-library' );
 		return array(
-			'html'   => '',
-			'value'  => $checked ? 'on' : 'off',
-			'toggle' => array(
-				'checked'  => $checked,
-				'disabled' => false,
-				'on'       => __( 'On', 'external-files-in-media-library' ),
-				'off'      => __( 'Off', 'external-files-in-media-library' ),
-				'request'  => $this->get_request( $action, $nonce, $term_id ),
+			'html'  => '',
+			'value' => $enabled ? 'on' : 'off',
+			'state' => array(
+				'label'   => $enabled ? $label : __( 'Off', 'external-files-in-media-library' ),
+				'request' => $this->get_request( $action, $nonce, $term_id ),
+				'loading' => $this->get_loading_texts(),
 			),
-		);
-	}
-
-	/**
-	 * Return the button to open the settings of a tool for an external source.
-	 *
-	 * @param string $action The name of the AJAX action, which returns the dialog.
-	 * @param string $nonce The name of its nonce.
-	 * @param int    $term_id The ID of the external source.
-	 *
-	 * @return array<string,mixed>
-	 */
-	public function get_configure_button( string $action, string $nonce, int $term_id ): array {
-		return array(
-			'label'   => __( 'Configure', 'external-files-in-media-library' ),
-			'icon'    => 'settings',
-			'request' => $this->get_request( $action, $nonce, $term_id ),
-			'loading' => $this->get_loading_texts(),
 		);
 	}
 

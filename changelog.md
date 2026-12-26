@@ -5,7 +5,9 @@
 ### Added
 
 - Added search, sorting and a choice between grid and table for the services in "Add External Files" (requires WordPress 7.0 or newer, older versions show the tiles as before)
-- Added search, sorting, filters and a choice between table and grid for your external sources, with switches for synchronization and export and the interval at a glance (requires WordPress 7.0 or newer, older versions show the table as before)
+- Added search, sorting, filters and a choice between table and grid for your external sources, with the state of synchronization and export and the interval at a glance (requires WordPress 7.0 or newer, older versions show the table as before)
+- Added option to turn the automatic synchronization of an external source on and off in its settings
+- Added option to choose which additional actions are shown for external sources: share, access to files and export as JSON (after an update, only the export is shown as before)
 - Added saving of the settings of these views for each user, removed during uninstallation
 - Added sharing of single external sources with roles and users by administrators: they can open them and import files from them, but not change or delete them
 - Added option to define who can load external files via your website: everyone, logged-in users or selected roles and users, for all files, for each external source and for each file
@@ -27,6 +29,7 @@
 - Exported files are restored at their original path by "Import as real file", the dialog shows that their copy on the external source is deleted
 - The bulk action "Import as real file" shows how many files have been imported, skipped or could not be imported
 - Messages at the fields for missing URLs and missing confirmation of the copyrights in the import dialog
+- Renamed the section "Availability" in the general settings to "Options for handling files"
 - Wording of some texts
 
 ### Fixed

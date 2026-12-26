@@ -111,8 +111,8 @@
         "ext-openssl": "*",
         "ext-curl": "*",
         "ext-zlib": "*",
-        "threadi/easy-directory-listing-for-wordpress": "^4.6.0",
-        "threadi/easy-settings-for-wordpress": "^3.12.0",
+        "threadi/easy-directory-listing-for-wordpress": "^4.6.1",
+        "threadi/easy-settings-for-wordpress": "^3.12.2",
         "threadi/easy-setup-for-wordpress": "^1.6.0",
         "threadi/easy-transients-for-wordpress": "^1.4.9",
         "spatie/dropbox-api": "^1.25"

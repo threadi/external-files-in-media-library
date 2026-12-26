@@ -12,6 +12,8 @@ Requires _External Files in Media Library_ 6.3.0 or newer.
 | One external source | Media → "Your External Sources" → action "Access to files" |
 | Single files | Edit the file → box "External file" → "Change access", for several files the bulk action "Set access to external files" in the list view of the media library |
 
+The action for external sources is only shown, if you enable it in the settings → "General Settings" → "Options for handling files" → "Additional actions for external sources". Existing restrictions stay active, if you disable it.
+
 The most specific setting is used: the one of the file, otherwise the one of its external source, otherwise the one for all external files. So a single file could be public, although its external source is restricted. If a file belongs to several external sources with own settings, a user must match all of them.
 
 You could choose:

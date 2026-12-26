@@ -14,8 +14,10 @@ use easyDirectoryListingForWordPress\Directory_Listing_Base;
 use easyDirectoryListingForWordPress\Directory_Listings;
 use easyDirectoryListingForWordPress\Init;
 use easyDirectoryListingForWordPress\Taxonomy;
+use easySettingsForWordPress\Fields\Checkboxes;
 use easySettingsForWordPress\Fields\MultiSelect;
 use easySettingsForWordPress\Page;
+use easySettingsForWordPress\Section;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\Plugin\Connection_Test;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -49,6 +51,13 @@ class Directory_Listing {
 	 * @since 6.2.0 Available since 6.2.0.
 	 */
 	public const SOURCE_PERMISSION_SETTINGS = array( 'eml_sources_manage', 'eml_sources_read', 'eml_sources_delete' );
+
+	/**
+	 * Name of the option with the additional actions, which are shown for external sources.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const OPTION_ACTIONS = 'eml_source_actions';
 
 
 	/**
@@ -126,6 +135,7 @@ class Directory_Listing {
 		add_action( 'efml_directory_listing_added', array( $this, 'add_date' ) );
 		add_filter( 'efml_directory_listing_item_actions', array( $this, 'add_option_to_set_name' ), 10, 2 );
 		add_filter( 'efml_directory_listing_item_actions', array( $this, 'add_platform_action' ), 10, 2 );
+		add_filter( 'efml_directory_listing_item_actions', array( $this, 'remove_disabled_actions' ), 300 );
 		add_filter( 'efml_directory_listing_objects', array( $this, 'add_directory_listing_plugins' ) );
 		add_filter( 'efml_directory_listing_objects', array( $this, 'sort_list' ), 100 );
 		add_filter( 'efml_directory_listing_term_allowed', array( $this, 'is_term_allowed_in_listing' ), 10, 2 );
@@ -177,6 +187,9 @@ class Directory_Listing {
 		if ( ! $settings_page instanceof Page ) {
 			return;
 		}
+
+		// add the setting for the actions.
+		$this->add_actions_setting( $settings_page );
 
 		// get the permission tab (a sub-tab of the advanced tab).
 		$permissions_tab = Settings::get_instance()->get_tab( 'eml_permissions' );
@@ -1303,6 +1316,80 @@ class Directory_Listing {
 
 		// return list of actions.
 		return $new_actions;
+	}
+
+	/**
+	 * Add the setting to choose the additional actions of external sources to the options for handling files.
+	 *
+	 * @param Page $settings_page The settings page.
+	 *
+	 * @return void
+	 */
+	private function add_actions_setting( Page $settings_page ): void {
+		// get the section.
+		$general_tab = $settings_page->get_tab( 'eml_general' );
+		$section     = $general_tab instanceof Tab ? $general_tab->get_section( 'settings_section_availability' ) : false;
+
+		// bail if section could not be found.
+		if ( ! $section instanceof Section ) {
+			return;
+		}
+
+		// add setting.
+		$settings_obj = Settings::get_instance()->get_settings_obj();
+		$setting      = $settings_obj->add_setting( self::OPTION_ACTIONS );
+		$setting->set_section( $section );
+		$setting->set_type( 'array' );
+		$setting->set_default( array() );
+		$field = new Checkboxes( $settings_obj );
+		$field->set_title( __( 'Additional actions for external sources', 'external-files-in-media-library' ) );
+		$field->set_description( __( 'Choose which actions are shown in the menu of your external sources. Hiding an action does not end existing sharings or restrictions.', 'external-files-in-media-library' ) );
+		$field->set_options( $this->get_additional_actions() );
+		$setting->set_field( $field );
+		$setting->set_help( '<p>' . $field->get_description() . '</p>' );
+	}
+
+	/**
+	 * Return the additional actions of external sources, which are only shown if they are enabled in the settings.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return array<string,array<string,string>>
+	 */
+	public function get_additional_actions(): array {
+		return array(
+			'share'  => array(
+				'label'       => __( 'Share', 'external-files-in-media-library' ),
+				'description' => __( 'Let other users or roles open an external source and import files from it. They do not see its access data.', 'external-files-in-media-library' ),
+			),
+			'access' => array(
+				'label'       => Access_Dialog::get_instance()->get_action_label(),
+				'description' => __( 'Choose who can load the files of an external source via your website, e.g. only logged-in users.', 'external-files-in-media-library' ),
+			),
+			'export' => array(
+				'label'       => __( 'Export as JSON', 'external-files-in-media-library' ),
+				'description' => __( 'Download the configuration of an external source as a file, e.g. to use it on another website. The file may contain access data.', 'external-files-in-media-library' ),
+			),
+		);
+	}
+
+	/**
+	 * Remove the additional actions of external sources, which are not enabled in the settings.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param array<string,string> $actions The list of actions.
+	 *
+	 * @return array<string,string>
+	 */
+	public function remove_disabled_actions( array $actions ): array {
+		$enabled = (array) get_option( self::OPTION_ACTIONS, array() );
+		foreach ( array_keys( $this->get_additional_actions() ) as $name ) {
+			if ( empty( $enabled[ $name ] ) ) {
+				unset( $actions[ $name ] );
+			}
+		}
+		return $actions;
 	}
 
 	/**
