@@ -608,6 +608,14 @@ class Queue extends Extension_Base {
 			} else {
 				// mark URL with state "error" to prevent usage.
 				$this->set_url_state( absint( $url_data['id'] ), 'error' );
+
+				/**
+				 * Run tasks, if a URL could not be imported via the queue.
+				 *
+				 * @since 7.0.0 Available since 7.0.0.
+				 * @param string $url The URL.
+				 */
+				do_action( 'efml_queue_import_failed', (string) $url_data['url'] );
 			}
 		} catch ( \Throwable $e ) {
 			// log this event.
@@ -615,6 +623,9 @@ class Queue extends Extension_Base {
 
 			// mark URL with state "error" to prevent that this entry blocks the queue.
 			$this->set_url_state( absint( $url_data['id'] ), 'error' );
+
+			/** This action is documented in app/ExternalFiles/Extensions/Queue.php */
+			do_action( 'efml_queue_import_failed', (string) $url_data['url'] );
 		} finally {
 			// restore the POST-values to prevent that options of this entry are used for the next entry.
 			foreach ( $original_post_values as $key => $value ) {

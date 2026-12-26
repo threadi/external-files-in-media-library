@@ -134,6 +134,30 @@ Choose a website of the network as central media library, also several ones in g
 * In the backend: network administration → Settings → "External files"
 * Documentation: [Multisite](multisite.md)
 
+### … be notified if something is wrong
+
+The plugin sends a message via email or to Slack, if something happens. In a table you choose for each event, where the message is sent to. Nothing is enabled by default.
+
+| Event | When |
+|---|---|
+| Synchronization completed | after each successful synchronization |
+| Synchronization failed | the files could not be read or not completely, no files were found anymore or the last synchronization has been aborted, e.g. by a time limit |
+| Connection to an external source lost | daily check of all external sources, which are synchronized or used for the export |
+| External files are not available anymore | result of the regular check of the availability (interval in the general settings) |
+| Storage space is running out | daily check of the same external sources, if the service tells the free space: Dropbox, Google Drive, local directories and some WebDAV servers. The limit could be changed (default 1,024 MB) |
+| Import failed or aborted | imports in the background or via the queue. Errors in the import dialog are shown there, and what you cancel yourself is not reported |
+
+* A problem is reported once, not with each check. As soon as it is solved, you get a short message. What is found at the same time is sent in one message.
+* **Email:** Without an own address, the message is sent to the email address of the administration of the website. If you enable emails after synchronizations, the option "Email notification" in the settings of the synchronization is enabled, too. With it, you can set an own address for each external source. It gets all messages about this source and always the result of its synchronizations. If you disable the option, the emails after synchronizations are disabled, too.
+* A link at the end of each email leads to the place, where you can disable it.
+* **Own design:** Copy `templates/notification-email.php` from the plugin to `external-files-in-media-library/notification-email.php` in your child theme and change it there. The available values are listed at the top of the file, the test message shows you the result. If your file has an error, the template of the plugin is used and the error is logged.
+* **Slack:** Create an app with an "incoming webhook" for your channel in Slack and enter its URL. It is saved encrypted and not exported with the settings.
+* "Send test message" checks both ways. If a message does not arrive, the reason is in the log.
+* Access data and parameters of URLs are never part of a message. On copies of your website the external sources are not checked.
+* For developers: add own channels with `efml_notification_channels`, own events with `efml_notification_events` and change the recipients with `efml_notification_email_recipient`.
+
+In the backend: Settings → "External files in Media Library" → "Notifications"
+
 ### … automate tasks
 
 * [WP CLI](cli.md) for imports, synchronizations and maintenance
@@ -161,6 +185,7 @@ Choose a website of the network as central media library, also several ones in g
 | Delivery | Settings for each file type (images, videos, PDF …) and for the proxy |
 | Export | Export of files to external sources |
 | Synchronization | Synchronization of external sources |
+| Notifications | Messages via email and Slack |
 | Advanced | Files, plugin, abilities, miscellaneous, permissions |
 | Status | Logs, queue, statistics |
 | Integrations | Settings for other plugins like WooCommerce, Polylang or Instant Images (only if one of them is active) |

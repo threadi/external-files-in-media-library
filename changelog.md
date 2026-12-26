@@ -24,10 +24,12 @@
 - Added detailed report of the connection test: shows whether files could be imported and exported, what does not work and what you can do. It also checks the login, the download of files and the free storage space (if the service tells it), and supports SFTP
 - Added connection test in the list of your external sources, at external sources which could not be loaded, in the preview of synchronizations and in the dashboard widget
 - Added filter in the media library for external files, which are not available on their external source, if there are any
+- Added notifications via email and Slack about completed and failed synchronizations, lost connections to external sources, files, which are not available anymore, low storage space and failed imports: you choose in the settings, what is sent where (all disabled by default). Each problem is reported once, with a message as soon as it is solved. The template of the emails can be overridden in the child theme
 - Added new hooks and PHP Unit tests
 
 ### Changed
 
+- Moved the setting for the email address after synchronizations to the new tab "Notifications". The email address of a single external source now also gets the other notifications about it
 - Moved the support for the block editor, Brizy and Elementor to the namespace `ExternalFilesInMediaLibrary\ThirdParty\PageBuilder`: the former class names still work, only who removes one of them via the hook `efml_third_party_support` must use the new name
 - Local files of uploads, which are exported right away, are deleted at the end of the request, so other plugins could still work with them (e.g. to send them via email)
 - Exported files in the own directories of other plugins (e.g. uploads of forms) keep their local files, as these plugins could have saved their URLs
@@ -40,6 +42,8 @@
 
 ### Fixed
 
+- Fixed unused email address in the settings for the notification after synchronizations: emails were only sent, if the address was set at the external source
+- Fixed email about a successful synchronization, if the external source could not be read
 - Fixed loss of credentials of external sources and files during the update from version 4.0.0 or older: they are converted now, also on websites, which have already been updated from these versions
 - Fixed synchronization of lists of URLs (CSV and XML), which replaced alternative text, caption and description changed in the media library
 - Fixed removal of backslashes in caption and description of files by synchronizations

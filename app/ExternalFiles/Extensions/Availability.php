@@ -127,9 +127,9 @@ class Availability extends Extension_Base {
 			return;
 		}
 
-		// add the availability section.
+		// add the section, which is also used for other options.
 		$availability_section = $general_tab_main->add_section( 'settings_section_availability', 50 );
-		$availability_section->set_title( __( 'Availability', 'external-files-in-media-library' ) );
+		$availability_section->set_title( __( 'Options for handling files', 'external-files-in-media-library' ) );
 
 		// add setting.
 		$setting = $settings_obj->add_setting( 'eml_check_interval' );
@@ -330,11 +330,39 @@ class Availability extends Extension_Base {
 			// get its availability.
 			$availability = $protocol_handler->check_availability( $external_file_obj->get_url( true ) );
 
+			// get the former one, if the file has been checked before.
+			$is_checked    = metadata_exists( 'post', $external_file_obj->get_id(), EFML_POST_META_AVAILABILITY );
+			$was_available = $external_file_obj->is_available();
+
 			// log the result.
 			Log::get_instance()->create( __( 'Result of availability check:', 'external-files-in-media-library' ) . ' <code>' . wp_json_encode( $availability ) . '</code>', $external_file_obj->get_url( true ), 'info', 2 );
 
 			// save it.
 			$external_file_obj->set_availability( $availability );
+
+			// bail if nothing has been changed.
+			if ( ! $is_checked || $availability === $was_available ) {
+				continue;
+			}
+
+			if ( ! $availability ) {
+				/**
+				 * Run tasks, if the regular check found a file, which is not available anymore.
+				 *
+				 * @since 7.0.0 Available since 7.0.0.
+				 * @param File $external_file_obj The file.
+				 */
+				do_action( 'efml_file_unavailable', $external_file_obj );
+				continue;
+			}
+
+			/**
+			 * Run tasks, if the regular check found a file, which is available again.
+			 *
+			 * @since 7.0.0 Available since 7.0.0.
+			 * @param File $external_file_obj The file.
+			 */
+			do_action( 'efml_file_available_again', $external_file_obj );
 		}
 	}
 

@@ -41,6 +41,7 @@ Delivery to visitors:  via the proxy of the website (default)  or  directly from
   - *Delivery* – per file type (images, videos, PDF …) and the proxy
   - *Export* – "Enable export", "Choose your primary external source", "Do not delete local files", "Export in background", "Use folders for exported files", buttons "Export existing files", "Export sizes of exported images", "Restore exported files"
   - *Synchronization*
+  - *Notifications* – which events are sent via email or to Slack
   - *Advanced* – files, plugin, abilities, miscellaneous, permissions
   - *Status* – **Logs**, queue, statistics
   - *Integrations* – only if WooCommerce, Polylang, Instant Images … are active

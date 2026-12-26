@@ -85,6 +85,7 @@ class Synchronization extends Schedules_Base {
 		// bail if listing object could not be found.
 		if ( ! $directory_listing_obj instanceof Directory_Listing_Base ) {
 			Log::get_instance()->create( __( 'Synchronization listing object unknown:', 'external-files-in-media-library' ) . ' <code>' . $args['method'] . '</code>', '', 'error' );
+			\ExternalFilesInMediaLibrary\ExternalFiles\Synchronization::get_instance()->report_failure( '', absint( $args['term_id'] ?? 0 ), 'unavailable' );
 			return;
 		}
 

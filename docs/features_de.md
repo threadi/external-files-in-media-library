@@ -134,6 +134,30 @@ Wähle eine Website des Netzwerks als zentrale Mediathek, auch mehrere in Gruppe
 * Im Backend: Netzwerkverwaltung → Einstellungen → „External files“
 * Dokumentation: [Multisite](multisite_de.md)
 
+### … benachrichtigt werden, wenn etwas nicht stimmt
+
+Das Plugin meldet sich per E-Mail oder in Slack, wenn etwas passiert. In einer Tabelle wählst du für jedes Ereignis, wohin die Nachricht geht. Standardmäßig ist nichts aktiv.
+
+| Ereignis | Wann |
+|---|---|
+| Synchronisierung abgeschlossen | nach jeder erfolgreichen Synchronisierung |
+| Synchronisierung fehlgeschlagen | die Dateien konnten nicht oder nicht vollständig gelesen werden, es wurden keine Dateien mehr gefunden oder die letzte Synchronisierung wurde abgebrochen, z. B. durch ein Zeitlimit |
+| Verbindung zu einer externen Quelle verloren | tägliche Prüfung aller externen Quellen, die synchronisiert oder für den Export genutzt werden |
+| Externe Dateien nicht mehr verfügbar | Ergebnis der regelmäßigen Prüfung der Verfügbarkeit (Intervall in den allgemeinen Einstellungen) |
+| Speicherplatz wird knapp | tägliche Prüfung derselben externen Quellen, sofern der Dienst den freien Platz nennt: Dropbox, Google Drive, lokale Verzeichnisse und manche WebDAV-Server. Die Grenze ist einstellbar (Vorgabe 1.024 MB) |
+| Import fehlgeschlagen oder abgebrochen | Importe im Hintergrund oder über die Warteschlange. Fehler im Import-Dialog siehst du direkt dort, und was du selbst abbrichst, wird nicht gemeldet |
+
+* Ein Problem wird einmal gemeldet, nicht bei jeder Prüfung. Ist es gelöst, bekommst du eine kurze Nachricht. Was gleichzeitig auffällt, kommt in einer gemeinsamen Nachricht.
+* **E-Mail:** Ohne eigene Adresse geht die Nachricht an die E-Mail-Adresse der Website-Administration. Aktivierst du E-Mails nach Synchronisierungen, wird auch die Option „E-Mail-Benachrichtigung“ in den Einstellungen der Synchronisierung aktiv. Damit kannst du je externer Quelle eine eigene Adresse festlegen. Sie erhält alle Nachrichten zu dieser Quelle und immer das Ergebnis ihrer Synchronisierungen. Deaktivierst du die Option, werden auch die E-Mails nach Synchronisierungen deaktiviert.
+* Am Ende jeder E-Mail führt ein Link zu der Stelle, an der du sie abschalten kannst.
+* **Eigene Gestaltung:** Kopiere `templates/notification-email.php` aus dem Plugin nach `external-files-in-media-library/notification-email.php` in deinem Child-Theme und passe sie dort an. Die verfügbaren Werte stehen am Anfang der Datei, mit der Testnachricht siehst du das Ergebnis. Hat deine Datei einen Fehler, wird die Vorlage des Plugins verwendet und der Fehler im Protokoll vermerkt.
+* **Slack:** Lege in Slack eine App mit einem „Incoming Webhook“ für deinen Kanal an und trage dessen URL ein. Sie wird verschlüsselt gespeichert und nicht mit den Einstellungen exportiert.
+* „Testnachricht senden“ prüft beide Wege. Kommt eine Nachricht nicht an, steht der Grund im Protokoll.
+* Zugangsdaten und Parameter von URLs stehen nie in einer Nachricht. Auf Kopien deiner Website werden die externen Quellen nicht geprüft.
+* Für Entwickler: Mit `efml_notification_channels` ergänzt du eigene Wege, mit `efml_notification_events` eigene Ereignisse und mit `efml_notification_email_recipient` änderst du die Empfänger.
+
+Im Backend: Einstellungen → „Externe Dateien in der Mediathek“ → „Benachrichtigungen“
+
 ### … Aufgaben automatisieren
 
 * [WP CLI](cli_de.md) für Importe, Synchronisierungen und Wartung
@@ -161,6 +185,7 @@ Wähle eine Website des Netzwerks als zentrale Mediathek, auch mehrere in Gruppe
 | Auslieferung | Einstellungen je Dateityp (Bilder, Videos, PDF …) und für den Proxy |
 | Export | Export von Dateien zu externen Quellen |
 | Synchronisierung | Synchronisierung externer Quellen |
+| Benachrichtigungen | Nachrichten per E-Mail und Slack |
 | Erweitert | Dateien, Plugin, Abilities, Verschiedenes, Berechtigungen |
 | Status | Protokoll, Warteschlange, Statistik |
 | Integrationen | Einstellungen für andere Plugins wie WooCommerce, Polylang oder Instant Images (nur wenn eines davon aktiv ist) |

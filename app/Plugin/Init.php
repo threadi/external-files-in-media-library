@@ -93,6 +93,9 @@ class Init {
 		// initialize schedules.
 		Schedules::get_instance()->init();
 
+		// initialize the notifications.
+		Notifications::get_instance()->init();
+
 		// initialize statistics.
 		Statistics::get_instance()->init();
 

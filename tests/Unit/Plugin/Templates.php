@@ -20,7 +20,7 @@ class Templates extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_get_template(): void {
-		foreach ( array( 'youtube.php', 'vimeo.php' ) as $template ) {
+		foreach ( array( 'youtube.php', 'vimeo.php', 'notification-email.php' ) as $template ) {
 			$path = \ExternalFilesInMediaLibrary\Plugin\Templates::get_instance()->get_template( $template );
 			$this->assertIsString( $path );
 			$this->assertTrue( path_is_absolute( $path ), $path );

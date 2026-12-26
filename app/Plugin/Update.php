@@ -637,6 +637,36 @@ class Update {
 		if ( false === get_option( Directory_Listing::OPTION_ACTIONS, false ) ) {
 			update_option( Directory_Listing::OPTION_ACTIONS, array( 'export' => 1 ) );
 		}
+
+		// use the settings for emails after synchronizations as notifications.
+		$this->convert_sync_email();
+	}
+
+	/**
+	 * Use the email address, which has been saved for synchronizations, for the notifications.
+	 *
+	 * Without a saved address, emails are still only sent to the addresses of single external sources.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return void
+	 */
+	private function convert_sync_email(): void {
+		// get the saved address.
+		$email = get_option( 'email_sync_email', '' );
+
+		// use it, if it is valid.
+		if ( is_string( $email ) && is_email( $email ) ) {
+			update_option( Notifications::OPTION_EMAIL, $email );
+
+			// enable the emails, if they have been enabled.
+			if ( in_array( 'email', (array) get_option( 'eml_sync_extensions', array() ), true ) ) {
+				update_option( Notifications::get_instance()->get_option_name( 'sync_completed', 'email' ), 1 );
+			}
+		}
+
+		// remove the old setting.
+		delete_option( 'email_sync_email' );
 	}
 
 	/**

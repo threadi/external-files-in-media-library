@@ -1128,6 +1128,25 @@ class Import_Runs {
 	}
 
 	/**
+	 * Return why the files of the given finished run could not be listed completely.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param array<string,mixed> $run The run.
+	 *
+	 * @return string "empty" if the directory does not contain any file, "cancelled" if the run has been cancelled, "not_readable" on errors or an empty string without any problem.
+	 */
+	public function get_problem_of_listing( array $run ): string {
+		if ( $this->is_listing_complete( $run ) ) {
+			return '';
+		}
+		if ( 'cancelled' === $run['state'] ) {
+			return 'cancelled';
+		}
+		return 'done' === $run['state'] && 0 === absint( $run['listing_failed'] ) ? 'empty' : 'not_readable';
+	}
+
+	/**
 	 * Return the unfinished run for the given URL and type.
 	 *
 	 * @param string $url  The URL.
@@ -1303,9 +1322,11 @@ class Import_Runs {
 	/**
 	 * Return whether this is the request of the import dialog, which shows the progress and loads more.
 	 *
+	 * @since 7.0.0 Available since 7.0.0 (before private).
+	 *
 	 * @return bool
 	 */
-	private function is_dialog_request(): bool {
+	public function is_dialog_request(): bool {
 		return defined( 'EFML_URL_IMPORT_RUNNING' ) && wp_doing_ajax();
 	}
 
@@ -1607,6 +1628,14 @@ class Import_Runs {
 					'listing_failed' => 1,
 				)
 			);
+
+			/**
+			 * Run tasks, if the files of a directory could not be listed or not completely during an import or a synchronization.
+			 *
+			 * @since 7.0.0 Available since 7.0.0.
+			 * @param array<string,mixed> $run The run.
+			 */
+			do_action( 'efml_import_run_failed', $run );
 			return;
 		}
 
@@ -2500,7 +2529,7 @@ class Import_Runs {
 		if ( 'sync' === $run['type'] && ! $this->in_sync_call ) {
 			$run_started = absint( strtotime( (string) $run['time'] . ' UTC' ) );
 			$started     = Synchronization::get_instance()->get_started( absint( $run['term_id'] ) );
-			Synchronization::get_instance()->complete( (string) $run['url'], absint( $run['term_id'] ), $this->is_listing_complete( $run ), false, $started > 0 && $started < $run_started + 1 ? $started : 0.0 );
+			Synchronization::get_instance()->complete( (string) $run['url'], absint( $run['term_id'] ), $this->is_listing_complete( $run ), false, $started > 0 && $started < $run_started + 1 ? $started : 0.0, $this->get_problem_of_listing( $run ) );
 		}
 
 		/**

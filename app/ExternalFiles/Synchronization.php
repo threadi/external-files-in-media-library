@@ -819,6 +819,7 @@ class Synchronization extends Tools_Base {
 		// bail if the external source is not usable, as the credentials of its service are defined via constants for another server.
 		if ( Services::get_instance()->is_source_blocked_by_constants( $term_id ) ) {
 			Services::get_instance()->log_blocked_source( $term_id );
+			$this->report_failure( $url, $term_id, 'unavailable' );
 			return;
 		}
 
@@ -840,6 +841,7 @@ class Synchronization extends Tools_Base {
 			// log a run, which is cancelled as it has not been processed for a long time.
 			if ( ! empty( $run ) ) {
 				Log::get_instance()->create( __( 'The former synchronization of this external source has not been continued for a long time. It is cancelled and the synchronization starts again.', 'external-files-in-media-library' ), $url, 'info', 1 );
+				$this->report_failure( $url, $term_id, 'aborted' );
 			}
 
 			// run the synchronization.
@@ -941,7 +943,7 @@ class Synchronization extends Tools_Base {
 			}
 
 			// complete the synchronization.
-			$this->complete( $url, $term_id, $import_runs->is_listing_complete( $run ), $term_data, $started );
+			$this->complete( $url, $term_id, $import_runs->is_listing_complete( $run ), $term_data, $started, $import_runs->get_problem_of_listing( $run ) );
 			return;
 		}
 
@@ -1063,7 +1065,13 @@ class Synchronization extends Tools_Base {
 		}
 
 		// take over the expired lock, if no other request has taken it over in the meantime.
-		return 1 === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET `option_value` = %s WHERE `option_name` = %s AND `option_value` = %s', array( $wpdb->options, (string) time(), $option, (string) $locked_at ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$is_locked = 1 === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET `option_value` = %s WHERE `option_name` = %s AND `option_value` = %s', array( $wpdb->options, (string) time(), $option, (string) $locked_at ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// the synchronization, which has set this lock, has not been finished.
+		if ( $is_locked ) {
+			$this->report_failure( '', $term_id, 'aborted' );
+		}
+		return $is_locked;
 	}
 
 	/**
@@ -1184,10 +1192,11 @@ class Synchronization extends Tools_Base {
 	 * @param bool                      $is_complete Whether the files of the external source could be read completely.
 	 * @param array<string,mixed>|false $term_data The term data (loaded if not given).
 	 * @param float                     $started The time with microseconds, when this synchronization started (0 for the saved start of the last synchronization of the external source).
+	 * @param string                    $problem Why the files could not be read completely: "not_readable", "empty" or "cancelled" (only used if $is_complete is false).
 	 *
 	 * @return void
 	 */
-	public function complete( string $url, int $term_id, bool $is_complete, array|false $term_data = false, float $started = 0.0 ): void {
+	public function complete( string $url, int $term_id, bool $is_complete, array|false $term_data = false, float $started = 0.0, string $problem = 'not_readable' ): void {
 		// get the term data.
 		if ( false === $term_data ) {
 			$term_data = $this->get_term_data( $term_id );
@@ -1228,6 +1237,13 @@ class Synchronization extends Tools_Base {
 		 */
 		do_action( 'efml_after_sync', $url, $term_data, $term_id );
 
+		// get the problem of this synchronization. A directory without files is only one, if it had files before.
+		if ( $is_complete ) {
+			$problem = empty( $this->get_skipped_directories( $term_id ) ) ? '' : 'incomplete';
+		} elseif ( 'empty' === $problem && empty( $this->get_synced_files_by_term( $term_id ) ) ) {
+			$problem = '';
+		}
+
 		/**
 		 * Run tasks after the synchronization has been completed, also if it was continued in the background.
 		 *
@@ -1235,11 +1251,40 @@ class Synchronization extends Tools_Base {
 		 * @param string $url The used URL.
 		 * @param array<string,string> $term_data The term data.
 		 * @param int $term_id The used term ID.
+		 * @param bool $is_successful Whether the files of the external source could be read completely (since 7.0.0).
 		 */
-		do_action( 'efml_sync_completed', $url, $term_data, $term_id );
+		do_action( 'efml_sync_completed', $url, $term_data, $term_id, '' === $problem );
+
+		// tell about the problem, unless the user has cancelled the synchronization.
+		if ( ! in_array( $problem, array( '', 'cancelled' ), true ) ) {
+			$this->report_failure( $url, $term_id, $problem );
+		}
 
 		// restore the external source of the log entries.
 		Log::get_instance()->set_source( $previous_source );
+	}
+
+	/**
+	 * Run the tasks for a failed synchronization.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param string $url     The URL of the external source.
+	 * @param int    $term_id The ID of the external source.
+	 * @param string $reason  The reason.
+	 *
+	 * @return void
+	 */
+	public function report_failure( string $url, int $term_id, string $reason ): void {
+		/**
+		 * Run tasks after a synchronization failed.
+		 *
+		 * @since 7.0.0 Available since 7.0.0.
+		 * @param string $url The used URL.
+		 * @param int $term_id The ID of the external source.
+		 * @param string $reason The reason: "not_readable", "empty" (no files anymore), "incomplete" (subdirectories have been skipped), "aborted" (e.g. by a timeout) or "unavailable" (the service could not be used).
+		 */
+		do_action( 'efml_sync_failed', $url, $term_id, $reason );
 	}
 
 	/**

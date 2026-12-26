@@ -998,3 +998,35 @@ div:has(> input[id^="eml_source_actions"]) {
 div:has(> input[id^="eml_source_actions"]) > p.description {
 	margin: 2px 0 0 25px;
 }
+
+/* settings: table with the notifications */
+.form-table table:has([id^="efml_notify_"]) {
+	background-color: #fff;
+	border: 1px solid #c3c4c7;
+	border-collapse: collapse;
+	margin-top: 10px;
+	max-width: 900px;
+	width: 100%;
+}
+
+.form-table table:has([id^="efml_notify_"]) tr {
+	border-bottom: 1px solid #c3c4c7;
+}
+
+.form-table table:has([id^="efml_notify_"]) th,
+.form-table table:has([id^="efml_notify_"]) td {
+	display: table-cell;
+	padding: 10px;
+	width: auto;
+}
+
+.form-table table:has([id^="efml_notify_"]) th:not(:first-child),
+.form-table table:has([id^="efml_notify_"]) td:not(:first-child) {
+	text-align: center;
+	width: 80px;
+}
+
+/* settings: do not indent the description below the checkbox to delete a saved secret */
+.easy-settings-for-wordpress .form-table td label:has(> [name$="_esfw_clear"]) + p {
+	text-indent: 0;
+}

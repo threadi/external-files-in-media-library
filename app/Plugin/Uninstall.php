@@ -380,6 +380,7 @@ class Uninstall {
 
 		// clean the managed settings.
 		$settings_obj->delete_settings();
+		Notifications::get_instance()->unregister_settings();
 		delete_option( Settings::DEFAULTS_OPTION );
 
 		// delete options this plugin has used.
@@ -397,6 +398,7 @@ class Uninstall {
 			'efmlVersion',
 			'eml_schedules',
 			'efml_admin_id',
+			Notifications::OPTION_STATES,
 			Update::OPTION_METADATA_FILE,
 			Update::OPTION_LOG_CREDENTIALS,
 			Update::OPTION_PROXY_NAMES,

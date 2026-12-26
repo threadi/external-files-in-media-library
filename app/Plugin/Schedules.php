@@ -273,6 +273,7 @@ class Schedules {
 			'\ExternalFilesInMediaLibrary\Plugin\Schedules\Check_Files',
 			'\ExternalFilesInMediaLibrary\Plugin\Schedules\Queue',
 			'\ExternalFilesInMediaLibrary\Plugin\Schedules\Url_List_Cleanup',
+			'\ExternalFilesInMediaLibrary\Plugin\Schedules\Check_Sources',
 		);
 
 		// show deprecated warning for the old hook name.

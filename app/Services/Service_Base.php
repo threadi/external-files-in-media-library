@@ -20,6 +20,8 @@ use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
+use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
+use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use easyDirectoryListingForWordPress\Crypt;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
@@ -27,6 +29,7 @@ use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Setup;
 use Exception;
+use ReflectionMethod;
 use Throwable;
 use WP_Error;
 use WP_User;
@@ -672,6 +675,55 @@ class Service_Base extends Directory_Listing_Base {
 
 		// return the result.
 		return $this->finish_connection_test( $steps, $log_url );
+	}
+
+	/**
+	 * Check the connection to the given external source and its free storage space, without saving a test file.
+	 *
+	 * The fields and the directory of the external source must be set before.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param int $term_id The ID of the external source.
+	 *
+	 * @return array{error: string, free: int|null} The error (empty, if the connection works or could not be checked) and the free storage space in bytes (null, if it is unknown).
+	 */
+	public function check_connection( int $term_id ): array {
+		$result = array(
+			'error' => '',
+			'free'  => null,
+		);
+
+		try {
+			// use the single steps of the connection test, if the service has them. Extensions with a complete own test do not have them.
+			if ( self::class !== ( new ReflectionMethod( $this, 'test_connection_list' ) )->getDeclaringClass()->getName() ) {
+				$this->test_connection_connect();
+				$this->test_connection_login();
+				$this->test_connection_list();
+			} else {
+				// list the first files like a synchronization otherwise.
+				$protocol = Synchronization::get_instance()->get_protocol_of_source( $term_id );
+				if ( ! $protocol instanceof Protocol_Base || ! $protocol->supports_file_list() ) {
+					return $result;
+				}
+				$protocol->set_fields( $this->get_fields() );
+				if ( false === $protocol->get_file_list( '' ) ) {
+					$result['error'] = __( 'The files could not be listed.', 'external-files-in-media-library' );
+					return $result;
+				}
+			}
+		} catch ( Throwable $e ) {
+			$result['error'] = '' !== $e->getMessage() ? $e->getMessage() : __( 'Unknown error', 'external-files-in-media-library' );
+			return $result;
+		}
+
+		// get the free storage space.
+		try {
+			$result['free'] = $this->test_connection_free_space();
+		} catch ( Throwable $e ) {
+			$result['free'] = null;
+		}
+		return $result;
 	}
 
 	/**

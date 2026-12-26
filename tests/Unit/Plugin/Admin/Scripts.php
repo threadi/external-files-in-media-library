@@ -58,6 +58,10 @@ class Scripts extends externalFilesTests {
 	private function reset_scripts(): void {
 		$GLOBALS['wp_scripts'] = null;
 		$GLOBALS['wp_styles']  = null;
+
+		// easy-transients-for-wordpress adds its files only once per request.
+		$property = new \ReflectionProperty( Transients::class, 'files_enqueued' );
+		$property->setValue( Transients::get_instance(), false );
 	}
 
 	/**
@@ -213,7 +217,7 @@ class Scripts extends externalFilesTests {
 	public function test_scripts_for_hint(): void {
 		$this->add_hint( 'A hint.' );
 
-		$this->assertSame( array( 'css:easy-transients-for-wordpress', 'css:eml-public-admin', 'js:easy-transients-for-wordpress' ), $this->get_scripts_for_page( 'edit.php' ) );
+		$this->assertSame( array( 'css:eml-public-admin', 'css:etfw-transients', 'js:easy-transients-for-wordpress' ), $this->get_scripts_for_page( 'edit.php' ) );
 	}
 
 	/**
