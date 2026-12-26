@@ -36,8 +36,8 @@ use ExternalFilesInMediaLibrary\Plugin\Setup;
 use ExternalFilesInMediaLibrary\Services\DropBox\Export;
 use ExternalFilesInMediaLibrary\Services\DropBox\Protocol;
 use GuzzleHttp\Exception\ClientException;
-use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\ServerException;
+use Psr\Http\Client\NetworkExceptionInterface;
 use Spatie\Dropbox\Client;
 use Throwable;
 use WP_Error;
@@ -2378,9 +2378,9 @@ class DropBox extends Service_Base implements Service {
 			return null;
 		}
 
-		// bail if DropBox could not be reached or has a problem.
+		// bail if DropBox could not be reached, does not answer or has a problem.
 		$error = $this->load_connection_test_entries();
-		if ( $error instanceof ConnectException || $error instanceof ServerException ) {
+		if ( $error instanceof NetworkExceptionInterface || $error instanceof ServerException ) {
 			throw new Exception( esc_html__( 'DropBox could not be reached.', 'external-files-in-media-library' ), 0, $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 

@@ -12,6 +12,7 @@ use ExternalFilesInMediaLibrary\Services\DropBox;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Spatie\Dropbox\Client;
@@ -88,6 +89,10 @@ class DropboxConnectionTestClient extends Client {
 		if ( in_array( $method, $this->failing, true ) ) {
 			if ( 0 === $this->status ) {
 				throw new ConnectException( 'Could not resolve host', new Request( 'POST', 'https://api.dropboxapi.com/2/' . $method ) );
+			}
+			// DropBox accepts the connection, but does not answer.
+			if ( -1 === $this->status ) {
+				throw new NetworkTimeoutException( 'Operation timed out', new Request( 'POST', 'https://api.dropboxapi.com/2/' . $method ) );
 			}
 			throw new ClientException( $this->error, new Request( 'POST', 'https://api.dropboxapi.com/2/' . $method ), new Response( $this->status ) );
 		}
@@ -276,6 +281,12 @@ class DropboxConnectionTest extends externalFilesTests {
 		$this->client->status = 0;
 		$steps                = $this->run_test();
 		$this->assertFalse( $steps['connect']['success'] );
+
+		// DropBox does not answer.
+		$this->client->status = -1;
+		$steps                = $this->run_test();
+		$this->assertFalse( $steps['connect']['success'] );
+		$this->assertStringContainsString( 'could not be reached', $steps['connect']['message'] );
 	}
 
 	/**
