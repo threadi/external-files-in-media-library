@@ -275,10 +275,11 @@ class Dashboard {
 			} else {
 				continue;
 			}
-			$problems[] = array(
+			$is_testable = Connection_Test::get_instance()->is_available_for_source( $term->term_id );
+			$problems[]  = array(
 				'text'  => $text,
-				'url'   => Directory_Listing::get_instance()->get_listing_url(),
-				'label' => __( 'Check external sources', 'external-files-in-media-library' ),
+				'url'   => $is_testable ? Connection_Test::get_instance()->get_url( $term->term_id ) : Directory_Listing::get_instance()->get_listing_url(),
+				'label' => $is_testable ? __( 'Check connection', 'external-files-in-media-library' ) : __( 'Check external sources', 'external-files-in-media-library' ),
 			);
 		}
 

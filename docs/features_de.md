@@ -34,6 +34,17 @@ Speichere ein Verzeichnis als externe Quelle und lass neue, geänderte und gelö
 * Deaktiviere die Vorschau für alle in den Einstellungen → „Synchronisierung“ → „Vorschau anzeigen“, für einzelne Rollen in den „Berechtigungen für Werkzeuge“ oder nur für dich mit „Vorschau deaktivieren“ im Dialog. „Vorschau aktivieren“ im selben Dialog zeigt sie wieder.
 * Dokumentation: [Verzeichnisse](import/directories_de.md)
 
+### … prüfen, warum eine Verbindung nicht funktioniert
+
+Der Verbindungstest prüft eine externe Quelle Schritt für Schritt und zeigt in verständlichen Worten, ob du Dateien importieren und exportieren kannst, was nicht funktioniert und was du tun kannst.
+
+* Im Backend: Medien → „Deine externen Quellen“, Aktion „Verbindung prüfen“. Er wird auch angeboten, wenn eine externe Quelle nicht geladen werden konnte, in der Vorschau von Synchronisierungen und im Dashboard-Widget. In einer geöffneten externen Quelle prüft „Verbindungstest ausführen“ das geöffnete Verzeichnis.
+* Geprüft wird, ob der Server erreichbar ist, die Zugangsdaten gültig sind, das Verzeichnis lesbar ist, eine Datei hochgeladen, heruntergeladen und gelöscht werden kann, exportierte Dateien öffentlich erreichbar sind und genug Speicherplatz frei ist.
+* Dafür wird eine kleine Textdatei hochgeladen und wieder gelöscht. Ist das nicht möglich, wird stattdessen eine kleine vorhandene Datei heruntergeladen, sodass der Import trotzdem geprüft wird.
+* Eine Verbindung, die nur lesen darf, ist für Importe in Ordnung: Der Test zeigt das als Einschränkung, nicht als Fehler.
+* Verfügbar für lokale Verzeichnisse, FTP, SFTP (nur Import), Dropbox und die Erweiterungen für S3, Google Cloud Storage, Google Drive und WebDAV. Der Speicherplatz wird nur geprüft, wenn der Dienst ihn nennt: Dropbox, Google Drive, lokale Verzeichnisse und manche WebDAV-Server (z. B. Nextcloud).
+* „Technische Details“ enthält einen Text ohne Zugangsdaten für den Support.
+
 ### … externe Quellen mit anderen Benutzern teilen
 
 Administratoren können einzelne externe Quellen für Rollen und Benutzer freigeben, z. B. den Dropbox-Ordner mit den Pressebildern für alle Redakteure. Diese Benutzer können die Quelle öffnen und Dateien daraus importieren, auch im Medien-Dialog der Editoren. Synchronisierung, Export, Umbenennen, Löschen und Speichern einer eigenen Kopie bleiben dem Besitzer und den Administratoren vorbehalten.

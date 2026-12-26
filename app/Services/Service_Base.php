@@ -51,6 +51,13 @@ class Service_Base extends Directory_Listing_Base {
 	public const DEFAULT_CONNECTION = 'default';
 
 	/**
+	 * The connection test warns, if less storage space is available (in bytes).
+	 *
+	 * @var int
+	 */
+	private const CONNECTION_TEST_LOW_SPACE = 100 * MB_IN_BYTES;
+
+	/**
 	 * The directory, in which the connection test saves its test file.
 	 *
 	 * @var string
@@ -546,7 +553,7 @@ class Service_Base extends Directory_Listing_Base {
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
 	 *
-	 * @return array<int,array<string,mixed>> List of steps with "title", "success", "skipped" and "message".
+	 * @return array<int,array<string,mixed>> List of steps with "name", "title", "success", "skipped" and "message", optional with "hint", "details", "warning" and "unsupported".
 	 */
 	public function run_connection_test(): array {
 		// get the URL for the log entries.
@@ -558,17 +565,47 @@ class Service_Base extends Directory_Listing_Base {
 		// get the steps.
 		$steps = $this->get_connection_test_steps();
 
-		// step 1: connect and list the directory.
-		$steps['list']['skipped'] = false;
+		// reach the storage and log in, if the service could check this separately.
+		foreach ( array( 'connect', 'login' ) as $name ) {
+			try {
+				$message = 'connect' === $name ? $this->test_connection_connect() : $this->test_connection_login();
+			} catch ( Throwable $e ) {
+				$steps[ $name ] = $this->get_failed_connection_test_step( $steps[ $name ], $name, $e );
+				return $this->finish_connection_test( $steps, $log_url );
+			}
+			if ( is_null( $message ) ) {
+				continue;
+			}
+			$steps[ $name ]['skipped'] = false;
+			$steps[ $name ]['success'] = true;
+			$steps[ $name ]['message'] = $message;
+		}
+
+		// the directory is an own step, if the login has been checked.
+		$is_logged_in = ! $steps['login']['skipped'];
+		if ( $is_logged_in ) {
+			$steps['list']['title'] = __( 'Read the directory', 'external-files-in-media-library' );
+		}
+
+		// list the directory.
 		try {
 			$steps['list']['message'] = $this->test_connection_list();
+			$steps['list']['skipped'] = false;
 			$steps['list']['success'] = true;
 		} catch ( Throwable $e ) {
-			$steps['list']['message'] = $e->getMessage();
+			$steps['list'] = $this->get_failed_connection_test_step( $steps['list'], $is_logged_in ? 'list' : 'access', $e );
 			return $this->finish_connection_test( $steps, $log_url );
 		}
 
-		// step 2: upload a test file.
+		// only read a file, if files could not be exported with this connection.
+		if ( ! $this->supports_connection_test_upload() ) {
+			$steps['upload']['unsupported'] = true;
+			$steps['upload']['message']     = __( 'This type of connection could only be used to import files.', 'external-files-in-media-library' );
+			$steps['download']              = $this->run_connection_test_read( $steps['download'] );
+			return $this->finish_connection_test( $steps, $log_url );
+		}
+
+		// upload a test file.
 		$file_name                  = $this->get_connection_test_file_name();
 		$local_file                 = $this->create_connection_test_file( $file_name );
 		$steps['upload']['skipped'] = false;
@@ -579,14 +616,31 @@ class Service_Base extends Directory_Listing_Base {
 			$steps['upload']['message'] = sprintf( __( 'The test file %1$s has been uploaded.', 'external-files-in-media-library' ), $url );
 		} catch ( Throwable $e ) {
 			$this->delete_connection_test_file( $local_file );
-			$steps['upload']['message'] = $e->getMessage();
+			$steps['upload'] = $this->get_failed_connection_test_step( $steps['upload'], 'upload', $e );
+
+			// the import could work nevertheless: check it with an existing file. Missing storage space could be the reason.
+			$steps['download'] = $this->run_connection_test_read( $steps['download'] );
+			$steps['space']    = $this->run_connection_test_space( $steps['space'] );
 			return $this->finish_connection_test( $steps, $log_url );
 		}
 
 		// remove the local test file.
 		$this->delete_connection_test_file( $local_file );
 
-		// step 3: check the public availability.
+		// download the test file again and compare its content.
+		try {
+			$content = $this->test_connection_download( $url, $file_name );
+			if ( ! is_null( $content ) ) {
+				$is_complete                  = $content === $this->get_connection_test_file_content();
+				$steps['download']['skipped'] = false;
+				$steps['download']['success'] = $is_complete;
+				$steps['download']['message'] = $is_complete ? __( 'The test file has been downloaded, its content is complete.', 'external-files-in-media-library' ) : __( 'The test file has been downloaded, but its content is not complete.', 'external-files-in-media-library' );
+			}
+		} catch ( Throwable $e ) {
+			$steps['download'] = $this->get_failed_connection_test_step( $steps['download'], 'download', $e );
+		}
+
+		// check the public availability.
 		try {
 			$public = $this->test_connection_public( $url );
 		} catch ( Throwable $e ) {
@@ -601,19 +655,236 @@ class Service_Base extends Directory_Listing_Base {
 			$steps['public']['message'] = $public ? sprintf( __( 'The test file is public available under %1$s.', 'external-files-in-media-library' ), $url ) : __( 'The test file is not public available. Files could be imported and exported with the option "Prevent direct access at the source", but not exported as public files.', 'external-files-in-media-library' );
 		}
 
-		// step 4: delete the test file.
+		// delete the test file.
 		$steps['delete']['skipped'] = false;
 		try {
 			$this->test_connection_delete( $url, $file_name );
 			$steps['delete']['success'] = true;
 			$steps['delete']['message'] = __( 'The test file has been deleted.', 'external-files-in-media-library' );
 		} catch ( Throwable $e ) {
+			$steps['delete'] = $this->get_failed_connection_test_step( $steps['delete'], 'delete', $e );
 			/* translators: %1$s will be replaced by a file name. */
-			$steps['delete']['message'] = $e->getMessage() . ' ' . sprintf( __( 'Please delete the test file %1$s manually.', 'external-files-in-media-library' ), $file_name );
+			$steps['delete']['message'] .= ' ' . sprintf( __( 'Please delete the test file %1$s manually.', 'external-files-in-media-library' ), $file_name );
 		}
+
+		// check the storage space.
+		$steps['space'] = $this->run_connection_test_space( $steps['space'] );
 
 		// return the result.
 		return $this->finish_connection_test( $steps, $log_url );
+	}
+
+	/**
+	 * Return the given step of the connection test as failed.
+	 *
+	 * @param array<string,mixed> $step The step.
+	 * @param string              $name The name of the problem to get the hint for it.
+	 * @param Throwable           $e    The error. Its previous error contains the technical details.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_failed_connection_test_step( array $step, string $name, Throwable $e ): array {
+		$step['skipped'] = false;
+		$step['success'] = false;
+		$step['message'] = $e->getMessage();
+		$step['hint']    = $this->get_connection_test_hint( $name );
+		$step['details'] = $this->mask_credentials( $e->getPrevious() instanceof Throwable ? $e->getPrevious()->getMessage() : '' );
+		return $step;
+	}
+
+	/**
+	 * Remove the credentials of the actual fields from the given text.
+	 *
+	 * @param string $text The text.
+	 *
+	 * @return string
+	 */
+	private function mask_credentials( string $text ): string {
+		foreach ( $this->get_fields() as $name => $field ) {
+			// bail if this is no credential.
+			if ( in_array( $name, array( 'server', 'directory' ), true ) || empty( $field['value'] ) || ! is_string( $field['value'] ) ) {
+				continue;
+			}
+			$text = str_replace( $field['value'], '***', $text );
+		}
+		return $text;
+	}
+
+	/**
+	 * Check whether an existing file could be downloaded, if the test file could not be used for it.
+	 *
+	 * @param array<string,mixed> $step The step.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function run_connection_test_read( array $step ): array {
+		try {
+			$file = $this->test_connection_read();
+		} catch ( Throwable $e ) {
+			return $this->get_failed_connection_test_step( $step, 'download', $e );
+		}
+
+		// bail if no file could be used for this.
+		if ( is_null( $file ) ) {
+			return $step;
+		}
+
+		// return the result.
+		$step['skipped'] = false;
+		$step['success'] = true;
+		/* translators: %1$s will be replaced by a file name. */
+		$step['message'] = sprintf( __( 'The existing file %1$s has been downloaded.', 'external-files-in-media-library' ), $file );
+		return $step;
+	}
+
+	/**
+	 * Check the free storage space, if the service tells it.
+	 *
+	 * @param array<string,mixed> $step The step.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function run_connection_test_space( array $step ): array {
+		try {
+			$free = $this->test_connection_free_space();
+		} catch ( Throwable $e ) {
+			$free = null;
+		}
+
+		// bail if the free space is unknown.
+		if ( is_null( $free ) ) {
+			return $step;
+		}
+
+		// return the result.
+		$step['skipped'] = false;
+		$step['success'] = true;
+		/* translators: %1$s will be replaced by a size like "2 GB". */
+		$step['message'] = sprintf( __( '%1$s are available.', 'external-files-in-media-library' ), (string) size_format( max( 0, $free ) ) );
+
+		// warn if there is not much space left.
+		if ( $free < self::CONNECTION_TEST_LOW_SPACE ) {
+			$step['warning'] = true;
+			$step['hint']    = $this->get_connection_test_hint( 'space' );
+		}
+		return $step;
+	}
+
+	/**
+	 * Return what the user could do to solve a problem, which the connection test has found.
+	 *
+	 * Services could override this to name their own settings.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $name The problem: "connect", "login", "access" (connection, login or directory), "list", "upload", "download", "delete" or "space".
+	 *
+	 * @return string
+	 */
+	protected function get_connection_test_hint( string $name ): string {
+		return match ( $name ) {
+			'connect'  => __( 'Check the address of the server for typos. If it is correct, ask your hosting provider whether your website is allowed to connect to it.', 'external-files-in-media-library' ),
+			'login'    => __( 'Check the login and the password.', 'external-files-in-media-library' ),
+			'access'   => __( 'Check the settings of the connection, the access data and the directory.', 'external-files-in-media-library' ),
+			'list'     => __( 'Check whether the directory exists and your access data are allowed to read it.', 'external-files-in-media-library' ),
+			'upload'   => __( 'Allow your access data to write in this directory or choose another directory.', 'external-files-in-media-library' ),
+			'download' => __( 'Allow your access data to read the files in this directory.', 'external-files-in-media-library' ),
+			'delete'   => __( 'Allow your access data to delete files in this directory.', 'external-files-in-media-library' ),
+			'space'    => __( 'Delete files you do not need anymore or extend your storage.', 'external-files-in-media-library' ),
+			default    => '',
+		};
+	}
+
+	/**
+	 * Return whether files could be exported with the actual connection, so the connection test could upload a file.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return bool
+	 */
+	protected function supports_connection_test_upload(): bool {
+		return true;
+	}
+
+	/**
+	 * Check whether the storage is reachable, without regard to the credentials.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null The message for this step or null, if the service could not check this separately.
+	 * @throws Exception If the step failed (its message is shown).
+	 */
+	protected function test_connection_connect(): ?string {
+		return null;
+	}
+
+	/**
+	 * Check whether the credentials are valid.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null The message for this step or null, if the service could not check this separately.
+	 * @throws Exception If the step failed (its message is shown).
+	 */
+	protected function test_connection_login(): ?string {
+		return null;
+	}
+
+	/**
+	 * Download the uploaded test file and return its content.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $url       The URL of the uploaded file.
+	 * @param string $file_name The name of the test file.
+	 *
+	 * @return string|null The content or null, if the service does not check this.
+	 * @throws Exception If the step failed (its message is shown).
+	 */
+	protected function test_connection_download( string $url, string $file_name ): ?string {
+		return null;
+	}
+
+	/**
+	 * Download a small existing file of the directory. Used, if no test file could be uploaded.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null The name of the file or null, if there is no file to check this.
+	 * @throws Exception If the step failed (its message is shown).
+	 */
+	protected function test_connection_read(): ?string {
+		return null;
+	}
+
+	/**
+	 * Return the free storage space in bytes.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return int|null Null, if the service does not tell it.
+	 */
+	protected function test_connection_free_space(): ?int {
+		return null;
+	}
+
+	/**
+	 * Return the name of the smallest file, which is usable to check the download.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param array<string,int> $files The sizes of the files with their names as key.
+	 *
+	 * @return string|null
+	 */
+	protected function get_connection_test_existing_file( array $files ): ?string {
+		// use only files, which are not empty and fast to load.
+		$files = array_filter( $files, static fn( int $size ): bool => $size > 0 && $size <= 5 * MB_IN_BYTES );
+		if ( empty( $files ) ) {
+			return null;
+		}
+		asort( $files );
+		return (string) array_key_first( $files );
 	}
 
 	// phpcs:disable Squiz.Commenting.FunctionComment.InvalidNoReturn
@@ -708,32 +979,58 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Return the default steps of a connection test, all marked as skipped.
 	 *
+	 * The steps "connect", "login", "download" and "space" are only shown, if the service supports them.
+	 *
 	 * @since 6.0.0 Available since 6.0.0.
 	 *
 	 * @return array<string,array<string,mixed>>
 	 */
 	protected function get_connection_test_steps(): array {
 		return array(
-			'list'   => array(
+			'connect'  => array(
+				'title'   => __( 'Reach the storage', 'external-files-in-media-library' ),
+				'success' => false,
+				'skipped' => true,
+				'message' => '',
+			),
+			'login'    => array(
+				'title'   => __( 'Log in', 'external-files-in-media-library' ),
+				'success' => false,
+				'skipped' => true,
+				'message' => '',
+			),
+			'list'     => array(
 				'title'   => __( 'Connect and list the directory', 'external-files-in-media-library' ),
 				'success' => false,
 				'skipped' => true,
 				'message' => '',
 			),
-			'upload' => array(
+			'upload'   => array(
 				'title'   => __( 'Upload a test file', 'external-files-in-media-library' ),
 				'success' => false,
 				'skipped' => true,
 				'message' => '',
 			),
-			'public' => array(
+			'download' => array(
+				'title'   => __( 'Download a file', 'external-files-in-media-library' ),
+				'success' => false,
+				'skipped' => true,
+				'message' => '',
+			),
+			'public'   => array(
 				'title'   => __( 'Check the public availability of the test file', 'external-files-in-media-library' ),
 				'success' => false,
 				'skipped' => true,
 				'message' => '',
 			),
-			'delete' => array(
+			'delete'   => array(
 				'title'   => __( 'Delete the test file', 'external-files-in-media-library' ),
+				'success' => false,
+				'skipped' => true,
+				'message' => '',
+			),
+			'space'    => array(
+				'title'   => __( 'Check the storage space', 'external-files-in-media-library' ),
 				'success' => false,
 				'skipped' => true,
 				'message' => '',
@@ -836,7 +1133,17 @@ class Service_Base extends Directory_Listing_Base {
 	 * @return array<int,array<string,mixed>>
 	 */
 	protected function finish_connection_test( array $steps, string $log_url ): array {
-		foreach ( $steps as $step ) {
+		// remove the steps, which the service does not support or which could not be checked.
+		foreach ( array( 'connect', 'login', 'download', 'space' ) as $name ) {
+			if ( isset( $steps[ $name ] ) && $steps[ $name ]['skipped'] && '' === $steps[ $name ]['message'] ) {
+				unset( $steps[ $name ] );
+			}
+		}
+
+		foreach ( $steps as $name => $step ) {
+			// add the name, so the report could explain the result.
+			$steps[ $name ]['name'] = $name;
+
 			// bail if step has been skipped.
 			if ( $step['skipped'] ) {
 				continue;

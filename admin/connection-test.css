@@ -1,3 +1,16 @@
+/* The hint while the test is running. */
+.efml-connection-test-running {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.efml-connection-test-running .spinner {
+	flex: 0 0 auto;
+	float: none;
+	margin: 0;
+}
+
 /* Results of the connection test: one row per step with its state as icon. */
 .efml-connection-test-steps {
 	margin: 0 0 16px;
@@ -29,6 +42,10 @@
 	color: #00a32a;
 }
 
+.efml-connection-test-steps .efml-connection-test-warning .dashicons {
+	color: #dba617;
+}
+
 .efml-connection-test-steps .efml-connection-test-failed .dashicons {
 	color: #d63638;
 }
@@ -37,7 +54,7 @@
 	color: #8c8f94;
 }
 
-.efml-connection-test-steps strong {
+.efml-connection-test-steps div > strong {
 	display: block;
 }
 
@@ -45,6 +62,47 @@
 	margin: 2px 0 0;
 	color: #50575e;
 	overflow-wrap: anywhere;
+}
+
+/* The result: what is possible with this connection. */
+.efml-connection-test-result li {
+	padding: 14px 0;
+}
+
+.efml-connection-test-result div > strong {
+	font-size: 15px;
+}
+
+.efml-connection-test-result p {
+	color: #1d2327;
+}
+
+/* The technical details for the support. */
+.efml-connection-test-details {
+	margin: 0 0 16px;
+}
+
+.efml-connection-test-details summary {
+	cursor: pointer;
+}
+
+.efml-connection-test-details pre {
+	max-height: 200px;
+	margin: 8px 0;
+	padding: 10px;
+	overflow: auto;
+	background: #f6f7f7;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* The button is only visible, if the external source could not be loaded. */
+.efml-connection-test-offer {
+	display: none;
+}
+
+#easy-directory-listing-for-wordpress:has(.errors) + .efml-connection-test-offer {
+	display: block;
 }
 
 .efml-connection-test-steps .efml-connection-test-skipped strong,

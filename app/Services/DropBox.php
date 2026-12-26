@@ -35,6 +35,9 @@ use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Setup;
 use ExternalFilesInMediaLibrary\Services\DropBox\Export;
 use ExternalFilesInMediaLibrary\Services\DropBox\Protocol;
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ServerException;
 use Spatie\Dropbox\Client;
 use Throwable;
 use WP_Error;
@@ -61,6 +64,20 @@ class DropBox extends Service_Base implements Service {
 	 * @var string
 	 */
 	protected string $name = 'dropbox';
+
+	/**
+	 * The content of the directory during the connection test.
+	 *
+	 * @var array<int,mixed>|null
+	 */
+	private ?array $connection_test_entries = null;
+
+	/**
+	 * The error during reading the directory for the connection test.
+	 *
+	 * @var Throwable|null
+	 */
+	private ?Throwable $connection_test_error = null;
 
 	/**
 	 * The user, whose connection to DropBox is used at the moment (e.g. the owner of the external source of a file).
@@ -2319,6 +2336,81 @@ class DropBox extends Service_Base implements Service {
 	}
 
 	/**
+	 * Request the content of the directory and return the error, if this failed.
+	 *
+	 * This request shows also, whether DropBox is reachable and accepts our token.
+	 *
+	 * @return Throwable|null
+	 */
+	private function load_connection_test_entries(): ?Throwable {
+		// use the result of the steps before.
+		if ( is_array( $this->connection_test_entries ) ) {
+			return $this->connection_test_error;
+		}
+
+		// list the directory.
+		$this->connection_test_entries = array();
+		$this->connection_test_error   = null;
+		try {
+			$result                        = $this->get_connection_test_client()->listFolder( '/' === $this->get_connection_test_path() ? '' : $this->get_connection_test_path() );
+			$this->connection_test_entries = (array) ( $result['entries'] ?? array() );
+		} catch ( Throwable $e ) {
+			Log::get_instance()->create( __( 'The directory could not be read in DropBox. Error:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_directory(), 'error' );
+			$this->connection_test_error = $e;
+		}
+		return $this->connection_test_error;
+	}
+
+	/**
+	 * Check whether DropBox is reachable.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_connect(): ?string {
+		// forget the result of the last test.
+		$this->connection_test_entries = null;
+
+		// bail if the website is not connected: the next step reports it.
+		if ( ! $this->get_client() instanceof Client ) {
+			return null;
+		}
+
+		// bail if DropBox could not be reached or has a problem.
+		$error = $this->load_connection_test_entries();
+		if ( $error instanceof ConnectException || $error instanceof ServerException ) {
+			throw new Exception( esc_html__( 'DropBox could not be reached.', 'external-files-in-media-library' ), 0, $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+
+		// return the message.
+		return __( 'DropBox is reachable.', 'external-files-in-media-library' );
+	}
+
+	/**
+	 * Check whether DropBox accepts our token.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_login(): ?string {
+		// bail if the website is not connected.
+		$this->get_connection_test_client();
+
+		// bail if the token is not valid (anymore). DropBox uses the same status for missing permissions of the app.
+		$error = $this->load_connection_test_entries();
+		if ( $error instanceof ClientException && 401 === $error->getResponse()->getStatusCode() && ! str_contains( $error->getMessage(), 'missing_scope' ) ) {
+			throw new Exception( esc_html__( 'DropBox does not accept the connection of your website anymore.', 'external-files-in-media-library' ), 0, $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+
+		// return the message.
+		return __( 'The access data are valid.', 'external-files-in-media-library' );
+	}
+
+	/**
 	 * List the directory in DropBox for the connection test.
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
@@ -2327,15 +2419,10 @@ class DropBox extends Service_Base implements Service {
 	 * @throws Exception If the step failed.
 	 */
 	protected function test_connection_list(): string {
-		// get the client.
-		$client = $this->get_connection_test_client();
-
-		// list the directory.
-		try {
-			$client->listFolder( '/' === $this->get_connection_test_path() ? '' : $this->get_connection_test_path() );
-		} catch ( \Exception $e ) {
-			Log::get_instance()->create( __( 'The directory could not be read in DropBox. Error:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_directory(), 'error' );
-			throw new Exception( esc_html__( 'The directory could not be read in DropBox. Check the log for details.', 'external-files-in-media-library' ) );
+		// bail if the directory could not be read.
+		$error = $this->load_connection_test_entries();
+		if ( $error instanceof Throwable ) {
+			throw new Exception( esc_html__( 'The directory could not be read in DropBox.', 'external-files-in-media-library' ), 0, $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 
 		// return the message.
@@ -2362,7 +2449,7 @@ class DropBox extends Service_Base implements Service {
 			$client->upload( $this->get_connection_test_path() . $file_name, (string) Helper::get_wp_filesystem()->get_contents( $local_file ) );
 		} catch ( \Exception $e ) {
 			Log::get_instance()->create( __( 'The test file could not be uploaded to DropBox. Error:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_directory(), 'error' );
-			throw new Exception( esc_html__( 'The test file could not be uploaded to DropBox. Check the permissions of the app in DropBox and the log for details.', 'external-files-in-media-library' ) );
+			throw new Exception( esc_html__( 'The test file could not be uploaded to DropBox.', 'external-files-in-media-library' ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 
 		// return the path of the file like the export does it.
@@ -2406,8 +2493,105 @@ class DropBox extends Service_Base implements Service {
 			$this->get_connection_test_client()->delete( $this->get_connection_test_path() . $file_name );
 		} catch ( \Exception $e ) {
 			Log::get_instance()->create( __( 'The test file could not be deleted in DropBox. Error:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_directory(), 'error' );
-			throw new Exception( esc_html__( 'The test file could not be deleted in DropBox.', 'external-files-in-media-library' ) );
+			throw new Exception( esc_html__( 'The test file could not be deleted in DropBox.', 'external-files-in-media-library' ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
+	}
+
+	/**
+	 * Download the test file from DropBox.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $url       The URL of the uploaded file.
+	 * @param string $file_name The name of the test file.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_download( string $url, string $file_name ): ?string {
+		return $this->get_connection_test_content( $file_name );
+	}
+
+	/**
+	 * Download a small existing file from DropBox.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_read(): ?string {
+		// get the files of the directory with their size.
+		$files = array();
+		foreach ( (array) $this->connection_test_entries as $entry ) {
+			if ( is_array( $entry ) && 'file' === ( $entry['.tag'] ?? '' ) && isset( $entry['name'], $entry['size'] ) && false !== ( $entry['is_downloadable'] ?? true ) ) {
+				$files[ (string) $entry['name'] ] = absint( $entry['size'] );
+			}
+		}
+
+		// download the smallest one.
+		$file_name = $this->get_connection_test_existing_file( $files );
+		if ( ! is_null( $file_name ) ) {
+			$this->get_connection_test_content( $file_name );
+		}
+		return $file_name;
+	}
+
+	/**
+	 * Return the content of a file in the directory of the connection test.
+	 *
+	 * @param string $file_name The name of the file.
+	 *
+	 * @return string
+	 * @throws Exception If the file could not be downloaded.
+	 */
+	private function get_connection_test_content( string $file_name ): string {
+		try {
+			return (string) stream_get_contents( $this->get_connection_test_client()->download( $this->get_connection_test_path() . $file_name ) );
+		} catch ( \Exception $e ) {
+			Log::get_instance()->create( __( 'The file could not be downloaded from DropBox. Error:', 'external-files-in-media-library' ) . ' <code>' . esc_html( $e->getMessage() ) . '</code>', $this->get_directory(), 'error' );
+			/* translators: %1$s will be replaced by a file name. */
+			throw new Exception( esc_html( sprintf( __( 'The file %1$s could not be downloaded.', 'external-files-in-media-library' ), $file_name ) ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+	}
+
+	/**
+	 * Return the free space in DropBox. It is unknown, if the app is not allowed to read the information of the account.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return int|null
+	 */
+	protected function test_connection_free_space(): ?int {
+		$usage = $this->get_connection_test_client()->rpcEndpointRequest( 'users/get_space_usage' );
+
+		// bail if DropBox does not name the limit.
+		if ( ! isset( $usage['used'], $usage['allocation']['allocated'] ) ) {
+			return null;
+		}
+
+		// teams share their space, so all their files count.
+		return absint( $usage['allocation']['allocated'] ) - absint( $usage['allocation']['used'] ?? $usage['used'] );
+	}
+
+	/**
+	 * Return what the user could do to solve a problem, which the connection test has found.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $name The problem.
+	 *
+	 * @return string
+	 */
+	protected function get_connection_test_hint( string $name ): string {
+		return match ( $name ) {
+			'connect' => __( 'Try it again later. If it still does not work, ask your hosting provider whether your website is allowed to connect to DropBox.', 'external-files-in-media-library' ),
+			'login', 'access' => __( 'Connect your website with DropBox again in the settings.', 'external-files-in-media-library' ),
+			'list' => __( 'Check whether the directory still exists in DropBox and your app has the permission "files.metadata.read" there.', 'external-files-in-media-library' ),
+			'upload', 'delete' => __( 'Check whether your app has the permission "files.content.write" in DropBox. Connect your website again after changing it.', 'external-files-in-media-library' ),
+			'download' => __( 'Check whether your app has the permission "files.content.read" in DropBox. Connect your website again after changing it.', 'external-files-in-media-library' ),
+			default => parent::get_connection_test_hint( $name ),
+		};
 	}
 
 	/**

@@ -20,6 +20,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Results;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use WP_Error;
 use WP_Filesystem_Base;
 use WP_Filesystem_FTPext;
 
@@ -33,6 +34,13 @@ class Ftp extends Protocol_Base {
 	 * @var string
 	 */
 	protected string $name = 'ftp';
+
+	/**
+	 * The errors of the last failed connection.
+	 *
+	 * @var WP_Error|null
+	 */
+	private ?WP_Error $connection_errors = null;
 
 	/**
 	 * List of supported tcp protocols.
@@ -583,6 +591,17 @@ class Ftp extends Protocol_Base {
 	}
 
 	/**
+	 * Return the errors of the last failed connection with this object ("connect" or "auth" as code).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return WP_Error|null Null, if no connection has failed.
+	 */
+	public function get_connection_errors(): ?WP_Error {
+		return $this->connection_errors;
+	}
+
+	/**
 	 * Get the FTP connection for given connection arguments.
 	 *
 	 * @param string $url The URL to use for the connection.
@@ -648,6 +667,8 @@ class Ftp extends Protocol_Base {
 
 		// bail if connection was not successfully.
 		if ( ! $connection->connect() ) {
+			$this->connection_errors = $connection->errors;
+
 			/* translators: %1$s will be replaced by the servername. */
 			Log::get_instance()->create( sprintf( __( 'FTP-Connection failed. Check the servername %1$s and the given credentials. Error: %2$s', 'external-files-in-media-library' ), '<em>' . $connection_arguments['hostname'] . '</em>', '<code>' . wp_json_encode( $connection->errors ) . '</code>' ), $this->get_url(), 'error', 0, Import::get_instance()->get_identifier() );
 			return false;

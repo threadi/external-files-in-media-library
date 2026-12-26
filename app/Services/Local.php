@@ -296,10 +296,10 @@ class Local extends Service_Base implements Service {
 			throw new Exception( esc_html( sprintf( __( 'The directory %1$s does not exist.', 'external-files-in-media-library' ), $directory ) ) );
 		}
 
-		// bail if the directory is not writable.
-		if ( ! $wp_filesystem->is_writable( $directory ) ) {
+		// bail if the directory is not readable.
+		if ( ! $wp_filesystem->is_readable( $directory ) ) {
 			/* translators: %1$s will be replaced by a path. */
-			throw new Exception( esc_html( sprintf( __( 'The directory %1$s is not writable for WordPress. Check its permissions.', 'external-files-in-media-library' ), $directory ) ) );
+			throw new Exception( esc_html( sprintf( __( 'The directory %1$s is not readable for WordPress.', 'external-files-in-media-library' ), $directory ) ) );
 		}
 
 		// return the message.
@@ -318,8 +318,15 @@ class Local extends Service_Base implements Service {
 	 * @throws Exception If the file could not be copied.
 	 */
 	protected function test_connection_upload( string $local_file, string $file_name ): string {
-		// get the target.
-		$target = $this->get_connection_test_path() . $file_name;
+		// get the directory and the target.
+		$directory = $this->get_connection_test_path();
+		$target    = $directory . $file_name;
+
+		// bail if the directory is not writable.
+		if ( ! Helper::get_wp_filesystem()->is_writable( $directory ) ) {
+			/* translators: %1$s will be replaced by a path. */
+			throw new Exception( esc_html( sprintf( __( 'The directory %1$s is not writable for WordPress.', 'external-files-in-media-library' ), $directory ) ) );
+		}
 
 		// copy the file.
 		if ( ! Helper::get_wp_filesystem()->copy( $local_file, $target ) ) {
@@ -329,6 +336,96 @@ class Local extends Service_Base implements Service {
 
 		// return the URL like the export does it.
 		return 'file://' . $target;
+	}
+
+	/**
+	 * Read the test file.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $url       The URL of the uploaded file.
+	 * @param string $file_name The name of the test file.
+	 *
+	 * @return string|null
+	 * @throws Exception If the file could not be read.
+	 */
+	protected function test_connection_download( string $url, string $file_name ): ?string {
+		return $this->get_connection_test_content( $file_name );
+	}
+
+	/**
+	 * Read a small existing file of the directory.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the file could not be read.
+	 */
+	protected function test_connection_read(): ?string {
+		// get the files of the directory with their size.
+		$files = array();
+		foreach ( (array) Helper::get_wp_filesystem()->dirlist( $this->get_connection_test_path(), false ) as $name => $data ) {
+			if ( is_array( $data ) && 'f' === $data['type'] ) {
+				$files[ (string) $name ] = absint( $data['size'] );
+			}
+		}
+
+		// read the smallest one.
+		$file_name = $this->get_connection_test_existing_file( $files );
+		if ( ! is_null( $file_name ) ) {
+			$this->get_connection_test_content( $file_name );
+		}
+		return $file_name;
+	}
+
+	/**
+	 * Return the content of a file in the directory of the connection test.
+	 *
+	 * @param string $file_name The name of the file.
+	 *
+	 * @return string
+	 * @throws Exception If the file could not be read.
+	 */
+	private function get_connection_test_content( string $file_name ): string {
+		$content = Helper::get_wp_filesystem()->get_contents( $this->get_connection_test_path() . $file_name );
+		if ( ! is_string( $content ) ) {
+			/* translators: %1$s will be replaced by a file name. */
+			throw new Exception( esc_html( sprintf( __( 'The file %1$s could not be read.', 'external-files-in-media-library' ), $file_name ) ) );
+		}
+		return $content;
+	}
+
+	/**
+	 * Return the free space on the disk of the directory.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return int|null
+	 */
+	protected function test_connection_free_space(): ?int {
+		// bail if the hosting does not allow this.
+		if ( ! function_exists( 'disk_free_space' ) ) {
+			return null;
+		}
+		$free = @disk_free_space( $this->get_connection_test_path() ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		return false === $free ? null : (int) $free;
+	}
+
+	/**
+	 * Return what the user could do to solve a problem, which the connection test has found.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $name The problem.
+	 *
+	 * @return string
+	 */
+	protected function get_connection_test_hint( string $name ): string {
+		return match ( $name ) {
+			'access' => __( 'Check whether the directory exists and WordPress is allowed to read it.', 'external-files-in-media-library' ),
+			'upload', 'download', 'delete' => __( 'Check the permissions of the directory or ask your hosting provider.', 'external-files-in-media-library' ),
+			default => parent::get_connection_test_hint( $name ),
+		};
 	}
 
 	/**

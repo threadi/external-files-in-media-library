@@ -27,6 +27,7 @@ use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Services\Ftp\Export;
 use WP_Error;
+use WP_Filesystem_Base;
 use WP_Filesystem_FTPext;
 use WP_Image_Editor;
 use WP_User;
@@ -41,6 +42,13 @@ class Ftp extends Service_Base implements Service {
 	 * @var string
 	 */
 	protected string $name = 'ftp';
+
+	/**
+	 * The errors of the server during the connection test.
+	 *
+	 * @var WP_Error|null
+	 */
+	private ?WP_Error $connection_test_errors = null;
 
 	/**
 	 * Name of the field, which contains the URL of the server this service connects to.
@@ -978,35 +986,113 @@ class Ftp extends Service_Base implements Service {
 	}
 
 	/**
-	 * Return the FTP connection for the connection test.
+	 * Return the FTP or SFTP connection for the connection test.
 	 *
 	 * @param string $url The URL.
 	 *
-	 * @return WP_Filesystem_FTPext
+	 * @return WP_Filesystem_Base
 	 * @throws Exception If the connection failed.
 	 */
-	private function get_connection_test_connection( string $url ): WP_Filesystem_FTPext {
+	private function get_connection_test_connection( string $url ): WP_Filesystem_Base {
+		// forget the errors of the last connection.
+		$this->connection_test_errors = null;
+
 		// get the protocol handler for this URL.
 		$protocol_handler_obj = Protocols::get_instance()->get_protocol_object_for_url( $url );
 
-		// bail if handler is not FTP (e.g. for SFTP, which could not be used for exports).
-		if ( ! $protocol_handler_obj instanceof Protocols\Ftp ) {
-			throw new Exception( esc_html__( 'Only FTP and FTPS connections could be tested, as only they could be used to export files.', 'external-files-in-media-library' ) );
+		// bail if handler is not FTP or SFTP.
+		if ( ! $protocol_handler_obj instanceof Protocols\Ftp && ! $protocol_handler_obj instanceof Protocols\Sftp ) {
+			throw new Exception( esc_html__( 'The address of the server is not valid.', 'external-files-in-media-library' ) );
 		}
 
 		// set the login.
 		$protocol_handler_obj->set_fields( $this->get_fields() );
 
-		// get the FTP-connection.
-		$ftp_connection = $protocol_handler_obj->get_connection( $url );
+		// get the connection.
+		$connection = $protocol_handler_obj->get_connection( $url );
 
 		// bail if connection failed.
-		if ( ! $ftp_connection instanceof WP_Filesystem_FTPext ) {
+		if ( ! $connection instanceof WP_Filesystem_Base ) {
+			$this->connection_test_errors = $protocol_handler_obj->get_connection_errors();
 			throw new Exception( esc_html__( 'The connection to the FTP server failed. Check the server and the credentials.', 'external-files-in-media-library' ) );
 		}
 
 		// return the connection.
-		return $ftp_connection;
+		return $connection;
+	}
+
+	/**
+	 * Return whether files could be exported with the actual connection: SFTP only supports the import.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return bool
+	 */
+	protected function supports_connection_test_upload(): bool {
+		return 0 !== stripos( $this->get_connection_test_url(), 'sftp://' );
+	}
+
+	/**
+	 * Check whether the FTP server is reachable.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_connect(): ?string {
+		// get the URL.
+		$url  = $this->get_connection_test_url();
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+
+		// bail if no server is set.
+		if ( '' === $host ) {
+			throw new Exception( esc_html__( 'The address of the server is missing.', 'external-files-in-media-library' ) );
+		}
+
+		// connect. Wrong credentials are reported by the next step.
+		try {
+			$this->get_connection_test_connection( $url );
+		} catch ( Exception $e ) {
+			if ( $this->connection_test_errors instanceof WP_Error && ! in_array( 'auth', $this->connection_test_errors->get_error_codes(), true ) ) {
+				$details = new Exception( implode( ' ', $this->connection_test_errors->get_error_messages() ) );
+				/* translators: %1$s will be replaced by the name of a server. */
+				throw new Exception( esc_html( sprintf( __( 'The server %1$s could not be reached.', 'external-files-in-media-library' ), $host ) ), 0, $details ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			}
+			if ( ! $this->connection_test_errors instanceof WP_Error ) {
+				return null;
+			}
+		}
+
+		// return the message.
+		/* translators: %1$s will be replaced by the name of a server. */
+		return sprintf( __( 'The server %1$s is reachable.', 'external-files-in-media-library' ), $host );
+	}
+
+	/**
+	 * Check whether the FTP server accepts the credentials.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_login(): ?string {
+		// bail if the server has declined the credentials. Do not try it again, as servers could block us then.
+		if ( $this->connection_test_errors instanceof WP_Error ) {
+			$details = new Exception( implode( ' ', $this->connection_test_errors->get_error_messages() ) );
+			throw new Exception( esc_html__( 'The server does not accept the login or the password.', 'external-files-in-media-library' ), 0, $details ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+
+		// bail if there is no connection without any error of the server: the credentials are not complete then.
+		try {
+			$this->get_connection_test_connection( $this->get_connection_test_url() );
+		} catch ( Exception $e ) {
+			throw new Exception( esc_html__( 'The login or the password is missing.', 'external-files-in-media-library' ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+
+		// return the message.
+		return __( 'The access data are valid.', 'external-files-in-media-library' );
 	}
 
 	/**
@@ -1032,11 +1118,6 @@ class Ftp extends Service_Base implements Service {
 	protected function test_connection_list(): string {
 		// get the URL.
 		$url = $this->get_connection_test_url();
-
-		// bail if no server is set.
-		if ( '/' === $url ) {
-			throw new Exception( esc_html__( 'No credentials set for this FTP connection!', 'external-files-in-media-library' ) );
-		}
 
 		// get the connection.
 		$ftp_connection = $this->get_connection_test_connection( $url );
@@ -1069,11 +1150,70 @@ class Ftp extends Service_Base implements Service {
 
 		// upload the file.
 		if ( ! @$ftp_connection->put_contents( $this->get_connection_test_path( $url ) . $file_name, (string) Helper::get_wp_filesystem()->get_contents( $local_file ) ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			throw new Exception( esc_html__( 'The test file could not be saved on the FTP server. Check the permissions of the directory.', 'external-files-in-media-library' ) );
+			throw new Exception( esc_html__( 'The test file could not be saved on the FTP server.', 'external-files-in-media-library' ) );
 		}
 
 		// return the URL of the file.
 		return $url . $file_name;
+	}
+
+	/**
+	 * Download the test file from the FTP server.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param string $url       The URL of the uploaded file.
+	 * @param string $file_name The name of the test file.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_download( string $url, string $file_name ): ?string {
+		return $this->get_connection_test_content( $file_name );
+	}
+
+	/**
+	 * Download a small existing file from the FTP server.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return string|null
+	 * @throws Exception If the step failed.
+	 */
+	protected function test_connection_read(): ?string {
+		// get the files of the directory with their size.
+		$url   = $this->get_connection_test_url();
+		$files = array();
+		foreach ( (array) @$this->get_connection_test_connection( $url )->dirlist( $this->get_connection_test_path( $url ) ) as $name => $data ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( is_array( $data ) && 'f' === $data['type'] ) {
+				$files[ (string) $name ] = absint( $data['size'] );
+			}
+		}
+
+		// download the smallest one.
+		$file_name = $this->get_connection_test_existing_file( $files );
+		if ( ! is_null( $file_name ) ) {
+			$this->get_connection_test_content( $file_name );
+		}
+		return $file_name;
+	}
+
+	/**
+	 * Return the content of a file in the directory of the connection test.
+	 *
+	 * @param string $file_name The name of the file.
+	 *
+	 * @return string
+	 * @throws Exception If the file could not be downloaded.
+	 */
+	private function get_connection_test_content( string $file_name ): string {
+		$url     = $this->get_connection_test_url();
+		$content = @$this->get_connection_test_connection( $url )->get_contents( $this->get_connection_test_path( $url ) . $file_name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( ! is_string( $content ) || '' === $content ) {
+			/* translators: %1$s will be replaced by a file name. */
+			throw new Exception( esc_html( sprintf( __( 'The file %1$s could not be downloaded.', 'external-files-in-media-library' ), $file_name ) ) );
+		}
+		return $content;
 	}
 
 	/**

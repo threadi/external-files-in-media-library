@@ -17,6 +17,7 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use easySettingsForWordPress\Fields\MultiSelect;
 use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Tab;
+use ExternalFilesInMediaLibrary\Plugin\Connection_Test;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Request;
@@ -541,6 +542,10 @@ class Directory_Listing {
 				?>
 					<div id="easy-directory-listing-for-wordpress" data-type="<?php echo esc_attr( $method ); ?>" data-config="<?php echo esc_attr( $this->get_config_json( $config ) ); ?>"><?php echo wp_kses_post( $this->get_error_help() ); ?></div>
 				<?php
+				// offer the connection test, which is only visible, if the external source could not be loaded.
+				if ( $term_id > 0 && Connection_Test::get_instance()->is_available_for_source( $term_id ) ) {
+					echo '<p class="efml-connection-test-offer">' . wp_kses_post( Connection_Test::get_instance()->get_link( $term_id, 'button button-primary' ) ) . '</p>';
+				}
 			}
 			?>
 		</div>

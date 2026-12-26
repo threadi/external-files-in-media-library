@@ -7,9 +7,11 @@
 
 namespace ExternalFilesInMediaLibrary\Tests\Unit\Services;
 
+use ExternalFilesInMediaLibrary\Plugin\Connection_Test;
 use ExternalFilesInMediaLibrary\Services\DropBox;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Spatie\Dropbox\Client;
@@ -40,6 +42,34 @@ class DropboxConnectionTestClient extends Client {
 	public array $failing = array();
 
 	/**
+	 * The HTTP status of the errors, 0 if DropBox should not be reachable.
+	 *
+	 * @var int
+	 */
+	public int $status = 409;
+
+	/**
+	 * The text of the errors.
+	 *
+	 * @var string
+	 */
+	public string $error = 'missing_scope';
+
+	/**
+	 * The files in the listed folder.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	public array $entries = array();
+
+	/**
+	 * The used storage space of 2 GB.
+	 *
+	 * @var int
+	 */
+	public int $used = GB_IN_BYTES;
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
@@ -56,7 +86,10 @@ class DropboxConnectionTestClient extends Client {
 	 */
 	private function maybe_fail( string $method ): void {
 		if ( in_array( $method, $this->failing, true ) ) {
-			throw new ClientException( 'missing_scope', new Request( 'POST', 'https://api.dropboxapi.com/2/' . $method ), new Response( 409 ) );
+			if ( 0 === $this->status ) {
+				throw new ConnectException( 'Could not resolve host', new Request( 'POST', 'https://api.dropboxapi.com/2/' . $method ) );
+			}
+			throw new ClientException( $this->error, new Request( 'POST', 'https://api.dropboxapi.com/2/' . $method ), new Response( $this->status ) );
 		}
 	}
 
@@ -72,7 +105,7 @@ class DropboxConnectionTestClient extends Client {
 		$this->calls[] = 'listFolder ' . $path;
 		$this->maybe_fail( 'listFolder' );
 		return array(
-			'entries'  => array(),
+			'entries'  => $this->entries,
 			'has_more' => false,
 		);
 	}
@@ -92,6 +125,43 @@ class DropboxConnectionTestClient extends Client {
 		$this->maybe_fail( 'upload' );
 		$this->files[ $path ] = (string) $contents;
 		return array( 'path_display' => $path );
+	}
+
+	/**
+	 * Return a file.
+	 *
+	 * @param string $path The path.
+	 *
+	 * @return resource
+	 */
+	public function download( string $path ) {
+		$this->calls[] = 'download ' . $path;
+		$this->maybe_fail( 'download' );
+		$stream = fopen( 'php://memory', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		fwrite( $stream, $this->files[ $path ] ?? 'content' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		rewind( $stream );
+		return $stream;
+	}
+
+	/**
+	 * Return the used storage space.
+	 *
+	 * @param string                   $endpoint    The endpoint.
+	 * @param array<string,mixed>|null $parameters  The parameters.
+	 * @param bool                     $isRefreshed Whether the token has been refreshed.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function rpcEndpointRequest( string $endpoint, ?array $parameters = null, bool $isRefreshed = false ): array {
+		$this->calls[] = $endpoint;
+		$this->maybe_fail( $endpoint );
+		return array(
+			'used'       => $this->used,
+			'allocation' => array(
+				'.tag'      => 'individual',
+				'allocated' => 2 * GB_IN_BYTES,
+			),
+		);
 	}
 
 	/**
@@ -166,6 +236,108 @@ class DropboxConnectionTest extends externalFilesTests {
 	}
 
 	/**
+	 * Run the connection test and return its steps with their names as key.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function run_test(): array {
+		return array_column( DropBox::get_instance()->run_connection_test(), null, 'name' );
+	}
+
+	/**
+	 * Test the connection test with different reasons, why the folder could not be read.
+	 *
+	 * @return void
+	 */
+	public function test_connection_test_names_the_reason(): void {
+		$this->client->failing = array( 'listFolder' );
+
+		// the folder is missing.
+		$steps = $this->run_test();
+		$this->assertTrue( $steps['login']['success'] );
+		$this->assertFalse( $steps['list']['success'] );
+		$this->assertSame( 'missing_scope', $steps['list']['details'] );
+		$this->assertStringContainsString( 'files.metadata.read', $steps['list']['hint'] );
+
+		// the app has not the permission: its token is valid.
+		$this->client->status = 401;
+		$steps                = $this->run_test();
+		$this->assertTrue( $steps['login']['success'] );
+		$this->assertFalse( $steps['list']['success'] );
+
+		// the token is not valid anymore.
+		$this->client->error = 'expired_access_token';
+		$steps               = $this->run_test();
+		$this->assertTrue( $steps['connect']['success'] );
+		$this->assertFalse( $steps['login']['success'] );
+		$this->assertTrue( $steps['list']['skipped'] );
+
+		// DropBox is not reachable.
+		$this->client->status = 0;
+		$steps                = $this->run_test();
+		$this->assertFalse( $steps['connect']['success'] );
+	}
+
+	/**
+	 * Test the connection test without the permission to upload: the smallest existing file is downloaded.
+	 *
+	 * @return void
+	 */
+	public function test_connection_test_reads_existing_file(): void {
+		$this->client->failing = array( 'upload' );
+		$this->client->entries = array(
+			array(
+				'.tag' => 'folder',
+				'name' => 'Folder',
+			),
+			array(
+				'.tag' => 'file',
+				'name' => 'large.jpg',
+				'size' => 5000,
+			),
+			array(
+				'.tag' => 'file',
+				'name' => 'empty.txt',
+				'size' => 0,
+			),
+			array(
+				'.tag' => 'file',
+				'name' => 'small.jpg',
+				'size' => 50,
+			),
+		);
+
+		$steps = $this->run_test();
+
+		$this->assertTrue( $steps['download']['success'] );
+		$this->assertStringContainsString( 'small.jpg', $steps['download']['message'] );
+		$this->assertSame( 'warning', Connection_Test::get_instance()->get_report( array_values( $steps ) )['state'] );
+	}
+
+	/**
+	 * Test the check of the storage space.
+	 *
+	 * @return void
+	 */
+	public function test_connection_test_checks_space(): void {
+		$steps = $this->run_test();
+		$this->assertStringContainsString( '1 GB', $steps['space']['message'] );
+		$this->assertArrayNotHasKey( 'warning', $steps['space'] );
+
+		// there is not much space left.
+		$this->client->used = 2 * GB_IN_BYTES - 5 * MB_IN_BYTES;
+		$steps              = $this->run_test();
+		$this->assertTrue( $steps['space']['warning'] );
+		$this->assertSame( 'warning', Connection_Test::get_instance()->get_report( array_values( $steps ) )['state'] );
+
+		// the app is not allowed to read it: this is no problem.
+		$this->client->failing = array( 'users/get_space_usage' );
+		$steps                 = $this->run_test();
+		$this->assertArrayNotHasKey( 'space', $steps );
+		$this->assertSame( 'success', Connection_Test::get_instance()->get_report( array_values( $steps ) )['state'] );
+	}
+
+	/**
 	 * Test the connection test in a folder: all steps are run in this folder.
 	 *
 	 * @return void
@@ -174,16 +346,20 @@ class DropboxConnectionTest extends externalFilesTests {
 		$this->assertTrue( DropBox::get_instance()->supports_connection_test() );
 		DropBox::get_instance()->set_connection_test_directory( 'DropBox/Photos/' );
 
-		$steps = DropBox::get_instance()->run_connection_test();
+		$steps = $this->run_test();
 
 		foreach ( $steps as $step ) {
 			$this->assertTrue( $step['success'], $step['title'] . ': ' . $step['message'] );
 		}
-		$this->assertCount( 4, $this->client->calls );
+		$this->assertSame( array( 'connect', 'login', 'list', 'upload', 'download', 'public', 'delete', 'space' ), array_keys( $steps ) );
+
+		// the folder is only requested once.
+		$this->assertCount( 6, $this->client->calls );
 		$this->assertEquals( 'listFolder /Photos/', $this->client->calls[0] );
 		$this->assertStringStartsWith( 'upload /Photos/efml-connection-test-', $this->client->calls[1] );
-		$this->assertStringStartsWith( 'createSharedLinkWithSettings /Photos/efml-connection-test-', $this->client->calls[2] );
-		$this->assertStringStartsWith( 'delete /Photos/efml-connection-test-', $this->client->calls[3] );
+		$this->assertStringStartsWith( 'download /Photos/efml-connection-test-', $this->client->calls[2] );
+		$this->assertStringStartsWith( 'createSharedLinkWithSettings /Photos/efml-connection-test-', $this->client->calls[3] );
+		$this->assertStringStartsWith( 'delete /Photos/efml-connection-test-', $this->client->calls[4] );
 		$this->assertEmpty( $this->client->files );
 	}
 
@@ -209,12 +385,12 @@ class DropboxConnectionTest extends externalFilesTests {
 	public function test_connection_test_without_public_link(): void {
 		$this->client->failing = array( 'createSharedLinkWithSettings' );
 
-		$steps = DropBox::get_instance()->run_connection_test();
+		$steps = $this->run_test();
 
-		$this->assertTrue( $steps[1]['success'] );
-		$this->assertFalse( $steps[2]['success'] );
-		$this->assertStringContainsString( 'Prevent direct access at the source', $steps[2]['message'] );
-		$this->assertTrue( $steps[3]['success'] );
+		$this->assertTrue( $steps['upload']['success'] );
+		$this->assertFalse( $steps['public']['success'] );
+		$this->assertStringContainsString( 'Prevent direct access at the source', $steps['public']['message'] );
+		$this->assertTrue( $steps['delete']['success'] );
 	}
 
 	/**
@@ -224,15 +400,15 @@ class DropboxConnectionTest extends externalFilesTests {
 	 */
 	public function test_connection_test_with_errors(): void {
 		$this->client->failing = array( 'upload' );
-		$steps                 = DropBox::get_instance()->run_connection_test();
-		$this->assertFalse( $steps[1]['success'] );
-		$this->assertTrue( $steps[2]['skipped'] );
-		$this->assertTrue( $steps[3]['skipped'] );
+		$steps                 = $this->run_test();
+		$this->assertFalse( $steps['upload']['success'] );
+		$this->assertTrue( $steps['public']['skipped'] );
+		$this->assertTrue( $steps['delete']['skipped'] );
 
 		$this->client->failing = array( 'delete' );
-		$steps                 = DropBox::get_instance()->run_connection_test();
-		$this->assertFalse( $steps[3]['success'] );
-		$this->assertStringContainsString( 'manually', $steps[3]['message'] );
+		$steps                 = $this->run_test();
+		$this->assertFalse( $steps['delete']['success'] );
+		$this->assertStringContainsString( 'manually', $steps['delete']['message'] );
 	}
 
 	/**
@@ -242,8 +418,8 @@ class DropboxConnectionTest extends externalFilesTests {
 	 */
 	public function test_connection_test_without_client(): void {
 		$this->client = null;
-		$steps        = DropBox::get_instance()->run_connection_test();
-		$this->assertFalse( $steps[0]['success'] );
-		$this->assertStringContainsString( 'not connected', $steps[0]['message'] );
+		$steps        = $this->run_test();
+		$this->assertFalse( $steps['login']['success'] );
+		$this->assertStringContainsString( 'not connected', $steps['login']['message'] );
 	}
 }

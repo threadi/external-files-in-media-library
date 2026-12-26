@@ -14,6 +14,8 @@
 - Added widget in the dashboard: what has to be done, what is running, the next synchronizations and the amount of external files
 - Added preview of manual synchronizations: shows how many files would be added, updated, removed or could not be processed, you choose which changes are made (could be disabled in the settings, per role and by each user)
 - Added option for synchronizations how changed files are handled, globally and for each external source: overwrite the existing file, keep it, keep it and log the change or keep it until the change is confirmed
+- Added detailed report of the connection test: shows whether files could be imported and exported, what does not work and what you can do. It also checks the login, the download of files and the free storage space (if the service tells it), and supports SFTP
+- Added connection test in the list of your external sources, at external sources which could not be loaded, in the preview of synchronizations and in the dashboard widget
 - Added filter in the media library for external files, which are not available on their external source, if there are any
 - Added new hooks and PHP Unit tests
 
@@ -31,6 +33,7 @@
 
 - Fixed missing update of locally saved files (e.g. from Dropbox, SFTP and local directories) during the synchronization, if they have been changed on their external source
 - Fixed timeout of manual synchronizations with many or large files, if "Synchronize without background processing" is enabled: the dialog continues them with several requests
+- Fixed missing connection test for WebDAV
 - Fixed width of dialogs on small screens
 - Fixed start of an import without any URL in the import dialog
 - Fixed label of the login field and missing name of the help link in the import dialog

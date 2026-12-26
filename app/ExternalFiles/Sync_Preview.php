@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 use easyDirectoryListingForWordPress\Directory_Listings;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Changed_Files;
+use ExternalFilesInMediaLibrary\Plugin\Connection_Test;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
@@ -883,7 +884,17 @@ class Sync_Preview extends Tools_Base {
 
 		// show an error, if no file could be listed.
 		if ( ! $preview['complete'] && 0 === $preview['listed'] ) {
-			return $this->get_message_dialog( __( 'The files of the external source could not be listed. Please check its connection.', 'external-files-in-media-library' ) )['detail'];
+			$dialog = $this->get_message_dialog( __( 'The files of the external source could not be listed. Please check its connection.', 'external-files-in-media-library' ) )['detail'];
+
+			// offer the connection test.
+			if ( Connection_Test::get_instance()->is_available_for_source( $term_id ) ) {
+				$dialog['buttons'][] = array(
+					'action'  => 'efml_connection_test( "' . esc_js( $listing_obj->get_name() ) . '", {}, ' . $term_id . ', "" );',
+					'variant' => 'secondary',
+					'text'    => __( 'Check connection', 'external-files-in-media-library' ),
+				);
+			}
+			return $dialog;
 		}
 
 		// the changes with their texts.

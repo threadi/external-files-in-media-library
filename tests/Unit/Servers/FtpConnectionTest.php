@@ -40,18 +40,23 @@ class FtpConnectionTest extends externalFilesTests {
 	 *
 	 * @param string $password The password, if it should differ.
 	 *
-	 * @return array<int,array<string,mixed>>
+	 * @param string $file     The name of a file, which should exist in the directory.
+	 *
+	 * @return array<string,array<string,mixed>> The steps with their names as key.
 	 */
-	private function run_test( string $password = '' ): array {
+	protected function run_test( string $password = '', string $file = '' ): array {
 		$server    = TestServers::get( $this->server_name, $this );
 		$directory = TestServers::create_directory( $server );
+		if ( '' !== $file ) {
+			file_put_contents( trailingslashit( $server['root'] ) . trim( $directory, '/' ) . '/' . $file, 'content' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
 
 		$service = \ExternalFilesInMediaLibrary\Services\Ftp::get_instance();
 		$service->set_fields( TestServers::get_fields( $server, $password ) );
 		$service->set_connection_test_directory( TestServers::get_url( $server, $directory ) );
 
 		// PHP reports failed FTP commands as warnings, which are expected in some tests.
-		return @$service->run_connection_test(); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		return array_column( @$service->run_connection_test(), null, 'name' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 	}
 
 	/**
@@ -62,11 +67,11 @@ class FtpConnectionTest extends externalFilesTests {
 	public function test_connection_test(): void {
 		$steps = $this->run_test();
 
-		$this->assertCount( 4, $steps );
-		$this->assertTrue( $steps[0]['success'], $steps[0]['message'] );
-		$this->assertTrue( $steps[1]['success'], $steps[1]['message'] );
-		$this->assertTrue( $steps[2]['skipped'] );
-		$this->assertTrue( $steps[3]['success'], $steps[3]['message'] );
+		$this->assertSame( array( 'connect', 'login', 'list', 'upload', 'download', 'public', 'delete' ), array_keys( $steps ) );
+		foreach ( $steps as $name => $step ) {
+			$this->assertSame( 'public' !== $name, $step['success'], $step['message'] );
+		}
+		$this->assertTrue( $steps['public']['skipped'] );
 
 		// the test file has been deleted on the server.
 		$server = TestServers::get( $this->server_name, $this );
@@ -81,8 +86,44 @@ class FtpConnectionTest extends externalFilesTests {
 	public function test_connection_test_with_wrong_password(): void {
 		$steps = $this->run_test( 'wrong-password' );
 
-		$this->assertFalse( $steps[0]['success'] );
-		$this->assertStringContainsString( 'connection to the FTP server failed', $steps[0]['message'] );
-		$this->assertTrue( $steps[1]['skipped'] );
+		// the server is reachable, only the login failed.
+		$this->assertTrue( $steps['connect']['success'], $steps['connect']['message'] );
+		$this->assertFalse( $steps['login']['success'] );
+		$this->assertStringContainsString( 'does not accept', $steps['login']['message'] );
+		$this->assertNotEmpty( $steps['login']['hint'] );
+		$this->assertTrue( $steps['list']['skipped'] );
+		$this->assertTrue( $steps['upload']['skipped'] );
+
+		// the details do not contain the credentials.
+		$server = TestServers::get( $this->server_name, $this );
+		$this->assertStringContainsString( '***', $steps['login']['details'] );
+		$this->assertStringNotContainsString( TestServers::get_fields( $server )['login']['value'], $steps['login']['details'] );
+	}
+
+	/**
+	 * Test the connection test with a server, which is not reachable, and without credentials.
+	 *
+	 * @return void
+	 */
+	public function test_connection_test_without_server(): void {
+		$server  = TestServers::get( $this->server_name, $this );
+		$service = \ExternalFilesInMediaLibrary\Services\Ftp::get_instance();
+
+		// nothing listens on this port.
+		$service->set_fields( TestServers::get_fields( $server ) );
+		$service->set_connection_test_directory( $this->server_name . '://127.0.0.1:9/' );
+		$steps = array_column( @$service->run_connection_test(), null, 'name' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$this->assertFalse( $steps['connect']['success'] );
+		$this->assertStringContainsString( 'could not be reached', $steps['connect']['message'] );
+		$this->assertArrayNotHasKey( 'login', $steps );
+
+		// the password is missing.
+		$fields                      = TestServers::get_fields( $server );
+		$fields['password']['value'] = '';
+		$service->set_fields( $fields );
+		$service->set_connection_test_directory( TestServers::get_url( $server ) );
+		$steps = array_column( $service->run_connection_test(), null, 'name' );
+		$this->assertFalse( $steps['login']['success'] );
+		$this->assertStringContainsString( 'missing', $steps['login']['message'] );
 	}
 }

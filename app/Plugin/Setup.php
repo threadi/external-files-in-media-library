@@ -2808,14 +2808,14 @@ class Setup {
 			$test_obj->set_connection_test_directory( ! empty( $term_data['directory'] ) && is_string( $term_data['directory'] ) ? $term_data['directory'] : '' );
 
 			// run the test.
-			$result = Connection_Test::get_instance()->get_steps_list( $test_obj->run_connection_test() );
+			$report = Connection_Test::get_instance()->get_report( $test_obj->run_connection_test() );
 		} finally {
 			// remove the credentials from the service object.
 			$test_obj->set_fields( array() );
 		}
 
 		// add the result.
-		$this->add_process_message( ( $result['success'] ? __( 'The connection test was successful.', 'external-files-in-media-library' ) : __( 'The connection test failed. Check the steps for details:', 'external-files-in-media-library' ) ) . $result['html'], $result['success'] );
+		$this->add_process_message( esc_html( $report['title'] ) . $report['html'], 'success' === $report['state'] );
 	}
 
 	/**

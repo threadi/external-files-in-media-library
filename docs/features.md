@@ -34,6 +34,17 @@ Save a directory as external source and let new, changed and deleted files be sy
 * Disable the preview for all in the settings → "Synchronization" → "Show preview", for single roles in the "Permissions for tools" or only for yourself with "Disable preview" in the dialog. "Enable preview" in the same dialog shows it again.
 * Documentation: [Directories](import/directories.md)
 
+### … check why a connection does not work
+
+The connection test checks an external source step by step and shows in plain words whether you can import and export files, what does not work and what you can do.
+
+* In the backend: Media → "Your external sources", action "Check connection". It is also offered, if an external source could not be loaded, in the preview of synchronizations and in the dashboard widget. In an opened external source, "Run connection test" checks the opened directory.
+* It checks whether the server is reachable, the access data are valid, the directory is readable, a file could be uploaded, downloaded and deleted, exported files are public available and enough storage space is left.
+* A small text file is uploaded and deleted again. If this is not possible, a small existing file is downloaded instead, so the import is checked nevertheless.
+* A connection, which is only allowed to read, is fine for imports: the test shows this as restriction, not as error.
+* Available for local directories, FTP, SFTP (only import), Dropbox and the extensions for S3, Google Cloud Storage, Google Drive and WebDAV. The storage space is only checked, if the service tells it: Dropbox, Google Drive, local directories and some WebDAV servers (e.g. Nextcloud).
+* "Technical details" contains a text without access data for the support.
+
 ### … share external sources with other users
 
 Administrators can share single external sources with roles and users, e.g. the Dropbox folder with the press images with all editors. These users can open the external source and import files from it, also in the media dialog of the editors. Synchronization, export, renaming, deleting and saving an own copy are reserved for its owner and administrators.
