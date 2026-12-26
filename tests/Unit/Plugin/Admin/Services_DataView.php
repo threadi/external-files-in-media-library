@@ -134,4 +134,20 @@ class Services_DataView extends externalFilesTests {
 		// the other user is unchanged.
 		$this->assertSame( $modified, get_user_meta( $without_settings, $meta_key, true )['_modified'] );
 	}
+
+	/**
+	 * Test the title with the main actions: they are in one element, so each line of them starts at the same position.
+	 *
+	 * @return void
+	 */
+	public function test_header(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		\ExternalFilesInMediaLibrary\Plugin\Admin\Services_DataView::get_instance()->render();
+		$html = (string) ob_get_clean();
+		$this->assertSame( 1, preg_match( '#<div class="efml-page-header">(.*?)</div>#s', $html, $matches ) );
+		$this->assertStringContainsString( '<h1 class="wp-heading-inline">', $matches[1] );
+		$this->assertSame( substr_count( $html, 'page-title-action' ), substr_count( $matches[1], 'page-title-action' ) );
+		$this->assertGreaterThan( 1, substr_count( $matches[1], 'page-title-action' ) );
+	}
 }

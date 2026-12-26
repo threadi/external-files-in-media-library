@@ -91,7 +91,7 @@ class Dashboard {
 	/**
 	 * Initialize this object.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -102,7 +102,7 @@ class Dashboard {
 	/**
 	 * Add the widget to the dashboard, if there is something to show for the actual user.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -122,7 +122,7 @@ class Dashboard {
 		 * By default, it is shown if the export or a synchronization is enabled, if something is running, if there is a
 		 * problem or if there are no external files yet (for administrators, with the link to the quickstart).
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool $show True to show it.
 		 */
 		if ( ! apply_filters( 'efml_show_dashboard_widget', $show ) ) {
@@ -339,7 +339,7 @@ class Dashboard {
 		 *
 		 * Do not request external sources here, as this would slow down the dashboard.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param array<int,array{text: string, url: string, label: string}> $problems List of problems: the text (simple HTML is allowed), the URL to solve it (could be empty) and the label of its link.
 		 */
 		$filtered = apply_filters( 'efml_dashboard_problems', $problems );
@@ -470,7 +470,7 @@ class Dashboard {
 	/**
 	 * Show the widget.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */

@@ -775,7 +775,7 @@ class Service_Base extends Directory_Listing_Base {
 	 *
 	 * Services could override this to name their own settings.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $name The problem: "connect", "login", "access" (connection, login or directory), "list", "upload", "download", "delete" or "space".
 	 *
@@ -798,7 +798,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Return whether files could be exported with the actual connection, so the connection test could upload a file.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return bool
 	 */
@@ -809,7 +809,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Check whether the storage is reachable, without regard to the credentials.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null The message for this step or null, if the service could not check this separately.
 	 * @throws Exception If the step failed (its message is shown).
@@ -821,7 +821,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Check whether the credentials are valid.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null The message for this step or null, if the service could not check this separately.
 	 * @throws Exception If the step failed (its message is shown).
@@ -833,7 +833,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Download the uploaded test file and return its content.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $url       The URL of the uploaded file.
 	 * @param string $file_name The name of the test file.
@@ -848,7 +848,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Download a small existing file of the directory. Used, if no test file could be uploaded.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null The name of the file or null, if there is no file to check this.
 	 * @throws Exception If the step failed (its message is shown).
@@ -860,7 +860,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Return the free storage space in bytes.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return int|null Null, if the service does not tell it.
 	 */
@@ -871,7 +871,7 @@ class Service_Base extends Directory_Listing_Base {
 	/**
 	 * Return the name of the smallest file, which is usable to check the download.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<string,int> $files The sizes of the files with their names as key.
 	 *

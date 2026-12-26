@@ -33,7 +33,7 @@ use WP_User;
  * This is independent of the sharing of external sources (see Source_Sharing): that defines who could use an external
  * source in the backend.
  *
- * @since 6.3.0 Available since 6.3.0.
+ * @since 7.0.0 Available since 7.0.0.
  */
 class Access_Rules extends Tools_Base {
 	/**
@@ -545,7 +545,7 @@ class Access_Rules extends Tools_Base {
 		 * Each rule has a mode ("public", "users" or "selected"), a list of roles and a list of user IDs. A user must
 		 * match all rules. Use the hook "efml_file_access_allowed" to check other conditions.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param array{origin: string, rules: array<int,array{mode: string, roles: array<int,string>, users: array<int,int>}>} $result The rules and their origin ("file", "source" or "global").
 		 * @param int  $attachment_id The attachment ID.
 		 * @param bool $ignore_own    True, if the own rule of the file is ignored.
@@ -600,7 +600,7 @@ class Access_Rules extends Tools_Base {
 		 * Could be used for own conditions, e.g. an active membership. This is only used for files with a rule: public
 		 * files are not checked.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool $allowed       True if the user is allowed to load it.
 		 * @param int  $attachment_id The attachment ID.
 		 * @param int  $user_id       The ID of the user (0 for visitors, who are not logged in).

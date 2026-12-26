@@ -161,7 +161,7 @@ class Private_Files {
 	 * window) and the remaining seconds of the actual time window (which could be used for caching).
 	 *
 	 * @param int   $now               The timestamp.
-	 * @param ?File $external_file_obj The external file object (since 6.3.0).
+	 * @param ?File $external_file_obj The external file object (since 7.0.0).
 	 *
 	 * @return array{start: int, expires: int, max_age: int}
 	 */
@@ -265,7 +265,7 @@ class Private_Files {
 	 * at least one more time window.
 	 *
 	 * @param string $url               The signed URL.
-	 * @param ?File  $external_file_obj The external file object (since 6.3.0).
+	 * @param ?File  $external_file_obj The external file object (since 7.0.0).
 	 *
 	 * @return void
 	 */

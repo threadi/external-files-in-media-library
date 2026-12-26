@@ -582,7 +582,7 @@ class Real_Import extends Extension_Base {
 		/**
 		 * Run additional tasks to save an external file as local file.
 		 *
-		 * For exported files, which have been restored (since 6.3.0), it runs after the
+		 * For exported files, which have been restored (since 7.0.0), it runs after the
 		 * connection to the external source has been removed.
 		 *
 		 * @since 5.0.0 Available since 5.0.0.

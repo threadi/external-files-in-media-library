@@ -12,6 +12,13 @@ jQuery(document).ready(function($) {
       review_button.href = efmlJsVars.review_url;
       review_button.innerHTML = efmlJsVars.title_rate_us;
       review_button.target = '_blank';
+
+      // show it behind the main actions, if the page has its own header for them.
+      let header = this.closest( '.efml-page-header' );
+      if ( header ) {
+        header.append( review_button );
+        return;
+      }
       this.after( review_button );
     });
 

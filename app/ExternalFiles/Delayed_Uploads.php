@@ -168,7 +168,7 @@ class Delayed_Uploads {
 	 * Let the given upload wait for its metadata, which other plugins could create in a later request: it is exported as
 	 * soon as they are created, otherwise without them after some minutes.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -189,7 +189,7 @@ class Delayed_Uploads {
 	/**
 	 * Return whether the given upload waits for its metadata.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -202,7 +202,7 @@ class Delayed_Uploads {
 	/**
 	 * End the waiting of the given upload for its metadata, as they are created now: it is handled like a new upload.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *

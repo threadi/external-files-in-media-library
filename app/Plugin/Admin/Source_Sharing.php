@@ -28,7 +28,7 @@ use WP_User;
  * administrators: these actions check Directory_Listing::is_source_allowed_for_current_user(), which does not know
  * the sharing. Only the places, where an external source is just used, check is_source_usable_for_current_user().
  *
- * @since 6.3.0 Available since 6.3.0.
+ * @since 7.0.0 Available since 7.0.0.
  */
 class Source_Sharing {
 	/**
@@ -320,7 +320,7 @@ class Source_Sharing {
 		/**
 		 * Filter whether a URL belongs to an external source of another user, so its credentials could be used for it.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool   $result True if it belongs to the external source.
 		 * @param string $url The URL.
 		 * @param int    $term_id The ID of the external source.

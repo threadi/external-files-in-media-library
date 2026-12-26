@@ -2364,7 +2364,7 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Check whether DropBox is reachable.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the step failed.
@@ -2391,7 +2391,7 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Check whether DropBox accepts our token.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the step failed.
@@ -2500,7 +2500,7 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Download the test file from DropBox.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $url       The URL of the uploaded file.
 	 * @param string $file_name The name of the test file.
@@ -2515,7 +2515,7 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Download a small existing file from DropBox.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the step failed.
@@ -2558,7 +2558,7 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Return the free space in DropBox. It is unknown, if the app is not allowed to read the information of the account.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return int|null
 	 */
@@ -2577,7 +2577,7 @@ class DropBox extends Service_Base implements Service {
 	/**
 	 * Return what the user could do to solve a problem, which the connection test has found.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $name The problem.
 	 *

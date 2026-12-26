@@ -5,17 +5,18 @@
  * @package external-files-in-media-library
  */
 
-namespace ExternalFilesInMediaLibrary\ThirdParty;
+namespace ExternalFilesInMediaLibrary\ThirdParty\PageBuilder;
 
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use WP_Post;
 
 /**
  * Object to handle support for this plugin.
  */
-class BlockEditor extends ThirdParty_Base implements ThirdParty {
+class BlockEditor extends Page_Builder_Base {
 
 	/**
 	 * Instance of actual object.
@@ -101,4 +102,47 @@ class BlockEditor extends ThirdParty_Base implements ThirdParty {
 			true
 		);
 	}
+
+	/**
+	 * Return the internal name.
+	 *
+	 * @return string
+	 */
+	public function get_name(): string {
+		return 'block-editor';
+	}
+
+	/**
+	 * Return the label.
+	 *
+	 * @return string
+	 */
+	public function get_label(): string {
+		return __( 'Block editor', 'external-files-in-media-library' );
+	}
+
+	/**
+	 * Return the own post types of the block editor: templates, patterns and navigations.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_post_types(): array {
+		return array( 'kadence_element', 'wp_block', 'wp_global_styles', 'wp_navigation', 'wp_template', 'wp_template_part' );
+	}
+
+	/**
+	 * Return whether the given post is edited with this page builder.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return bool
+	 */
+	public function is_used_by( WP_Post $post ): bool {
+		return has_blocks( $post );
+	}
+}
+
+// keep the name of this class before version 7.0.0 for other plugins.
+if ( ! class_exists( 'ExternalFilesInMediaLibrary\ThirdParty\BlockEditor', false ) ) {
+	class_alias( BlockEditor::class, 'ExternalFilesInMediaLibrary\ThirdParty\BlockEditor' );
 }

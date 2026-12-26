@@ -5,7 +5,7 @@
  * @package external-files-in-media-library
  */
 
-namespace ExternalFilesInMediaLibrary\ThirdParty;
+namespace ExternalFilesInMediaLibrary\ThirdParty\PageBuilder;
 
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
@@ -14,11 +14,12 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocol_Base;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Request;
+use WP_Post;
 
 /**
  * Object to handle support for this plugin.
  */
-class Brizy extends ThirdParty_Base implements ThirdParty {
+class Brizy extends Page_Builder_Base {
 	/**
 	 * Instance of actual object.
 	 *
@@ -162,4 +163,76 @@ class Brizy extends ThirdParty_Base implements ThirdParty {
 		}
 		$this->tmp_files = array();
 	}
+
+	/**
+	 * Return the names of the URL parameters, with which this page builder shows its editor in the frontend.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_editor_parameters(): array {
+		return array( 'brizy-edit', 'brizy-edit-iframe', 'is-editor-iframe' );
+	}
+
+	/**
+	 * Return the label.
+	 *
+	 * @return string
+	 */
+	public function get_label(): string {
+		return 'Brizy';
+	}
+
+	/**
+	 * Return the keys of the post meta with the contents of this page builder.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_meta_keys(): array {
+		return array( 'brizy', 'brizy-compiled-sections' );
+	}
+
+	/**
+	 * Return the own post types of this page builder, e.g. for templates.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_post_types(): array {
+		return array( 'brizy-global-block', 'brizy-layout', 'brizy-saved-block', 'brizy_templates', 'editor-popup', 'editor-story', 'editor-template' );
+	}
+
+	/**
+	 * Return whether the given post is edited with this page builder.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return bool
+	 */
+	public function is_used_by( WP_Post $post ): bool {
+		return ! empty( get_post_meta( $post->ID, 'brizy_enabled', true ) );
+	}
+
+	/**
+	 * Return the given value of this page builder as readable text, if it is encoded.
+	 *
+	 * @param string $value The value, as it is saved in the database.
+	 * @param string $key   The key of the post meta, the name of the option or "post_content".
+	 *
+	 * @return string
+	 */
+	public function decode( string $value, string $key ): string {
+		// Brizy saves its data as base64 inside of a serialized array or JSON.
+		return (string) preg_replace_callback(
+			'#[A-Za-z0-9+/]{40,}={0,2}#',
+			static function ( array $matches ): string {
+				$decoded = base64_decode( $matches[0], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+				return is_string( $decoded ) && 1 === preg_match( '//u', $decoded ) ? $decoded : $matches[0];
+			},
+			$value
+		);
+	}
+}
+
+// keep the name of this class before version 7.0.0 for other plugins.
+if ( ! class_exists( 'ExternalFilesInMediaLibrary\ThirdParty\Brizy', false ) ) {
+	class_alias( Brizy::class, 'ExternalFilesInMediaLibrary\ThirdParty\Brizy' );
 }

@@ -78,7 +78,7 @@ class New_Uploads {
 	/**
 	 * Initialize this object (only with enabled export).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -91,7 +91,7 @@ class New_Uploads {
 	 * Forget a file: it is no new upload, but an external file, which has been saved locally (its path is saved like for
 	 * a new file). Without this it would be exported later, if it is imported as real file.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -104,7 +104,7 @@ class New_Uploads {
 	/**
 	 * Remember a file, which has been added to the media library.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -120,7 +120,7 @@ class New_Uploads {
 	/**
 	 * Mark a file of this request as checked for its export: it does not have to wait for its metadata.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -135,7 +135,7 @@ class New_Uploads {
 	/**
 	 * Delete the local files of the given exported file at the end of the request, if it has been added in this request.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int                 $attachment_id The attachment ID.
 	 * @param array<string,mixed> $metadata      The metadata with the local sizes.
@@ -155,7 +155,7 @@ class New_Uploads {
 		 * Filter whether the local files of an upload, which has been exported right away, are deleted at the end of the
 		 * request, so other plugins could still work with them.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool $later         False to delete them right after the export.
 		 * @param int  $attachment_id The attachment ID.
 		 */
@@ -186,7 +186,7 @@ class New_Uploads {
 	/**
 	 * Return whether the local files of the given exported file are deleted at the end of the request.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -216,7 +216,7 @@ class New_Uploads {
 	 * Return the absolute path of the local file of the given exported file, as long as it is kept in this request, or
 	 * an empty string.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -237,7 +237,7 @@ class New_Uploads {
 	/**
 	 * Delete the local files and let files without metadata wait for them (at the end of the request).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */

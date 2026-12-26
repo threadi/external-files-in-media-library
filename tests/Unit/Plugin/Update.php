@@ -180,7 +180,7 @@ class Update extends externalFilesTests {
 	}
 
 	/**
-	 * Test the update to 6.3.0: the export of external sources as JSON is still shown, a choice of the user is kept.
+	 * Test the update to 7.0.0: the export of external sources as JSON is still shown, a choice of the user is kept.
 	 *
 	 * @return void
 	 */
@@ -188,12 +188,12 @@ class Update extends externalFilesTests {
 		$option = \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::OPTION_ACTIONS;
 		delete_option( $option );
 		update_option( 'efmlVersion', '6.2.0' );
-		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '6.3.0' );
+		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '7.0.0' );
 		$this->assertSame( array( 'export' => 1 ), get_option( $option ) );
 
 		update_option( $option, array() );
 		update_option( 'efmlVersion', '6.2.0' );
-		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '6.3.0' );
+		\ExternalFilesInMediaLibrary\Plugin\Update::get_instance()->run( '7.0.0' );
 		$this->assertSame( array(), get_option( $option ) );
 	}
 

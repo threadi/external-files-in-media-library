@@ -107,6 +107,7 @@ collect() {
     blocks/build \
     js/commands \
     js/services \
+    js/content-files \
     vendor/autoload.php vendor/composer \
     "${vendor_list[@]}" \
     "$DIST/"

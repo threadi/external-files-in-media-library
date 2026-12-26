@@ -432,6 +432,11 @@ class Uninstall {
 		// remove the index of the URLs of external files.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Url_Index::get_instance()->uninstall();
 
+		// remove the data of the files in contents. Their original URLs are used again.
+		\ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan::get_instance()->uninstall();
+		\ExternalFilesInMediaLibrary\ExternalFiles\Content_Css::get_instance()->uninstall();
+		\ExternalFilesInMediaLibrary\ExternalFiles\Content_Index::get_instance()->uninstall();
+
 		// remove the names of former external files in the proxy.
 		\ExternalFilesInMediaLibrary\ExternalFiles\Former_Proxy_Urls::get_instance()->uninstall();
 

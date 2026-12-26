@@ -22,7 +22,7 @@ use WP_Term;
  *
  * The rules itself are handled by Access_Rules.
  *
- * @since 6.3.0 Available since 6.3.0.
+ * @since 7.0.0 Available since 7.0.0.
  */
 class Access_Dialog {
 	/**

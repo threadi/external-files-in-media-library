@@ -24,7 +24,7 @@ use WP_HTML_Tag_Processor;
 /**
  * Object to show the services as DataView.
  *
- * @since 6.3.0 Available since 6.3.0.
+ * @since 7.0.0 Available since 7.0.0.
  */
 class Services_DataView {
 	/**
@@ -133,14 +133,16 @@ class Services_DataView {
 	public function render(): void {
 		?>
 		<div class="wrap">
-			<h1 class="wp-heading-inline"><?php echo esc_html__( 'Add External Files', 'external-files-in-media-library' ); ?></h1>
-			<?php
-			foreach ( $this->get_actions() as $label => $url ) {
-				?>
-				<a class="page-title-action" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+			<div class="efml-page-header">
+				<h1 class="wp-heading-inline"><?php echo esc_html__( 'Add External Files', 'external-files-in-media-library' ); ?></h1>
 				<?php
-			}
-			?>
+				foreach ( $this->get_actions() as $label => $url ) {
+					?>
+					<a class="page-title-action" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+					<?php
+				}
+				?>
+			</div>
 			<hr class="wp-header-end">
 			<div id="efml-services"></div>
 			<p class="efml-services-hint">
@@ -176,6 +178,11 @@ class Services_DataView {
 		// add the setup.
 		if ( Setup::get_instance()->is_allowed() ) {
 			$actions[ __( 'Quickstart', 'external-files-in-media-library' ) ] = Setup::get_instance()->get_url();
+		}
+
+		// add the files in contents.
+		if ( Content_DataView::get_instance()->is_available() ) {
+			$actions[ __( 'Find files in contents', 'external-files-in-media-library' ) ] = Content_DataView::get_instance()->get_url();
 		}
 
 		// add the list of the external sources.

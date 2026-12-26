@@ -951,7 +951,7 @@ class Protocol_Base {
 	 * This is independent of the change of their hosting: e.g. files, which must always be saved locally, could not be
 	 * switched to external hosting, but they could be used as real files.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return bool
 	 */

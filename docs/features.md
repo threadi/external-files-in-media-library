@@ -18,6 +18,13 @@ Alternative text, caption and description are taken from the source, if it has t
 * Documentation: [Quick start](quickstart.md), [protocols](protocols.md), [import of single files and directories](import/directories.md)
 * In the media dialog of the editors: the tabs "Insert from URL" and "From external source", see [media dialog](media-dialog.md)
 
+### … find external files in my contents and deliver them via my website
+
+Images and other files, which are embedded in your contents by their URL, are loaded directly from the other server by the browsers of your visitors. The plugin finds them in posts, pages, templates, widgets and the data of more than 20 page builders. You decide for each file, whether it should be delivered via your media library. Your contents are never changed, only the URLs in their output.
+
+* In the backend: Media → "Add External Files" → "Find files in contents" (since WordPress 7.0) or via the quickstart
+* Documentation: [Files in your contents](content-files.md)
+
 ### … synchronize directories automatically
 
 Save a directory as external source and let new, changed and deleted files be synchronized at an interval you choose. Large directories with thousands of files are imported in the background. Optionally, the files of subdirectories are synchronized too. As long as the synchronization of an external source runs, it is not started again (e.g. by its interval or by "Now"): the running synchronization is completed.
@@ -27,7 +34,7 @@ Save a directory as external source and let new, changed and deleted files be sy
 **Preview:** If you synchronize an external source manually, you see before what would happen: how many files would be added, updated and removed, which files cannot be processed (e.g. as their file type is not allowed) and how many remain unchanged. Choose which of these changes are made. Unchanged files are not loaded again.
 
 * The preview only reads the list of files, it loads and changes nothing. Problems during the download of a file are therefore only visible afterwards.
-* A file is changed, if its size or its modification time differs from the last synchronization. For files, which have been synchronized before version 6.3.0, the first preview is an estimate.
+* A file is changed, if its size or its modification time differs from the last synchronization. For files, which have been synchronized before version 7.0.0, the first preview is an estimate.
 * Files are only removed, if "Delete unused files" is enabled in the settings, and only those you have seen in the preview.
 * The preview is available for services, which provide a list of their files: FTP, SFTP, DropBox and the extensions for S3, Google Cloud Storage, Google Drive and WebDAV. For all others you only confirm the synchronization.
 * The scheduled synchronization, WP CLI and the abilities make all changes without preview, also those you have deselected before.

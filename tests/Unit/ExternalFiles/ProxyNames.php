@@ -285,7 +285,7 @@ class ProxyNames extends externalFilesTests {
 
 		// the rewrite rules are created again.
 		update_option( 'rewrite_rules', array( 'old' => 'rule' ) );
-		$method = new \ReflectionMethod( Update::class, 'version630' );
+		$method = new \ReflectionMethod( Update::class, 'version700' );
 		$method->invoke( $update );
 		$this->assertFalse( get_option( 'rewrite_rules' ) );
 	}

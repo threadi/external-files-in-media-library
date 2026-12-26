@@ -55,7 +55,7 @@ class Proxy {
 	 * Name of the post meta, which marks files with an own directory in their URL of the proxy (e.g.
 	 * "/emlproxy/4711/image.jpg"), as another file uses the same name.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const DIRECTORY_META = 'efml_proxy_directory';
 
@@ -510,7 +510,7 @@ class Proxy {
 	 *
 	 * Files, whose name is also used by another file, have an own directory, so the name itself stays unchanged.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int    $attachment_id The attachment ID.
 	 * @param string $name          The name.
@@ -531,7 +531,7 @@ class Proxy {
 	/**
 	 * Return whether the given file has an own directory in its URL of the proxy.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -545,7 +545,7 @@ class Proxy {
 	 * Return the attachment ID (0 without directory) and the name of a request to the proxy, e.g. for
 	 * "4711/image.jpg" or "image.jpg".
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $request The requested value.
 	 *
@@ -567,7 +567,7 @@ class Proxy {
 	/**
 	 * Check the name of a file, if its external URL has been set or changed.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param mixed $meta_id  The ID of the meta entry (not used).
 	 * @param mixed $post_id  The post ID.
@@ -584,7 +584,7 @@ class Proxy {
 	/**
 	 * Check the name of a file, if its title has been changed.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param mixed $post_id     The post ID.
 	 * @param mixed $post_after  The changed post.
@@ -608,7 +608,7 @@ class Proxy {
 	 * The directory is never removed as long as the file is an external file, so its URL stays the same, even if the
 	 * other file is deleted. Files with the same external URL (e.g. translations) could share their URL.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -646,7 +646,7 @@ class Proxy {
 	/**
 	 * Use an own directory in the URL of the given file.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -675,7 +675,7 @@ class Proxy {
 	 * This is only possible for images with the attachment ID in their class (e.g. "wp-image-4711"). The contents
 	 * themselves are not changed.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param mixed $filtered_image The HTML of the image.
 	 * @param mixed $context        The context (not used).
@@ -1368,7 +1368,7 @@ class Proxy {
 	/**
 	 * Return whether files in the given directory, which has been secured by us, are publicly reachable.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $directory The absolute path of the directory with trailing slash.
 	 * @param string $url       The URL of the directory with trailing slash.

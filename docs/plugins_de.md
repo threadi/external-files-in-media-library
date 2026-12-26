@@ -218,6 +218,9 @@ personenbezogenen Daten erhebt.
 
 ## Pagebuilder
 
+Dateien, die in Pagebuildern per URL eingebunden sind, kannst du finden und über deine Mediathek ausliefern lassen, siehe
+[Dateien in deinen Inhalten](content-files_de.md) mit der Liste aller unterstützten Pagebuilder.
+
 ### Brizy
 
 Brizy erzeugt die Bilder für seine Elemente selbst. Für externe Bilder bekommt es dafür eine lokale Datei, die am Ende

@@ -40,6 +40,7 @@ Offload your media: export new uploads and existing files to AWS S3, S3-compatib
 
 And even more:
 
+✅ Find files in your contents, which are loaded directly from other servers, and deliver them via your own website – without changing your contents, also with more than 20 page builders.
 ✅ Add the files with their external dates. This allows you to get the date, helpful for SEO, for example.
 ✅ Import them as real files instead of just linking to them in your media library. This allows you to import any amount files into your project.
 ✅ Check their availability (only for HTTP connections) to ensure that the external files are actually available.

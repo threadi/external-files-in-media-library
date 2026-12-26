@@ -29,6 +29,7 @@ The goals are shown in this order:
 | Offload your media library | all services with export | enable the export, the external source as main export, folders by year and month, optionally "Prevent direct access at the source" and the export of the files already in your media library, connection test |
 | Protected downloads | all services, which could prevent direct access | like offloading, "Prevent direct access at the source" is preselected, optionally the downloads of WooCommerce |
 | Central media library for your network | none | one website as central media library for all other websites of the multisite, see below. Only shown in a multisite with at least two websites, for users who could manage the network and as long as the network uses no central media library. |
+| Find external files in your contents | none | starts the [search in your contents](content-files.md) and opens the list of the found files. Requires WordPress 7.0. |
 | Switch from another offload plugin | the service of the found bucket | take over the files of the other plugin without uploading them again, see [migration](migration.md). Only shown if such files have been found. |
 
 Large directories are imported or synchronized in the background as usual, the progress is shown in the admin bar.

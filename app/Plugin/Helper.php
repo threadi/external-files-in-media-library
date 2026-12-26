@@ -1759,7 +1759,7 @@ class Helper {
 	 *
 	 * WordPress passes them as fourth parameter to the hook "wp_check_filetype_and_ext".
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param mixed $mimes The mime types of the upload.
 	 *
@@ -1783,7 +1783,7 @@ class Helper {
 	/**
 	 * Return the mime type of the given file extension from a list of mime types in the format of WordPress.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string               $extension  The file extension (e.g. "xml").
 	 * @param array<string,string> $mime_types The mime types with their extensions as key (e.g. "jpg|jpeg|jpe").

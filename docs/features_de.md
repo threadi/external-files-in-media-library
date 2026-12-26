@@ -18,6 +18,13 @@ Alternativtext, Beschriftung und Beschreibung werden von der Quelle übernommen,
 * Dokumentation: [Schnellstart](quickstart_de.md), [Protokolle](protocols_de.md), [Import einzelner Dateien und Verzeichnisse](import/directories_de.md)
 * Im Medien-Dialog der Editoren: die Reiter „Von URL einfügen“ und „Aus externer Quelle“, siehe [Medien-Dialog](media-dialog_de.md)
 
+### … externe Dateien in meinen Inhalten finden und über meine Website ausliefern
+
+Bilder und andere Dateien, die in deinen Inhalten per URL eingebunden sind, laden die Browser deiner Besucher direkt vom fremden Server. Das Plugin findet sie in Beiträgen, Seiten, Templates, Widgets und den Daten von über 20 Pagebuildern. Du entscheidest je Datei, ob sie über deine Mediathek ausgeliefert werden soll. Deine Inhalte werden dabei nie geändert, nur die URLs in ihrer Ausgabe.
+
+* Im Backend: Medien → „Externe Dateien hinzufügen“ → „Dateien in Inhalten finden“ (ab WordPress 7.0) oder über den Schnellstart
+* Dokumentation: [Dateien in deinen Inhalten](content-files_de.md)
+
 ### … Verzeichnisse automatisch abgleichen
 
 Speichere ein Verzeichnis als externe Quelle und lass neue, geänderte und gelöschte Dateien in einem Intervall deiner Wahl abgleichen. Große Verzeichnisse mit tausenden Dateien werden im Hintergrund importiert. Optional werden auch die Dateien von Unterverzeichnissen abgeglichen. Solange die Synchronisierung einer externen Quelle läuft, wird sie nicht erneut gestartet (z. B. durch ihr Intervall oder durch „Jetzt“): Die laufende Synchronisierung wird abgeschlossen.
@@ -27,7 +34,7 @@ Speichere ein Verzeichnis als externe Quelle und lass neue, geänderte und gelö
 **Vorschau:** Synchronisierst du eine externe Quelle manuell, siehst du vorher, was passieren würde: wie viele Dateien hinzugefügt, aktualisiert und entfernt würden, welche Dateien nicht verarbeitet werden können (z. B. weil ihr Dateityp nicht erlaubt ist) und wie viele unverändert bleiben. Du wählst, welche dieser Änderungen ausgeführt werden. Unveränderte Dateien werden nicht erneut geladen.
 
 * Die Vorschau liest nur die Liste der Dateien, sie lädt und ändert nichts. Probleme beim Herunterladen einer Datei sind deshalb erst danach sichtbar.
-* Eine Datei gilt als geändert, wenn ihre Größe oder ihr Änderungsdatum von der letzten Synchronisierung abweicht. Bei Dateien, die vor Version 6.3.0 synchronisiert wurden, ist die erste Vorschau eine Schätzung.
+* Eine Datei gilt als geändert, wenn ihre Größe oder ihr Änderungsdatum von der letzten Synchronisierung abweicht. Bei Dateien, die vor Version 7.0.0 synchronisiert wurden, ist die erste Vorschau eine Schätzung.
 * Dateien werden nur entfernt, wenn „Lösche nicht verwendete Dateien“ in den Einstellungen aktiv ist, und nur solche, die du in der Vorschau gesehen hast.
 * Die Vorschau gibt es für Dienste, die eine Liste ihrer Dateien liefern: FTP, SFTP, DropBox und die Erweiterungen für S3, Google Cloud Storage, Google Drive und WebDAV. Bei allen anderen bestätigst du nur die Synchronisierung.
 * Die geplante Synchronisierung, WP CLI und die Abilities führen alle Änderungen ohne Vorschau aus, auch solche, die du vorher abgewählt hast.

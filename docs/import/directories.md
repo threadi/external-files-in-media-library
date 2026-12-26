@@ -72,7 +72,7 @@ Please note:
 * A locally saved file keeps its name and URL, if it is overwritten. Files, which have only been changed on your website
   (e.g. by an image optimizer), are not overwritten, until they are changed on the external source. The former sizes of
   an image are kept, as they could be used in your contents.
-* Before version 6.3.0 locally saved files have not been updated. To load them again, choose "Load unchanged files again"
+* Before version 7.0.0 locally saved files have not been updated. To load them again, choose "Load unchanged files again"
   in the preview.
 
 ## Subdirectories during the synchronization

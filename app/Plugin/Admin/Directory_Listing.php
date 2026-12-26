@@ -55,7 +55,7 @@ class Directory_Listing {
 	/**
 	 * Name of the option with the additional actions, which are shown for external sources.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const OPTION_ACTIONS = 'eml_source_actions';
 
@@ -312,7 +312,7 @@ class Directory_Listing {
 	/**
 	 * Add the scripts to choose a service as DataView, if this is supported.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $hook The hook of the actual page.
 	 *
@@ -326,6 +326,12 @@ class Directory_Listing {
 
 		// bail if the setup or a service is shown.
 		if ( Setup::get_instance()->is_setup_page() || ! is_null( Request::get( INPUT_GET, 'method', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+			return;
+		}
+
+		// add the scripts for the files in contents, if they are requested.
+		if ( Content_DataView::get_instance()->is_requested() ) {
+			Content_DataView::get_instance()->add_scripts();
 			return;
 		}
 
@@ -347,6 +353,12 @@ class Directory_Listing {
 		// show the setup, if it is requested.
 		if ( Setup::get_instance()->is_setup_page() ) {
 			Setup::get_instance()->display();
+			return;
+		}
+
+		// show the files in contents, if they are requested.
+		if ( Content_DataView::get_instance()->is_requested() ) {
+			Content_DataView::get_instance()->render();
 			return;
 		}
 
@@ -1094,7 +1106,7 @@ class Directory_Listing {
 	/**
 	 * Return whether the actual user is allowed to use the service of the given external source.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -1352,7 +1364,7 @@ class Directory_Listing {
 	/**
 	 * Return the additional actions of external sources, which are only shown if they are enabled in the settings.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return array<string,array<string,string>>
 	 */
@@ -1376,7 +1388,7 @@ class Directory_Listing {
 	/**
 	 * Remove the additional actions of external sources, which are not enabled in the settings.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<string,string> $actions The list of actions.
 	 *

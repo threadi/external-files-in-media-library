@@ -1024,7 +1024,7 @@ class Ftp extends Service_Base implements Service {
 	/**
 	 * Return whether files could be exported with the actual connection: SFTP only supports the import.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return bool
 	 */
@@ -1035,7 +1035,7 @@ class Ftp extends Service_Base implements Service {
 	/**
 	 * Check whether the FTP server is reachable.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the step failed.
@@ -1072,7 +1072,7 @@ class Ftp extends Service_Base implements Service {
 	/**
 	 * Check whether the FTP server accepts the credentials.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the step failed.
@@ -1160,7 +1160,7 @@ class Ftp extends Service_Base implements Service {
 	/**
 	 * Download the test file from the FTP server.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $url       The URL of the uploaded file.
 	 * @param string $file_name The name of the test file.
@@ -1175,7 +1175,7 @@ class Ftp extends Service_Base implements Service {
 	/**
 	 * Download a small existing file from the FTP server.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the step failed.

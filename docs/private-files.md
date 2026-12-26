@@ -42,7 +42,7 @@ If several external files have the same name (e.g. `image.jpg` from different di
 
 This URL stays the same, even if the first file is deleted later. Files with restricted access, which are saved locally, always use the URL with ID. Upper and lower case are distinguished. Files with the same external URL (e.g. translations) could share their URL.
 
-The update to version 6.3.0 changes existing files with the same name. Images in contents, which were inserted before, get the new URL during the output, if they have the class `wp-image-<ID>` (e.g. all images of the block editor). Insert other links to these files again, as they lead to the first file. The same applies to downloads in WooCommerce products.
+The update to version 7.0.0 changes existing files with the same name. Images in contents, which were inserted before, get the new URL during the output, if they have the class `wp-image-<ID>` (e.g. all images of the block editor). Insert other links to these files again, as they lead to the first file. The same applies to downloads in WooCommerce products.
 
 If the new URLs result in 404, save the permalinks once: settings → "Permalinks" → "Save Changes".
 

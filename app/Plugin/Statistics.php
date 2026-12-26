@@ -390,7 +390,7 @@ class Statistics {
 	 * The size is only calculated, if it is cached or if there are not more than the given number of files, as each file
 	 * must be loaded for it.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $max_files The maximum number of files to calculate the size.
 	 *

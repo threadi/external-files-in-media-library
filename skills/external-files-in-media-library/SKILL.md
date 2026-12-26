@@ -111,11 +111,13 @@ The plugin registers **abilities** with the prefix `external-files-in-media-libr
 | `list-files`, `get-file` | Find external files and their data |
 | `get-log` | Find the reason of a failure (needs `manage_options`) |
 | `get-statistics`, `list-services`, `list-sources`, `get-sync-status`, `queue-status` | Look up the state |
+| `list-content-files` | Files, which contents embed by their URL from other servers (search for them with `scan-content` before, mode "all") |
 | `check-availability` | Check whether files are reachable |
 | `add`, `import`, `queue-add`, `queue-process` | Add files (mode "all") |
 | `export-file`, `set-export-state` | Export a file, switch the export of a source (mode "all") |
 | `switch-to-local`, `switch-to-external`, `reset-thumbnails`, `reset-proxy-cache` | Change the hosting or caches (mode "all") |
 | `add-source`, `delete-source`, `list-directory`, `sync-source`, `delete-synced-files` | Manage external sources (mode "all") |
+| `handle-content-file` | Deliver such a file via the media library, offload or ignore it (mode "all"). Contents are never changed |
 | `delete`, `queue-cleanup` | Delete (ask first, mode "all") |
 
 Access data are never returned. Save them once as external source and use its `source_id`, so they never pass the conversation.

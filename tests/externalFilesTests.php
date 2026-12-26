@@ -122,7 +122,7 @@ abstract class externalFilesTests extends WP_UnitTestCase {
 	private static function clean_plugin_tables(): void {
 		global $wpdb;
 
-		foreach ( array( 'eml_queue', 'efml_import_runs', 'eml_logs' ) as $table ) {
+		foreach ( array( 'eml_queue', 'efml_import_runs', 'eml_logs', 'efml_content_urls', 'efml_content_usage' ) as $table ) {
 			$table = $wpdb->prefix . $table;
 			if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

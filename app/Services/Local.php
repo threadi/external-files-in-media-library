@@ -341,7 +341,7 @@ class Local extends Service_Base implements Service {
 	/**
 	 * Read the test file.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $url       The URL of the uploaded file.
 	 * @param string $file_name The name of the test file.
@@ -356,7 +356,7 @@ class Local extends Service_Base implements Service {
 	/**
 	 * Read a small existing file of the directory.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string|null
 	 * @throws Exception If the file could not be read.
@@ -398,7 +398,7 @@ class Local extends Service_Base implements Service {
 	/**
 	 * Return the free space on the disk of the directory.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return int|null
 	 */
@@ -414,7 +414,7 @@ class Local extends Service_Base implements Service {
 	/**
 	 * Return what the user could do to solve a problem, which the connection test has found.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $name The problem.
 	 *

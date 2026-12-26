@@ -11,6 +11,9 @@ namespace ExternalFilesInMediaLibrary\Plugin;
 defined( 'ABSPATH' ) || exit;
 
 use easyDirectoryListingForWordPress\Taxonomy;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Files;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Index;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Availability;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
@@ -1003,6 +1006,199 @@ class Cli {
 
 		// show ok message.
 		\WP_CLI::success( $result['message'] );
+	}
+
+	/**
+	 * Search for files, which are embedded in contents by their URL.
+	 *
+	 * "start" searches in all contents and waits for the end. "status" shows the result of the last search. The contents
+	 * are not changed.
+	 *
+	 * <action>
+	 * : "start" or "status".
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # Search in all contents.
+	 *     $ wp eml content_scan start
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param array<int,string> $actions List of actions (only the first one is used).
+	 *
+	 * @return void
+	 * @noinspection PhpUnused
+	 */
+	public function content_scan( array $actions = array() ): void {
+		$action = $actions[0] ?? 'status';
+
+		// bail on unknown actions.
+		if ( ! in_array( $action, array( 'start', 'status' ), true ) ) {
+			\WP_CLI::error( __( 'Unknown action. Use "start" or "status".', 'external-files-in-media-library' ) );
+			return;
+		}
+
+		// run the search.
+		$scan = Content_Scan::get_instance();
+		if ( 'start' === $action ) {
+			$scan->start();
+			$scan->process( Import_Runs::get_instance()->get_deadline() );
+		}
+
+		// bail if nothing has been searched yet.
+		if ( ! $scan->has_result() && ! $scan->is_running() ) {
+			\WP_CLI::line( __( 'Your contents have not been searched yet. Use "wp eml content_scan start".', 'external-files-in-media-library' ) );
+			return;
+		}
+
+		// show the state.
+		$state = Content_Files::get_instance()->get_scan_state();
+		if ( $state['running'] ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			\WP_CLI::line( sprintf( __( 'The search is running: %1$d of %2$d contents checked.', 'external-files-in-media-library' ), $state['done'], $state['total'] ) );
+			return;
+		}
+		/* translators: %1$s will be replaced by date and time, %2$d by a number. */
+		\WP_CLI::success( sprintf( __( 'Last search: %1$s. Files on other servers without decision: %2$d', 'external-files-in-media-library' ), $state['finished'], Content_Index::get_instance()->get_open_count() ) );
+	}
+
+	/**
+	 * Show and handle files, which are embedded in contents by their URL.
+	 *
+	 * "import" adds files to the media library and delivers them from there. "deliver" does the latter for files, which are
+	 * already in the media library, and "stop" ends it. "export" offloads files of the media library. Your contents are
+	 * never changed, only the URLs in their output.
+	 *
+	 * <action>
+	 * : "list", "import", "deliver", "stop", "export", "ignore" or "unignore".
+	 *
+	 * [<id>...]
+	 * : The IDs of the files from the list.
+	 *
+	 * [--all]
+	 * : Use all files, for which this action is possible. For "import" and "deliver" only files on other servers, which are open.
+	 *
+	 * [--status=<status>]
+	 * : Show only files with this status: "open", "unconfirmed", "active", "ignored" or "failed".
+	 *
+	 * [--case=<case>]
+	 * : Show only files of these cases, separated by commas. A: on another server, B: on another server and also in the media library, C: file of the media library, D: local file, which is not in the media library, E: already an external file. Default: A,B
+	 *
+	 * [--format=<format>]
+	 * : The format of the list: table, csv, json, yaml, ids or count. Default: table
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # Show the files on other servers.
+	 *     $ wp eml content_files list
+	 *
+	 *     # Deliver two of them via the media library.
+	 *     $ wp eml content_files import 12 13
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param array<int,string>    $arguments The action and the IDs.
+	 * @param array<string,string> $options   The options.
+	 *
+	 * @return void
+	 * @noinspection PhpUnused
+	 */
+	public function content_files( array $arguments = array(), array $options = array() ): void {
+		$action = (string) array_shift( $arguments );
+		$files  = Content_Files::get_instance();
+
+		// show the list.
+		if ( 'list' === $action ) {
+			$rows = $this->get_content_files(
+				array(
+					'cases'    => ! empty( $options['case'] ) ? strtoupper( $options['case'] ) : array( Content_Index::CASE_EXTERNAL, Content_Index::CASE_KNOWN ),
+					'statuses' => $options['status'] ?? '',
+				)
+			);
+			\WP_CLI\Utils\format_items( $options['format'] ?? 'table', $rows, array( 'id', 'case', 'status', 'url', 'used_in' ) );
+			return;
+		}
+
+		// bail on unknown actions.
+		if ( ! array_key_exists( $action, $files->get_action_labels() ) ) {
+			\WP_CLI::error( __( 'Unknown action. Use "list", "import", "deliver", "stop", "export", "ignore" or "unignore".', 'external-files-in-media-library' ) );
+			return;
+		}
+
+		// get the files.
+		$ids = array_map( 'absint', $arguments );
+		if ( isset( $options['all'] ) ) {
+			$ids = array();
+			foreach ( $this->get_content_files( array() ) as $row ) {
+				if ( in_array( $action, $row['actions'], true ) && ( Content_Files::ACTION_IMPORT !== $action || ( Content_Index::CASE_EXTERNAL === $row['case'] && Content_Index::STATUS_OPEN === $row['status'] ) ) ) {
+					$ids[] = $row['id'];
+				}
+			}
+		}
+
+		// bail if there are none.
+		if ( empty( $ids ) ) {
+			\WP_CLI::warning( __( 'No files found for this action.', 'external-files-in-media-library' ) );
+			return;
+		}
+
+		// run the action.
+		$failed = 0;
+		foreach ( $ids as $id ) {
+			$result = $files->run_action( $id, $action );
+			if ( is_wp_error( $result ) ) {
+				++$failed;
+				\WP_CLI::warning( $id . ': ' . $result->get_error_message() );
+			}
+		}
+
+		// show the result.
+		if ( $failed > 0 ) {
+			/* translators: %1$d and %2$d will be replaced by numbers. */
+			\WP_CLI::error( sprintf( __( '%1$d of %2$d files could not be processed.', 'external-files-in-media-library' ), $failed, count( $ids ) ) );
+			return;
+		}
+		/* translators: %1$d will be replaced by a number. */
+		\WP_CLI::success( sprintf( _n( '%1$d file has been processed.', '%1$d files have been processed.', count( $ids ), 'external-files-in-media-library' ), count( $ids ) ) );
+	}
+
+	/**
+	 * Return all files in contents with the given conditions.
+	 *
+	 * @param array<string,mixed> $args The conditions, see Content_Index::query().
+	 *
+	 * @return array<int,array{id:int,case:string,status:string,url:string,used_in:string,actions:array<int,string>}>
+	 */
+	private function get_content_files( array $args ): array {
+		$index = Content_Index::get_instance();
+		$rows  = array();
+		$page  = 1;
+		$total = 0;
+		do {
+			$result = $index->query(
+				array_merge(
+					$args,
+					array(
+						'per_page' => 100,
+						'page'     => $page++,
+					)
+				)
+			);
+			$usage  = $index->get_usage( array_map( static fn( array $row ) => absint( $row['id'] ), $result['items'] ) );
+			foreach ( $result['items'] as $row ) {
+				$used_in = array_map( static fn( array $entry ) => 'post' === $entry['object_type'] ? (string) $entry['object_id'] : $entry['source'], $usage[ absint( $row['id'] ) ] ?? array() );
+				$rows[]  = array(
+					'id'      => absint( $row['id'] ),
+					'case'    => $row['file_case'],
+					'status'  => $row['status'],
+					'url'     => $row['url'],
+					'used_in' => implode( ', ', array_unique( $used_in ) ),
+					'actions' => Content_Files::get_instance()->get_actions( $row ),
+				);
+			}
+			$total += count( $result['items'] );
+		} while ( $total < $result['total'] && ! empty( $result['items'] ) );
+		return $rows;
 	}
 
 	/**

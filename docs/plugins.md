@@ -205,6 +205,9 @@ data.
 
 ## Page builders
 
+Files, which are embedded in page builders by their URL, could be found and delivered via your media library, see
+[files in your contents](content-files.md) with the list of all supported page builders.
+
 ### Brizy
 
 Brizy creates the images for its elements itself. For external images, it gets a local file for this, which is deleted

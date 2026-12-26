@@ -29,6 +29,7 @@ Die Ziele erscheinen in dieser Reihenfolge:
 | Mediathek auslagern | alle Dienste mit Export | Export aktivieren, externe Quelle als Hauptexport, Ordner nach Jahr und Monat, optional „Direktzugriff beim Anbieter verhindern“ und der Export der Dateien, die schon in deiner Mediathek liegen, Verbindungstest |
 | Geschützte Downloads | alle Dienste, die den Direktzugriff verhindern können | wie beim Auslagern, „Direktzugriff beim Anbieter verhindern“ ist vorgewählt, auf Wunsch die Downloads von WooCommerce |
 | Zentrale Mediathek für dein Netzwerk | keiner | eine Website als zentrale Mediathek für alle anderen Websites der Multisite, siehe unten. Erscheint nur in einer Multisite mit mindestens zwei Websites, für Benutzer, die das Netzwerk verwalten dürfen, und solange das Netzwerk keine zentrale Mediathek nutzt. |
+| Externe Dateien in deinen Inhalten finden | keiner | startet die [Suche in deinen Inhalten](content-files_de.md) und öffnet die Liste der gefundenen Dateien. Ab WordPress 7.0. |
 | Von einem anderen Offload-Plugin umsteigen | der Dienst des gefundenen Buckets | Dateien des anderen Plugins ohne erneuten Upload übernehmen, siehe [Umzug](migration_de.md). Erscheint nur, wenn solche Dateien gefunden werden. |
 
 Große Verzeichnisse werden wie gewohnt im Hintergrund importiert bzw. synchronisiert, den Fortschritt siehst du in der Admin-Leiste.

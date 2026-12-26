@@ -108,7 +108,7 @@ class Sync_Changed_Files extends Extension_Base {
 	/**
 	 * Initialize this object.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -208,7 +208,7 @@ class Sync_Changed_Files extends Extension_Base {
 	/**
 	 * Return the setting of the given external source (empty for the global setting).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -233,7 +233,7 @@ class Sync_Changed_Files extends Extension_Base {
 	 * Return how changed files of the given external source are handled: the setting of the external source is used
 	 * first, then the global setting. Without this extension they are always overwritten.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -253,7 +253,7 @@ class Sync_Changed_Files extends Extension_Base {
 	/**
 	 * Return whether changed files of the given external source are overwritten.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -266,7 +266,7 @@ class Sync_Changed_Files extends Extension_Base {
 	/**
 	 * Return whether the changes of the given external source must be confirmed by a user.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -279,7 +279,7 @@ class Sync_Changed_Files extends Extension_Base {
 	/**
 	 * Remember a changed file, which is not updated. Each change is logged only once.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int    $attachment_id The ID of the existing file.
 	 * @param string $url           The URL of the file.
@@ -307,7 +307,7 @@ class Sync_Changed_Files extends Extension_Base {
 	/**
 	 * Return the number of changed files of the given external source, which have to be confirmed.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *

@@ -1522,7 +1522,7 @@ class Export extends Tools_Base {
 	/**
 	 * Remember a new attachment as upload of this request.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -1544,7 +1544,7 @@ class Export extends Tools_Base {
 	/**
 	 * Remember a new attachment as upload of this request, as soon as the path of its file is saved for the first time.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param mixed $meta_id       The ID of the post meta.
 	 * @param mixed $attachment_id The attachment ID.
@@ -3051,7 +3051,7 @@ class Export extends Tools_Base {
 	/**
 	 * Delete the local files of an exported file.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int                 $attachment_id The attachment ID.
 	 * @param array<string,mixed> $meta_data     The metadata with the local sizes.
@@ -3729,7 +3729,7 @@ class Export extends Tools_Base {
 	/**
 	 * Return whether exported files are saved without direct access on the given external source.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -4907,7 +4907,7 @@ class Export extends Tools_Base {
 	/**
 	 * Return the state and the options of the export to an external source for the DataView.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -4962,7 +4962,7 @@ class Export extends Tools_Base {
 	/**
 	 * Return the dialog to disable the export to an external source, whose settings could not be loaded as its service is not available.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int    $term_id The ID of the external source.
 	 * @param string $reason The reason.
@@ -4995,7 +4995,7 @@ class Export extends Tools_Base {
 	/**
 	 * Return the links for the exported files of an external source for the DataView (empty, if there are none).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *

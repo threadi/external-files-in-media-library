@@ -13,8 +13,8 @@ use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Commands;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\Unit\Services\DropboxAccountInfoClient;
-use WPAjaxDieContinueException;
 use WP_REST_Request;
+use WPAjaxDieContinueException;
 
 require_once dirname( __DIR__ ) . '/Services/DropboxSettings.php';
 
@@ -175,7 +175,14 @@ class Setup extends externalFilesTests {
 	public function test_goals(): void {
 		$goals = \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_goals();
 		// in the order, in which most users use the plugin; without the goal for the network outside a multisite.
-		$this->assertEquals( array( 'sync', 'local', 'ftp', 'offload', 'downloads' ), array_keys( $goals ) );
+		$expected = array( 'sync', 'local', 'ftp', 'offload', 'downloads' );
+
+		// the search in contents needs the overview, which is only available in newer versions of WordPress.
+		if ( \ExternalFilesInMediaLibrary\Plugin\Admin\Content_DataView::get_instance()->is_available() ) {
+			$expected[] = 'contents';
+			$this->assertEquals( '', $goals['contents']['service'] );
+		}
+		$this->assertEquals( $expected, array_keys( $goals ) );
 		$this->assertFalse( \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->is_network_goal_available() );
 		$this->assertEquals( 'local', $goals['local']['service'] );
 		$this->assertEquals( array( 'export', 'private' ), $goals['downloads']['features'] );
@@ -664,5 +671,30 @@ class Setup extends externalFilesTests {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertNotContains( 'setup', array_column( Commands::get_instance()->get_pages(), 'name' ) );
+	}
+
+	/**
+	 * Test the goal to find files in contents: it needs no service, starts the search and leads to the overview.
+	 *
+	 * @return void
+	 */
+	public function test_goal_contents(): void {
+		$view = \ExternalFilesInMediaLibrary\Plugin\Admin\Content_DataView::get_instance();
+		if ( ! $view->is_available() ) {
+			$this->markTestSkipped( 'The overview requires WordPress 7.0.' );
+		}
+		$this->set_value( \ExternalFilesInMediaLibrary\Plugin\Setup::FIELD_GOAL, 'contents' );
+		$steps = $this->get_steps();
+		$this->assertCount( 3, $steps );
+		$this->assertArrayHasKey( 'intro', $steps[2] );
+		$this->assertEquals( 'ProgressBar', $steps[3]['runSetup']['type'] );
+
+		\ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->run_process( \ExternalFilesInMediaLibrary\Plugin\Setup::NAME );
+		$messages = \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_process_messages();
+		$this->assertCount( 1, $messages );
+		$this->assertTrue( $messages[0]['success'] );
+		$this->assertTrue( \ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan::get_instance()->is_running() );
+		$this->assertSame( $view->get_url(), get_user_meta( get_current_user_id(), 'efml_setup_forward', true ) );
+		wp_clear_scheduled_hook( \ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan::CRON_HOOK );
 	}
 }

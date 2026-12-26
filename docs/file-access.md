@@ -2,7 +2,7 @@
 
 By default, everyone who knows the URL of an external file on your website could load it. You could restrict this to logged-in users or to chosen roles and users.
 
-Requires _External Files in Media Library_ 6.3.0 or newer.
+Requires _External Files in Media Library_ 7.0.0 or newer.
 
 ## Three levels
 

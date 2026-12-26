@@ -77,7 +77,7 @@ class Connection_Test {
 	/**
 	 * Return whether the actual user could test the connection of the given external source.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -98,7 +98,7 @@ class Connection_Test {
 	 *
 	 * The dialog starts the test as soon as it is shown.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int    $term_id   The ID of the external source.
 	 * @param string $css_class Additional classes for the link.
@@ -124,7 +124,7 @@ class Connection_Test {
 	/**
 	 * Return the URL of the list of external sources, which starts the connection test of the given one.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -163,7 +163,7 @@ class Connection_Test {
 	/**
 	 * Add the action to test the connection of an external source in the list.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<string,string> $actions The actions.
 	 * @param WP_Term              $term    The external source.
@@ -356,7 +356,7 @@ class Connection_Test {
 	/**
 	 * Return the report of a connection test: first what is possible with this connection, then the single steps.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<int,array<string,mixed>> $steps The steps.
 	 *

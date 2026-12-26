@@ -1,16 +1,16 @@
 <?php
 /**
- * Tests for class ExternalFilesInMediaLibrary\ThirdParty\Brizy.
+ * Tests for class ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Brizy.
  *
  * @package external-files-in-media-library
  */
 
-namespace ExternalFilesInMediaLibrary\Tests\Unit\ThirdParty;
+namespace ExternalFilesInMediaLibrary\Tests\Unit\ThirdParty\PageBuilder;
 
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 
 /**
- * Object to test functions in class ExternalFilesInMediaLibrary\ThirdParty\Brizy.
+ * Object to test functions in class ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Brizy.
  */
 class Brizy extends externalFilesTests {
 
@@ -21,7 +21,7 @@ class Brizy extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_change_image_src_without_image(): void {
-		$this->assertFalse( \ExternalFilesInMediaLibrary\ThirdParty\Brizy::get_instance()->change_image_src( false, 0 ) );
+		$this->assertFalse( \ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Brizy::get_instance()->change_image_src( false, 0 ) );
 	}
 
 	/**
@@ -31,6 +31,6 @@ class Brizy extends externalFilesTests {
 	 */
 	public function test_change_image_src_without_brizy_request(): void {
 		$image = array( 'https://example.org/image.jpg', 300, 200, false );
-		$this->assertEquals( $image, \ExternalFilesInMediaLibrary\ThirdParty\Brizy::get_instance()->change_image_src( $image, self::factory()->attachment->create() ) );
+		$this->assertEquals( $image, \ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Brizy::get_instance()->change_image_src( $image, self::factory()->attachment->create() ) );
 	}
 }

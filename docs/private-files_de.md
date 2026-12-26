@@ -42,7 +42,7 @@ Haben mehrere externe Dateien denselben Namen (z. B. `bild.jpg` aus verschiedene
 
 Diese URL bleibt gleich, auch wenn die erste Datei später gelöscht wird. Lokal gespeicherte Dateien mit eingeschränktem Zugriff nutzen immer die URL mit ID. Groß- und Kleinschreibung werden unterschieden. Dateien mit derselben externen URL (z. B. Übersetzungen) können sich ihre URL teilen.
 
-Das Update auf Version 6.3.0 stellt vorhandene Dateien mit gleichem Namen um. Bilder in Inhalten, die vorher eingefügt wurden, bekommen die neue URL bei der Ausgabe, wenn sie die Klasse `wp-image-<ID>` haben (z. B. alle Bilder des Block-Editors). Füge andere Links auf diese Dateien neu ein, da sie zur ersten Datei führen. Das gilt auch für Downloads in WooCommerce-Produkten.
+Das Update auf Version 7.0.0 stellt vorhandene Dateien mit gleichem Namen um. Bilder in Inhalten, die vorher eingefügt wurden, bekommen die neue URL bei der Ausgabe, wenn sie die Klasse `wp-image-<ID>` haben (z. B. alle Bilder des Block-Editors). Füge andere Links auf diese Dateien neu ein, da sie zur ersten Datei führen. Das gilt auch für Downloads in WooCommerce-Produkten.
 
 Führen die neuen URLs zu 404, speichere einmal die Permalinks: Einstellungen → „Permalinks“ → „Änderungen speichern“.
 

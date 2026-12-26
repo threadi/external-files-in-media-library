@@ -558,7 +558,7 @@ class Sftp extends Protocol_Base {
 	/**
 	 * Return the errors of the last failed connection with this object ("connect" or "auth" as code).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return WP_Error|null Null, if no connection has failed.
 	 */

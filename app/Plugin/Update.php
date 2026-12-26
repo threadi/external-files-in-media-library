@@ -65,28 +65,28 @@ class Update {
 	/**
 	 * Name of the event in WP-Cron, which continues the search for external files with the same name.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const CRON_PROXY_NAMES = 'efml_update_proxy_names';
 
 	/**
 	 * Name of the option with the last attachment ID, whose name has been checked (only while it runs).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const OPTION_PROXY_NAMES = 'efml_update_proxy_names_last_id';
 
 	/**
 	 * Name of the event in WP-Cron, which continues the conversion of the credentials of version 4.0.0 or older.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const CRON_OLD_CREDENTIALS = 'efml_update_old_credentials';
 
 	/**
 	 * Name of the option with the last attachment ID, whose old credentials have been checked (only while it runs).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const OPTION_OLD_CREDENTIALS = 'efml_update_old_credentials_last_id';
 
@@ -211,8 +211,8 @@ class Update {
 			if ( version_compare( $db_plugin_version, '6.2.0', '<' ) ) {
 				$this->version620();
 			}
-			if ( version_compare( $db_plugin_version, '6.3.0', '<' ) ) {
-				$this->version630();
+			if ( version_compare( $db_plugin_version, '7.0.0', '<' ) ) {
+				$this->version700();
 			}
 
 			// install the schedules, which are new in this version (or have been missing).
@@ -611,13 +611,13 @@ class Update {
 	}
 
 	/**
-	 * To run on the update to version 6.3.0 or newer.
+	 * To run on the update to version 7.0.0 or newer.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
-	private function version630(): void {
+	private function version700(): void {
 		// create the rewrite rules again with the changed rule of the proxy: WordPress does it, when it needs them.
 		delete_option( 'rewrite_rules' );
 
@@ -644,7 +644,7 @@ class Update {
 	 *
 	 * If the time is not sufficient, the check is continued via WP-Cron. It could run again at any time.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $time_limit The time in seconds for this part.
 	 *
@@ -694,7 +694,7 @@ class Update {
 	/**
 	 * Continue the check of the names of external files via WP-Cron.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -1023,7 +1023,7 @@ class Update {
 	/**
 	 * Add the capability to see the preview of synchronizations to its default roles.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -1164,7 +1164,7 @@ class Update {
 	 * This also repairs websites, which have already been updated from these versions: the old values are still saved
 	 * there, but could not be decrypted with the actual key. Values, which could not be converted, are not changed.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -1244,7 +1244,7 @@ class Update {
 	 *
 	 * Values, which could not be converted, are not changed.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $time_limit The time in seconds, after which it is continued via WP-Cron.
 	 *
@@ -1324,7 +1324,7 @@ class Update {
 	/**
 	 * Continue the conversion of the old credentials of external files via WP-Cron.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */

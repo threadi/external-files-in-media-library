@@ -144,19 +144,8 @@ class Local_Urls {
 			return;
 		}
 
-		/**
-		 * Filter the hooks, whose content is checked for local URLs of exported and migrated files.
-		 *
-		 * Template parts of block themes (e.g. header and footer) are checked since 6.2.0. The templates themselves
-		 * are not checked, as they have no hook for their whole content: requests for their local URLs are redirected.
-		 *
-		 * @since 6.0.0 Available since 6.0.0.
-		 * @param array<int,string> $hooks List of hooks.
-		 */
-		$hooks = apply_filters( 'efml_local_url_hooks', array( 'the_content', 'the_excerpt', 'widget_text_content', 'widget_block_content', 'theme_mod_header_image', 'theme_mod_background_image', 'wp_get_custom_css', 'render_block_core/template-part' ) );
-
 		// change the local URLs in the output.
-		foreach ( $hooks as $hook ) {
+		foreach ( $this->get_hooks() as $hook ) {
 			add_filter( $hook, array( $this, 'replace_urls' ), 100 );
 		}
 
@@ -173,6 +162,27 @@ class Local_Urls {
 		add_action( 'rest_api_init', array( $this, 'register_rest_route' ) );
 		add_action( 'enqueue_block_assets', array( $this, 'add_block_editor_script' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_classic_editor_script' ) );
+	}
+
+	/**
+	 * Return the hooks, whose content is changed during the output.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_hooks(): array {
+		/**
+		 * Filter the hooks, whose content is checked for local URLs of exported and migrated files and, since 7.0.0, for the
+		 * URLs of external files (see Content_Urls), if the complete page could not be changed.
+		 *
+		 * Template parts of block themes (e.g. header and footer) are checked since 6.2.0. The templates themselves
+		 * are not checked, as they have no hook for their whole content: requests for their local URLs are redirected.
+		 *
+		 * @since 6.0.0 Available since 6.0.0.
+		 * @param array<int,string> $hooks List of hooks.
+		 */
+		return apply_filters( 'efml_local_url_hooks', array( 'the_content', 'the_excerpt', 'widget_text_content', 'widget_block_content', 'theme_mod_header_image', 'theme_mod_background_image', 'wp_get_custom_css', 'render_block_core/template-part' ) );
 	}
 
 	/**
@@ -1083,7 +1093,7 @@ class Local_Urls {
 	 *
 	 * @return string
 	 */
-	private function get_original_of_size( string $file ): string {
+	public function get_original_of_size( string $file ): string {
 		// bail if this is not the name of a size.
 		if ( ! preg_match( '#^(.+)-\d+x\d+(\.[a-z0-9]+)$#i', $file, $match ) ) {
 			return '';

@@ -18,6 +18,7 @@ use easyDirectoryListingForWordPress\Crypt;
 use easyDirectoryListingForWordPress\Directory_Listing_Base;
 use easyDirectoryListingForWordPress\Directory_Listings;
 use ExternalFilesInMediaLibrary\ExternalFiles\Abilities;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\ExportDialog;
@@ -25,6 +26,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Migrations;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Content_DataView;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Plugins;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
@@ -437,6 +439,9 @@ class Setup {
 		if ( ! is_null( $goal ) && 'network' === $goal['action'] ) {
 			// add the step to configure the central media library of the network: it needs no service.
 			$steps[] = $this->get_network_step();
+		} elseif ( ! is_null( $goal ) && 'contents' === $goal['action'] ) {
+			// add the step to search for files in contents: it needs no service.
+			$steps[] = $this->get_contents_step( $goal );
 		} else {
 			// add the step to choose the files of another offload plugin or a service, if the goal does not define it.
 			if ( ! is_null( $goal ) && 'migrate' === $goal['action'] ) {
@@ -460,7 +465,7 @@ class Setup {
 		$steps[] = array(
 			'runSetup' => array(
 				'type'  => 'ProgressBar',
-				'label' => ! is_null( $goal ) && 'network' === $goal['action'] ? __( 'The quickstart is configuring the central media library', 'external-files-in-media-library' ) : __( 'The quickstart is configuring your external source', 'external-files-in-media-library' ),
+				'label' => $this->get_process_label( $goal ),
 			),
 		);
 
@@ -471,6 +476,41 @@ class Setup {
 
 		// number the steps from 1.
 		$this->setup = (array) array_combine( range( 1, count( $steps ) ), $steps );
+	}
+
+	/**
+	 * Return the label of the process.
+	 *
+	 * @param array<string,mixed>|null $goal The chosen goal.
+	 *
+	 * @return string
+	 */
+	private function get_process_label( ?array $goal ): string {
+		switch ( $goal['action'] ?? '' ) {
+			case 'network':
+				return __( 'The quickstart is configuring the central media library', 'external-files-in-media-library' );
+			case 'contents':
+				return __( 'The quickstart is starting the search', 'external-files-in-media-library' );
+			default:
+				return __( 'The quickstart is configuring your external source', 'external-files-in-media-library' );
+		}
+	}
+
+	/**
+	 * Return the step to search for files in contents.
+	 *
+	 * @param array<string,mixed> $goal The goal.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function get_contents_step( array $goal ): array {
+		return array(
+			'chosen' => $this->get_headline( Helper::get_as_string( $goal['label'] ), Helper::get_as_string( $goal['icon'] ) ),
+			'intro'  => array(
+				'type' => 'Text',
+				'text' => '<p>' . esc_html__( 'The search reads your posts, pages, templates, widgets and the data of page builders. It does not change anything and runs in the background.', 'external-files-in-media-library' ) . '</p><p>' . esc_html__( 'Afterwards you decide for each file, whether it should be delivered via your media library.', 'external-files-in-media-library' ) . '</p>',
+			),
+		);
 	}
 
 	/**
@@ -705,6 +745,20 @@ class Setup {
 				'action'      => 'export',
 			),
 		);
+
+		// add the goal to find files in contents, if this is usable.
+		if ( Content_DataView::get_instance()->is_available() ) {
+			$goals['contents'] = array(
+				'label'       => __( 'Find external files in your contents', 'external-files-in-media-library' ),
+				'description' => __( 'Find files, which your contents load directly from other servers, and deliver them via your media library.', 'external-files-in-media-library' ),
+				'icon'        => Helper::get_icon( 'core-admin/search', 'dashicons-search', '', 32 ),
+				'features'    => array(),
+				'service'     => '',
+				'options'     => array(),
+				'defaults'    => array(),
+				'action'      => 'contents',
+			);
+		}
 
 		// add the goal to set up a central media library, if this is a multisite and the user could manage it.
 		if ( $this->is_network_goal_available() ) {
@@ -1387,8 +1441,8 @@ class Setup {
 			return '';
 		}
 
-		// the central media library of the network uses no service.
-		if ( 'network' === $goal['action'] ) {
+		// the central media library of the network and the search in contents use no service.
+		if ( in_array( $goal['action'], array( 'network', 'contents' ), true ) ) {
 			return '';
 		}
 
@@ -2171,8 +2225,8 @@ class Setup {
 			return false;
 		}
 
-		// the central media library of the network uses no service.
-		if ( 'network' === $goal['action'] ) {
+		// the central media library of the network and the search in contents use no service.
+		if ( in_array( $goal['action'], array( 'network', 'contents' ), true ) ) {
 			return false;
 		}
 
@@ -2562,6 +2616,18 @@ class Setup {
 			if ( $this->run_network_process() ) {
 				$this->clear_answers();
 			}
+			return;
+		}
+
+		// start the search in contents, which needs no external source.
+		if ( ! is_null( $goal ) && 'contents' === $goal['action'] ) {
+			update_option( 'esfw_max_steps', absint( get_option( 'esfw_max_steps' ) ) + 1 );
+			$this->set_process_label( __( 'Starting the search.', 'external-files-in-media-library' ) );
+			Content_Scan::get_instance()->start();
+			$this->add_process_message( __( 'The search has been started. You will see the found files in the next step.', 'external-files-in-media-library' ), true );
+			$this->update_process_step();
+			update_user_meta( get_current_user_id(), self::FORWARD_META, Content_DataView::get_instance()->get_url() );
+			$this->clear_answers();
 			return;
 		}
 

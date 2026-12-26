@@ -84,6 +84,16 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | `export-file` | Eine lokale Datei in die für den Export aktivierten externen Quellen exportieren | `attachment_id` |
 | `set-export-state` | Eine externe Quelle als Exportziel aktivieren oder deaktivieren | `source_id`, `enabled` |
 
+### Dateien in Inhalten
+
+| Ability | Beschreibung | Eingabe |
+|---|---|---|
+| `scan-content` | Inhalte nach Dateien durchsuchen, die per URL eingebunden sind. Den Aufruf wiederholen, bis `running` false ist | - |
+| `list-content-files` | Seitenweise Liste der gefundenen Dateien mit Status, Verwendung und möglichen Aktionen | `cases`, `statuses`, `search`, `page`, `per_page` |
+| `handle-content-file` | Eine Aktion für eine Datei ausführen: `import`, `deliver`, `stop`, `export`, `ignore` oder `unignore` | `id`, `action` |
+
+Siehe [Dateien in deinen Inhalten](content-files_de.md).
+
 ### Zentrale Mediatheken (Multisite)
 
 | Ability | Beschreibung | Eingabe |

@@ -30,7 +30,7 @@ use WP_REST_Response;
  *
  * Whether a file is saved there is detected by its path, so there is no further marker which could be outdated.
  *
- * @since 6.3.0 Available since 6.3.0.
+ * @since 7.0.0 Available since 7.0.0.
  */
 class Protected_Files {
 	/**
@@ -469,7 +469,7 @@ class Protected_Files {
 		 *
 		 * Add names here, if a plugin creates further files next to the file. Names of missing files are ignored.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param array<int,string> $names         The names of the files without path.
 		 * @param int               $attachment_id The attachment ID.
 		 */

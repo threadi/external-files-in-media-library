@@ -84,6 +84,16 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | `export-file` | Export a local file to the external sources which are enabled for the export | `attachment_id` |
 | `set-export-state` | Enable or disable an external source as export target | `source_id`, `enabled` |
 
+### Files in contents
+
+| Ability | Description | Input |
+|---|---|---|
+| `scan-content` | Search in the contents for files, which are embedded by their URL. Repeat the call until `running` is false | - |
+| `list-content-files` | Paginated list of the found files with their status, usage and possible actions | `cases`, `statuses`, `search`, `page`, `per_page` |
+| `handle-content-file` | Run an action for a file: `import`, `deliver`, `stop`, `export`, `ignore` or `unignore` | `id`, `action` |
+
+See [files in your contents](content-files.md).
+
 ### Central media libraries (multisite)
 
 | Ability | Description | Input |

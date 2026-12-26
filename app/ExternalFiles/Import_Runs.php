@@ -2887,7 +2887,7 @@ class Import_Runs {
 	 * Set whether the dialog in the backend continues the actual synchronization with further requests, instead of
 	 * using the background or a single long request.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param bool $is_sync_in_parts True if the dialog continues it.
 	 *
@@ -2900,7 +2900,7 @@ class Import_Runs {
 	/**
 	 * Return whether the dialog in the backend should continue the synchronization of the given external source.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -2914,7 +2914,7 @@ class Import_Runs {
 	/**
 	 * Continue the synchronization of the given external source in the request of the dialog.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -3196,7 +3196,7 @@ class Import_Runs {
 	/**
 	 * Return the given progress as text, e.g. "5 of 10 external files imported".
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<string,int> $progress The progress from get_progress() with at least one run.
 	 *

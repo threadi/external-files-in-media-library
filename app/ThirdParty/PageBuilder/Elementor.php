@@ -5,19 +5,21 @@
  * @package external-files-in-media-library
  */
 
-namespace ExternalFilesInMediaLibrary\ThirdParty;
+namespace ExternalFilesInMediaLibrary\ThirdParty\PageBuilder;
 
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
 use Elementor\Element_Base;
 use Elementor\Widget_Video;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Urls;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
+use WP_Post;
 
 /**
  * Object to handle support for this plugin.
  */
-class Elementor extends ThirdParty_Base implements ThirdParty {
+class Elementor extends Page_Builder_Base {
 
 	/**
 	 * Instance of actual object.
@@ -69,6 +71,11 @@ class Elementor extends ThirdParty_Base implements ThirdParty {
 	 */
 	public function init(): void {
 		add_action( 'elementor/frontend/widget/before_render', array( $this, 'add_youtube_video' ) );
+
+		// replace the URLs of external files in pages.
+		if ( $this->is_active() ) {
+			add_action( 'wp_before_include_template', array( $this, 'enable_output_buffer' ), 1 );
+		}
 	}
 
 	/**
@@ -121,4 +128,89 @@ class Elementor extends ThirdParty_Base implements ThirdParty {
 		// set the YouTube URL.
 		$element->set_settings( 'youtube_url', $external_file_obj->get_url( true ) );
 	}
+
+	/**
+	 * Return the names of the URL parameters, with which this page builder shows its editor in the frontend.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_editor_parameters(): array {
+		return array( 'elementor-preview' );
+	}
+
+	/**
+	 * Return the label.
+	 *
+	 * @return string
+	 */
+	public function get_label(): string {
+		return 'Elementor';
+	}
+
+	/**
+	 * Return the keys of the post meta with the contents of this page builder.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_meta_keys(): array {
+		return array( '_elementor_data', '_elementor_page_settings' );
+	}
+
+	/**
+	 * Return the own post types of this page builder, e.g. for templates.
+	 *
+	 * @return array<int,string>
+	 */
+	public function get_post_types(): array {
+		return array( 'e-landing-page', 'elementor_library' );
+	}
+
+	/**
+	 * Return whether the given post is edited with this page builder.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return bool
+	 */
+	public function is_used_by( WP_Post $post ): bool {
+		return 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) || 'elementor_library' === $post->post_type;
+	}
+
+	/**
+	 * Return the URL to edit the given post with this page builder.
+	 *
+	 * @param WP_Post $post The post.
+	 *
+	 * @return string
+	 */
+	public function get_builder_url( WP_Post $post ): string {
+		return add_query_arg(
+			array(
+				'post'   => $post->ID,
+				'action' => 'elementor',
+			),
+			admin_url( 'post.php' )
+		);
+	}
+
+	/**
+	 * Enable the output buffer of WordPress for the page, if the URLs of external files must be replaced in it.
+	 *
+	 * Elementor disables it. This runs directly before the template is loaded: WordPress has already decided before how
+	 * to load the styles of blocks, so nothing else changes.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return void
+	 */
+	public function enable_output_buffer(): void {
+		if ( Content_Urls::get_instance()->is_used() ) {
+			add_filter( 'wp_should_output_buffer_template_for_enhancement', '__return_true', 100 );
+		}
+	}
+}
+
+// keep the name of this class before version 7.0.0 for other plugins.
+if ( ! class_exists( 'ExternalFilesInMediaLibrary\ThirdParty\Elementor', false ) ) {
+	class_alias( Elementor::class, 'ExternalFilesInMediaLibrary\ThirdParty\Elementor' );
 }

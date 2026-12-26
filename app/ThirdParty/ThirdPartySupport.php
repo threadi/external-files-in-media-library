@@ -13,6 +13,7 @@ namespace ExternalFilesInMediaLibrary\ThirdParty;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Page_Builder_Base;
 
 /**
  * Object to handle third party support.
@@ -32,6 +33,13 @@ class ThirdPartySupport {
 	 * @var array<string,int>|null
 	 */
 	private ?array $supported_plugin_files = null;
+
+	/**
+	 * The editors and page builders.
+	 *
+	 * @var array<string,Page_Builder_Base>|null
+	 */
+	private ?array $page_builders = null;
 
 	/**
 	 * Constructor, not used as this a Singleton object.
@@ -160,6 +168,28 @@ class ThirdPartySupport {
 	}
 
 	/**
+	 * Return the supported editors and page builders, with their internal name as key.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return array<string,Page_Builder_Base>
+	 */
+	public function get_page_builders(): array {
+		// collect them once per request.
+		if ( is_null( $this->page_builders ) ) {
+			$this->page_builders = array();
+			foreach ( $this->get_objects() as $obj ) {
+				if ( $obj instanceof Page_Builder_Base ) {
+					$this->page_builders[ $obj->get_name() ] = $obj;
+				}
+			}
+		}
+
+		// return the list.
+		return $this->page_builders;
+	}
+
+	/**
 	 * Return the files of all supported plugins (e.g. "plugin/plugin.php").
 	 *
 	 * @since 6.0.0 Available since 6.0.0.
@@ -218,11 +248,8 @@ class ThirdPartySupport {
 	private function get_third_party_support(): array {
 		$list = array(
 			'ExternalFilesInMediaLibrary\ThirdParty\AdvancedMediaOffloader',
-			'ExternalFilesInMediaLibrary\ThirdParty\BlockEditor',
-			'ExternalFilesInMediaLibrary\ThirdParty\Brizy',
 			'ExternalFilesInMediaLibrary\ThirdParty\CatFolders',
 			'ExternalFilesInMediaLibrary\ThirdParty\Downloadlist',
-			'ExternalFilesInMediaLibrary\ThirdParty\Elementor',
 			'ExternalFilesInMediaLibrary\ThirdParty\EnableMediaReplace',
 			'ExternalFilesInMediaLibrary\ThirdParty\EnhancedMediaLibrary',
 			'ExternalFilesInMediaLibrary\ThirdParty\Exmage',
@@ -238,6 +265,7 @@ class ThirdPartySupport {
 			'ExternalFilesInMediaLibrary\ThirdParty\MediaCleaner',
 			'ExternalFilesInMediaLibrary\ThirdParty\MediaCommander',
 			'ExternalFilesInMediaLibrary\ThirdParty\MediaFileRenamer',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageCaches',
 			'ExternalFilesInMediaLibrary\ThirdParty\PerfectImages',
 			'ExternalFilesInMediaLibrary\ThirdParty\RegenerateThumbnails',
 			'ExternalFilesInMediaLibrary\ThirdParty\ForceRegenerateThumbnails',
@@ -263,6 +291,29 @@ class ThirdPartySupport {
 			'ExternalFilesInMediaLibrary\ThirdParty\WpExtraFileTypes',
 			'ExternalFilesInMediaLibrary\ThirdParty\Wpml',
 			'ExternalFilesInMediaLibrary\ThirdParty\Yoast',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Akash',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Avada',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\BeaverBuilder',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\BlockEditor',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\BoldBuilder',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Breakdance',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Bricks',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Brizy',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Divi',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Elementor',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Enfold',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Kubio',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\LiveComposer',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Nimble',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Oxygen',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\PostAndPageBuilder',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\SeedProd',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\SiteOrigin',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\Themify',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\VisualComposer',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\WpBakery',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\WpPageBuilder',
+			'ExternalFilesInMediaLibrary\ThirdParty\PageBuilder\ZionBuilder',
 		);
 
 		// show deprecated warning for the old hook name.

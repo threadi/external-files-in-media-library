@@ -166,6 +166,28 @@ Bildoptimierer brauchen die lokalen Dateien der Bilder. „create“ legt lokale
 
 `wp eml working_copies <create|finish|status>`
 
+## Dateien in Inhalten
+
+Durchsucht deine Inhalte nach Dateien, die per URL eingebunden sind (siehe [Dateien in deinen Inhalten](content-files_de.md)). „start“ durchsucht alle Inhalte und wartet auf das Ende, „status“ zeigt das Ergebnis der letzten Suche. Deine Inhalte werden nicht geändert.
+
+`wp eml content_scan <start|status>`
+
+Die gefundenen Dateien mit ihren IDs anzeigen, standardmäßig nur die auf anderen Servern:
+
+`wp eml content_files list [--case=<case>] [--status=<status>] [--format=<format>]`
+
+* [--case] - Nur diese Fälle anzeigen, mit Komma getrennt. A: auf einem anderen Server, B: auf einem anderen Server und auch in der Mediathek, C: Datei der Mediathek, D: lokale Datei, die nicht in der Mediathek ist, E: bereits eine externe Datei. Standard: A,B
+* [--status] - Nur Dateien mit diesem Status anzeigen: „open“, „unconfirmed“, „active“, „ignored“ oder „failed“
+* [--format] - „table“, „csv“, „json“, „yaml“, „ids“ oder „count“
+
+Eine Aktion für eine oder mehrere Dateien ausführen oder für alle, bei denen sie möglich ist:
+
+`wp eml content_files <import|deliver|stop|export|ignore|unignore> <id>...`
+
+`wp eml content_files import --all`
+
+Bei „import“ berücksichtigt die Option `--all` nur offene Dateien auf anderen Servern.
+
 ## Hauptseite oder Kopie
 
 Zeigt, ob diese Website die Hauptseite oder eine Kopie davon ist (z. B. eine Staging-Seite). Auf einer Kopie werden keine Dateien in externe Quellen exportiert oder dort gelöscht, und zeitgesteuerte Synchronisierungen pausieren.

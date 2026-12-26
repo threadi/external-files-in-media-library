@@ -838,7 +838,7 @@ class File {
 	/**
 	 * Set the file, which the proxy delivers for this file in this request instead of its cached file.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $path The absolute path.
 	 *
@@ -851,7 +851,7 @@ class File {
 	/**
 	 * Return the file, which the proxy delivers for this file: its cached file or a file from the protected directory.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<int,int> $size The requested size.
 	 *
@@ -1008,7 +1008,7 @@ class File {
 	 * 3. Copy the settings of the newly uploaded file in media library to the target file.
 	 * 4. Set attributes on target file to match as local saved external URL.
 	 *
-	 * @param bool $for_real_import True, if the file loses its external connection afterward (since 6.3.0): this is also
+	 * @param bool $for_real_import True, if the file loses its external connection afterward (since 7.0.0): this is also
 	 *                              possible for files, whose hosting could not be changed.
 	 *
 	 * @return bool

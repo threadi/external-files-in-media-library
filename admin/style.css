@@ -53,6 +53,36 @@ input[type="password"].eml-field-width, input[type="text"].eml-field-width, sele
 	z-index: 1;
 }
 
+/* title of a page with its main actions: each line starts at the same position */
+.wrap .efml-page-header {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+	padding: 9px 0 4px;
+}
+
+.wrap .efml-page-header h1.wp-heading-inline {
+	margin: 0 4px 0 0;
+	padding: 0;
+}
+
+.wrap .efml-page-header .page-title-action {
+	margin: 0;
+	top: 0;
+}
+
+/* show only the stars, if there is not enough space: the text is still available for screen readers */
+@media screen and (max-width: 1600px) {
+	.wrap .efml-page-header .review-hint-button {
+		font-size: 0;
+	}
+
+	body .efml-page-header .review-hint-button.page-title-action:after {
+		margin-left: 0;
+	}
+}
+
 body.settings_page_eml_settings .review-hint-button:after, body.media_page_efml_local_directories .review-hint-button:after, body.taxonomy-edlfw_archive .review-hint-button:after {
 	color: #d4af37;
 	content: "\f155 \f155 \f155 \f155 \f155";

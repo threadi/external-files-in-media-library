@@ -1546,7 +1546,7 @@ abstract class Url_List_Base extends Service_Base implements Service {
 	/**
 	 * Return the reason, why the content of the last upload has been rejected (set via hook during the upload).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return string
 	 * @phpstan-impure

@@ -74,7 +74,7 @@ Bitte beachte:
 * Eine lokal gespeicherte Datei behält beim Überschreiben ihren Namen und ihre URL. Dateien, die nur auf deiner Website
   geändert wurden (z. B. durch einen Bildoptimierer), werden erst überschrieben, wenn sie sich auf der externen Quelle
   ändern. Die bisherigen Größen eines Bildes bleiben erhalten, da sie in deinen Inhalten verwendet sein könnten.
-* Vor Version 6.3.0 wurden lokal gespeicherte Dateien nicht aktualisiert. Um sie neu zu laden, wähle in der Vorschau
+* Vor Version 7.0.0 wurden lokal gespeicherte Dateien nicht aktualisiert. Um sie neu zu laden, wähle in der Vorschau
   „Unveränderte Dateien erneut laden“.
 
 ## Unterverzeichnisse bei der Synchronisierung

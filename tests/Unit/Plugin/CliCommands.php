@@ -8,15 +8,19 @@
 namespace ExternalFilesInMediaLibrary\Tests\Unit\Plugin;
 
 use easyDirectoryListingForWordPress\Taxonomy;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan;
+use ExternalFilesInMediaLibrary\ExternalFiles\Content_Urls;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
-use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\Plugin\Cli;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Site_Copy;
+use ExternalFilesInMediaLibrary\Tests\ContentFilesTrait;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
+use ExternalFilesInMediaLibrary\ThirdParty\PageCaches;
 
 /**
  * Object to test the commands of WP-CLI.
@@ -29,6 +33,7 @@ use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
  * @preserveGlobalState disabled
  */
 class CliCommands extends externalFilesTests {
+	use ContentFilesTrait;
 	use LocalExportTrait;
 
 	/**
@@ -413,5 +418,107 @@ class CliCommands extends externalFilesTests {
 		$this->assertStringContainsString( '0 files', \WP_CLI::get_messages( 'success' )[2] );
 
 		$this->assertTrue( $this->run_command( 'migration', array( 'unknown' ) ) );
+	}
+
+	/**
+	 * Test the search for files in contents.
+	 *
+	 * @return void
+	 */
+	public function test_content_scan(): void {
+		$this->assertTrue( $this->run_command( 'content_scan', array( 'unknown' ) ) );
+		\WP_CLI::reset();
+
+		// nothing has been searched.
+		$this->assertFalse( $this->run_command( 'content_scan', array( 'status' ) ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'line' ) );
+		$this->assertFalse( Content_Scan::get_instance()->has_result() );
+
+		// search.
+		self::factory()->post->create( array( 'post_content' => '<img src="https://a.example/1.jpg">' ) );
+		$this->assertFalse( $this->run_command( 'content_scan', array( 'start' ) ) );
+		$this->assertStringContainsString( ': 1', \WP_CLI::get_messages( 'success' )[0] );
+		$this->assertTrue( Content_Scan::get_instance()->has_result() );
+	}
+
+	/**
+	 * Test the actions for files in contents, which are usable without a user.
+	 *
+	 * @return void
+	 */
+	public function test_content_files(): void {
+		$url = 'https://cdn.example.net/cli.jpg';
+		$this->create_external_image( $url );
+		self::factory()->post->create( array( 'post_content' => '<img src="' . $url . '"><img src="https://a.example/1.jpg">' ) );
+		$this->scan_contents();
+		$id = (string) $this->get_entry( $url )['id'];
+
+		// WP-CLI needs no user (this constant exists only in the process of this test).
+		define( 'WP_CLI', true );
+		wp_set_current_user( 0 );
+
+		// wrong usage.
+		$this->assertTrue( $this->run_command( 'content_files' ) );
+		$this->assertTrue( $this->run_command( 'content_files', array( 'unknown', $id ) ) );
+		$this->assertTrue( $this->run_command( 'content_files', array( 'deliver', '99999' ) ) );
+		$this->assertFalse( $this->run_command( 'content_files', array( 'deliver' ) ) );
+		$this->assertFalse( Content_Urls::get_instance()->is_used() );
+		\WP_CLI::reset();
+
+		// the list.
+		$this->assertFalse( $this->run_command( 'content_files', array( 'list' ) ) );
+
+		// deliver all, for which it is possible.
+		$this->assertFalse( $this->run_command( 'content_files', array( 'deliver' ), array( 'all' => true ) ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'success' ) );
+		$this->assertSame( 'active', $this->get_entry( $url )['status'] );
+		$this->assertSame( 'open', $this->get_entry( 'https://a.example/1.jpg' )['status'] );
+
+		// one of two files fails: the other one is changed anyway.
+		$other = (string) $this->get_entry( 'https://a.example/1.jpg' )['id'];
+		$this->assertTrue( $this->run_command( 'content_files', array( 'ignore', $id, $other ) ) );
+		$this->assertCount( 1, \WP_CLI::get_messages( 'warning' ) );
+		$this->assertSame( 'active', $this->get_entry( $url )['status'] );
+		$this->assertSame( 'ignored', $this->get_entry( 'https://a.example/1.jpg' )['status'] );
+		$this->assertFalse( $this->run_command( 'content_files', array( 'stop', $id ) ) );
+		$this->assertFalse( Content_Urls::get_instance()->is_used() );
+	}
+
+	/**
+	 * Test that all pages in a cache are cleared once at the end, if many files are changed.
+	 *
+	 * The functions of the page caches are defined here, as this class runs its tests in separate processes.
+	 *
+	 * @return void
+	 */
+	public function test_page_caches(): void {
+		$GLOBALS['efml_test_calls'] = array();
+		foreach ( array( 'w3tc_flush_post', 'wpfc_clear_post_cache_by_id', 'rocket_clean_post', 'wpsc_delete_post_cache', 'sg_cachepress_purge_cache', 'w3tc_flush_posts', 'wpfc_clear_all_cache', 'rocket_clean_domain', 'wp_cache_clear_cache', 'wpo_cache_flush', 'sg_cachepress_purge_everything' ) as $function ) {
+			eval( 'function ' . $function . '( ...$args ) { $GLOBALS["efml_test_calls"][] = array( "' . $function . '", $args ); }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+		}
+		eval( 'class WPO_Page_Cache { public static function delete_single_post_cache( ...$args ) { $GLOBALS["efml_test_calls"][] = array( "wpo", $args ); } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+		eval( 'class comet_cache { public static function clear( ...$args ) { $GLOBALS["efml_test_calls"][] = array( "comet", $args ); } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+
+		$post_id = self::factory()->post->create();
+		$caches  = PageCaches::get_instance();
+
+		// a single page.
+		$caches->clear( array( $post_id ), false );
+		$calls = array_column( $GLOBALS['efml_test_calls'], 1, 0 );
+		$this->assertCount( 6, $calls );
+		foreach ( array( 'w3tc_flush_post', 'wpfc_clear_post_cache_by_id', 'rocket_clean_post', 'wpsc_delete_post_cache', 'wpo' ) as $name ) {
+			$this->assertSame( array( $post_id ), $calls[ $name ], $name );
+		}
+		$this->assertSame( array( get_permalink( $post_id ) ), $calls['sg_cachepress_purge_cache'] );
+
+		// many files, which could be used in each page.
+		$GLOBALS['efml_test_calls'] = array();
+		$caches->clear( array(), true );
+		$caches->clear( array( $post_id ), true );
+		$this->assertSame( array(), $GLOBALS['efml_test_calls'] );
+		$this->assertSame( 2, did_action( 'litespeed_purge_all' ) );
+		$this->assertSame( 10, has_action( 'shutdown', array( $caches, 'clear_all' ) ) );
+		$caches->clear_all();
+		$this->assertSame( array( 'w3tc_flush_posts', 'wpfc_clear_all_cache', 'rocket_clean_domain', 'wp_cache_clear_cache', 'wpo_cache_flush', 'sg_cachepress_purge_everything', 'comet' ), array_column( $GLOBALS['efml_test_calls'], 0 ) );
 	}
 }

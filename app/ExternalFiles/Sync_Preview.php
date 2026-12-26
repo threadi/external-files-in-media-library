@@ -120,7 +120,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Initialize this object.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -177,7 +177,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Return whether the actual user could use the preview: it is enabled and the role of the user is allowed to.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source, which should be synchronized (0 for any).
 	 *
@@ -199,7 +199,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Return whether the actual user has hidden the preview (not possible, if it is needed to confirm changes).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source, which should be synchronized (0 for any).
 	 *
@@ -236,7 +236,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Save via AJAX whether the actual user wants to see the preview and return the next dialog.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -288,7 +288,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Return the dialog, which loads the preview as soon as it is shown.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param Service_Base $listing_obj The service of the external source.
 	 * @param int          $term_id     The ID of the external source.
@@ -334,7 +334,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Send the preview via AJAX: large external sources are listed in several requests.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -424,7 +424,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Create the preview for the given external source or continue it.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int                 $term_id  The ID of the external source.
 	 * @param array<string,mixed> $preview  The preview to continue (empty to start a new one).
@@ -460,7 +460,7 @@ class Sync_Preview extends Tools_Base {
 		 *
 		 * Use it to add the hooks, which decide during the synchronization which files are used.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param string $url The used URL.
 		 * @param array<string,mixed> $term_data The term data.
 		 * @param int $term_id The ID of the external source.
@@ -527,7 +527,7 @@ class Sync_Preview extends Tools_Base {
 			/**
 			 * Run tasks after the files of an external source have been listed for the preview of its synchronization.
 			 *
-			 * @since 6.3.0 Available since 6.3.0.
+			 * @since 7.0.0 Available since 7.0.0.
 			 */
 			do_action( 'efml_after_sync_preview' );
 			remove_action( 'efml_subdirectory_skipped', array( $this, 'add_skipped_directory' ) );
@@ -847,7 +847,7 @@ class Sync_Preview extends Tools_Base {
 			return $saved_state !== $state;
 		}
 
-		// files, which have been synchronized before version 6.3.0, have no saved state: use their size and time.
+		// files, which have been synchronized before version 7.0.0, have no saved state: use their size and time.
 		$synced_time = absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) );
 		$metadata    = wp_get_attachment_metadata( $attachment_id, true );
 		$saved_size  = is_array( $metadata ) ? absint( $metadata['filesize'] ?? 0 ) : 0;
@@ -858,7 +858,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Return the state of the given file of an external source: its size and its modification time.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<string,mixed> $file The file from the external source.
 	 *
@@ -980,7 +980,7 @@ class Sync_Preview extends Tools_Base {
 		/**
 		 * Filter the dialog with the preview of a synchronization.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param array<string,mixed> $dialog The dialog.
 		 * @param int $term_id The ID of the external source.
 		 * @param array<string,int> $counts The number of files for each kind of change.
@@ -1025,7 +1025,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Return the selection for a synchronization from the chosen changes of the actual user and forget the preview.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int               $term_id The ID of the external source.
 	 * @param array<int,string> $changes The chosen changes.
@@ -1055,7 +1055,7 @@ class Sync_Preview extends Tools_Base {
 	/**
 	 * Return the selection of the running synchronization of the given external source.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -1070,7 +1070,7 @@ class Sync_Preview extends Tools_Base {
 	 * Return whether not all files are loaded by the running synchronization of the given external source: the user has
 	 * chosen the changes or changed files are not overwritten.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -1084,7 +1084,7 @@ class Sync_Preview extends Tools_Base {
 	 * Return only the files, which should be loaded by a synchronization with chosen changes or if changed files are not
 	 * overwritten. The other existing files are marked, so they are not deleted at the end of the synchronization.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<int,array<string,mixed>> $files   The files from the external source.
 	 * @param int                            $term_id The ID of the external source.

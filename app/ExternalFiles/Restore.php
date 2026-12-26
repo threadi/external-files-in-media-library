@@ -329,7 +329,7 @@ class Restore {
 	 * @param int  $attachment_id    The attachment ID.
 	 * @param bool $delete_on_target True to delete the copies on the external sources afterward.
 	 * @param bool $use_free_path    True to use another path, if the original path is unknown or used by another file
-	 *                               (since 6.3.0). Otherwise, the file is not restored then.
+	 *                               (since 7.0.0). Otherwise, the file is not restored then.
 	 *
 	 * @return bool
 	 */

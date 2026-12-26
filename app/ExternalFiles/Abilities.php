@@ -204,7 +204,8 @@ class Abilities {
 			$this->get_info_abilities(),
 			$this->get_source_abilities(),
 			$this->get_queue_abilities(),
-			$this->get_export_abilities()
+			$this->get_export_abilities(),
+			$this->get_content_abilities()
 		);
 
 		/**
@@ -1093,6 +1094,115 @@ class Abilities {
 	}
 
 	/**
+	 * Return the abilities for files, which are used in contents.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function get_content_abilities(): array {
+		$content_files = Content_Files::get_instance();
+
+		return array(
+			'scan-content'        => array(
+				'label'               => __( 'Search for files in contents', 'external-files-in-media-library' ),
+				'description'         => __( 'Searches the contents of the website (posts, pages, templates, widgets and the data of page builders) for files, which are embedded by their URL. Only a limited amount of contents is checked per call: repeat the call until "running" is false. The contents are not changed.', 'external-files-in-media-library' ),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'running'  => array( 'type' => 'boolean' ),
+						'total'    => array( 'type' => 'integer' ),
+						'done'     => array( 'type' => 'integer' ),
+						'finished' => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( $this, 'scan_content' ),
+				'permission_callback' => array( $this, 'can_manage_files' ),
+				'annotations'         => $this->get_annotations( false, false, true ),
+			),
+			'list-content-files'  => array(
+				'label'               => __( 'List files in contents', 'external-files-in-media-library' ),
+				'description'         => __( 'Returns the files found by the ability "scan-content" with their status, the contents, which use them, and the possible actions. By default, only files on other servers are returned.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'default'              => array(),
+					'properties'           => array(
+						'cases'    => array(
+							'type'        => 'array',
+							'items'       => array(
+								'type' => 'string',
+								'enum' => array_keys( $content_files->get_case_labels() ),
+							),
+							'default'     => array( Content_Index::CASE_EXTERNAL, Content_Index::CASE_KNOWN ),
+							'description' => __( 'A: on another server, B: on another server and also in the media library, C: file of the media library, D: local file, which is not in the media library, E: already an external file.', 'external-files-in-media-library' ),
+						),
+						'statuses' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type' => 'string',
+								'enum' => array_keys( $content_files->get_status_labels() ),
+							),
+						),
+						'search'   => array(
+							'type'        => 'string',
+							'description' => __( 'Return only files with this text in their URL.', 'external-files-in-media-library' ),
+						),
+						'page'     => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+							'default' => 1,
+						),
+						'per_page' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+							'maximum' => self::MAX_FILES_IN_RESPONSE,
+							'default' => 20,
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'total' => array( 'type' => 'integer' ),
+						'items' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'object' ),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'list_content_files' ),
+				'permission_callback' => array( $this, 'can_manage_files' ),
+				'annotations'         => $this->get_annotations( true, false, true ),
+			),
+			'handle-content-file' => array(
+				'label'               => __( 'Handle a file in contents', 'external-files-in-media-library' ),
+				'description'         => __( 'Runs one of the possible actions, which the ability "list-content-files" returns for a file. "import" adds the file to the media library, "deliver" uses the existing file in the media library. In both cases the URL is replaced in the output of the contents, but not in the contents themselves. "stop" ends this. "export" offloads a file of the media library. "ignore" and "unignore" change whether the file is shown as open.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'id'     => array(
+							'type'        => 'integer',
+							'minimum'     => 1,
+							'description' => __( 'The ID returned by the ability "list-content-files".', 'external-files-in-media-library' ),
+						),
+						'action' => array(
+							'type' => 'string',
+							'enum' => array_keys( $content_files->get_action_labels() ),
+						),
+					),
+					'required'             => array( 'id', 'action' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => array( $this, 'handle_content_file' ),
+				'permission_callback' => array( $this, 'can_manage_files' ),
+				'annotations'         => $this->get_annotations( false, false, true ),
+			),
+		);
+	}
+
+	/**
 	 * Return the abilities to handle the queue.
 	 *
 	 * @return array<string,array<string,mixed>>
@@ -1767,6 +1877,64 @@ class Abilities {
 			'per_page'    => $per_page,
 			'total_pages' => absint( $result->max_num_pages ),
 		);
+	}
+
+	/**
+	 * Search for files in contents: start it or work on a running search.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function scan_content(): array {
+		$scan = Content_Scan::get_instance();
+		$scan->start();
+		$scan->process( Import_Runs::get_instance()->get_deadline() );
+		return Content_Files::get_instance()->get_scan_state();
+	}
+
+	/**
+	 * Return files, which are used in contents.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function list_content_files( mixed $input = null ): array {
+		$input = $this->get_input( $input );
+		return Content_Files::get_instance()->get_files(
+			array(
+				'cases'    => $input['cases'] ?? array( Content_Index::CASE_EXTERNAL, Content_Index::CASE_KNOWN ),
+				'statuses' => $input['statuses'] ?? array(),
+				'search'   => $input['search'] ?? '',
+				'page'     => max( 1, $this->get_int( $input, 'page' ) ),
+				'per_page' => isset( $input['per_page'] ) ? max( 1, min( self::MAX_FILES_IN_RESPONSE, $this->get_int( $input, 'per_page' ) ) ) : 20,
+			)
+		);
+	}
+
+	/**
+	 * Run an action for a file, which is used in contents.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function handle_content_file( mixed $input = null ): array|WP_Error {
+		$input  = $this->get_input( $input );
+		$id     = $this->get_int( $input, 'id' );
+		$result = Content_Files::get_instance()->run_action( $id, $this->get_scalar_as_string( $input['action'] ?? '' ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		// return the changed file.
+		$row = Content_Index::get_instance()->get( $id );
+		return is_null( $row ) ? array() : Content_Files::get_instance()->get_file( $row, Content_Index::get_instance()->get_usage( array( $id ) )[ $id ] ?? array() );
 	}
 
 	/**

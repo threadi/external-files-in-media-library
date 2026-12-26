@@ -93,7 +93,7 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Name of the post meta with the hash of the file on the external source, from which the local file has been created.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 */
 	public const HASH_META = 'efml_sync_hash';
 
@@ -677,7 +677,7 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Return the dialog to confirm the synchronization without a preview.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param Service_Base $listing_obj The service of the external source.
 	 * @param int          $term_id     The ID of the external source.
@@ -712,7 +712,7 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Return the state and the options of the synchronization of an external source for the DataView.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -766,7 +766,7 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Return the links for the synchronized files of an external source for the DataView (empty, if there are none).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $term_id The ID of the external source.
 	 *
@@ -1331,7 +1331,7 @@ class Synchronization extends Tools_Base {
 	 * Return the IDs of the files of the given external source, which are deleted, if they do not exist there anymore
 	 * (not the files, which have been exported to it).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int                     $term_id The ID of the external source.
 	 * @param array<int|string,mixed> $filter  Additional condition for the meta query.
@@ -2029,7 +2029,7 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Return the hash of the loaded file, if a synchronization is running.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param array<string,mixed> $file_data The data of the loaded file.
 	 *
@@ -2046,7 +2046,7 @@ class Synchronization extends Tools_Base {
 	 *
 	 * A local file, which has only been changed on this website (e.g. by an image optimizer), is kept.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int                 $attachment_id The ID of the file.
 	 * @param array<string,mixed> $file_data     The data of the loaded file.
@@ -2148,7 +2148,7 @@ class Synchronization extends Tools_Base {
 			return $saved_hash !== $hash;
 		}
 
-		// files, which have been synchronized before version 6.3.0, have no hash: use their time.
+		// files, which have been synchronized before version 7.0.0, have no hash: use their time.
 		$synced_time = absint( get_post_meta( $attachment_id, 'eml_synced_time', true ) );
 		$time        = absint( explode( '|', $this->file_state )[1] ?? 0 );
 		if ( 0 === $time ) {
@@ -2160,7 +2160,7 @@ class Synchronization extends Tools_Base {
 	/**
 	 * Set the state of the file, which is synchronized next (see Sync_Preview::get_state()).
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $state The state, empty if it is not known.
 	 *

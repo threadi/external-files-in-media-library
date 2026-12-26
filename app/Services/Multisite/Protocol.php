@@ -476,7 +476,7 @@ class Protocol extends Protocol_Base {
 	 *
 	 * Like for the hosting: only a website, which leaves its group, could save these files locally.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return bool
 	 */

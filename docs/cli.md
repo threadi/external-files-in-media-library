@@ -166,6 +166,28 @@ Image optimizers need the local files of images. "create" saves local working co
 
 `wp eml working_copies <create|finish|status>`
 
+## Files in contents
+
+Search in your contents for files, which are embedded by their URL (see [files in your contents](content-files.md)). "start" searches in all contents and waits for the end, "status" shows the result of the last search. Your contents are not changed.
+
+`wp eml content_scan <start|status>`
+
+Show the found files with their IDs, by default only the ones on other servers:
+
+`wp eml content_files list [--case=<case>] [--status=<status>] [--format=<format>]`
+
+* [--case] - Show only these cases, separated by commas. A: on another server, B: on another server and also in the media library, C: file of the media library, D: local file, which is not in the media library, E: already an external file. Default: A,B
+* [--status] - Show only files with this status: "open", "unconfirmed", "active", "ignored" or "failed"
+* [--format] - "table", "csv", "json", "yaml", "ids" or "count"
+
+Run an action for one or more files or for all files, for which it is possible:
+
+`wp eml content_files <import|deliver|stop|export|ignore|unignore> <id>...`
+
+`wp eml content_files import --all`
+
+With "import", the option `--all` only uses open files on other servers.
+
 ## Main website or copy
 
 Shows whether this website is the main website or a copy of it (e.g. a staging site). On a copy, files are not exported to or deleted on external sources, and scheduled synchronizations are paused.

@@ -2,7 +2,7 @@
 
 Standardmäßig kann jeder eine externe Datei laden, der ihre URL auf deiner Website kennt. Du kannst das auf angemeldete Benutzer oder auf ausgewählte Rollen und Benutzer beschränken.
 
-Erfordert _External Files in Media Library_ 6.3.0 oder neuer.
+Erfordert _External Files in Media Library_ 7.0.0 oder neuer.
 
 ## Drei Ebenen
 

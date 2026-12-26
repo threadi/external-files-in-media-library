@@ -407,7 +407,7 @@ class SyncPreview extends externalFilesTests {
 	}
 
 	/**
-	 * Files, which have been synchronized before version 6.3.0, are compared by their size and time.
+	 * Files, which have been synchronized before version 7.0.0, are compared by their size and time.
 	 *
 	 * @return void
 	 */

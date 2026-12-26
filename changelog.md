@@ -1,9 +1,14 @@
 # Changelog
 
-## [6.3.0] - unreleased
+## [7.0.0] - unreleased
 
 ### Added
 
+- Added search for files, which your contents load directly from other servers, incl. the data of more than 20 page builders: you decide for each file, whether it is added to and delivered via your media library. Your contents are not changed, only the URLs in their output (overview requires WordPress 7.0 or newer)
+- Added offloading of single files from the list of the files in your contents and adding of local files, which are not in the media library
+- Added hints about files from other servers in Site Health and the dashboard widget, and the contents using a file in its details
+- Added goal in the quickstart, WP CLI commands and abilities for files in contents
+- Added clearing of the affected pages in page caches after a file in a content has been changed
 - Added search, sorting and a choice between grid and table for the services in "Add External Files" (requires WordPress 7.0 or newer, older versions show the tiles as before)
 - Added search, sorting, filters and a choice between table and grid for your external sources, with the state of synchronization and export and the interval at a glance (requires WordPress 7.0 or newer, older versions show the table as before)
 - Added option to turn the automatic synchronization of an external source on and off in its settings
@@ -23,6 +28,7 @@
 
 ### Changed
 
+- Moved the support for the block editor, Brizy and Elementor to the namespace `ExternalFilesInMediaLibrary\ThirdParty\PageBuilder`: the former class names still work, only who removes one of them via the hook `efml_third_party_support` must use the new name
 - Local files of uploads, which are exported right away, are deleted at the end of the request, so other plugins could still work with them (e.g. to send them via email)
 - Exported files in the own directories of other plugins (e.g. uploads of forms) keep their local files, as these plugins could have saved their URLs
 - "Import as real file" is available for all external files, e.g. also from Dropbox, FTP, ZIP files and Google Drive

@@ -113,6 +113,13 @@ class Files {
 		Local_Urls::get_instance()->init();
 		Url_Index::get_instance()->init();
 
+		// initialize the search for files in contents and the replacement of their URLs during the output.
+		Content_Index::get_instance()->init();
+		Content_Scan::get_instance()->init();
+		Content_Urls::get_instance()->init();
+		Content_Css::get_instance()->init();
+		Content_Files::get_instance()->init();
+
 		// initialize the redirect of proxy URLs of files, which are no external files anymore.
 		Former_Proxy_Urls::get_instance()->init();
 
@@ -645,7 +652,7 @@ class Files {
 	/**
 	 * Return the external file with the given ID for a request to the proxy, or false if it does not exist.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -668,7 +675,7 @@ class Files {
 	 * name: files with exactly this name (also regarding upper and lower case) before others, files in trash at last,
 	 * files without an own directory before others and the oldest of them.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $name   The name.
 	 * @param bool   $former True to search in the former titles.

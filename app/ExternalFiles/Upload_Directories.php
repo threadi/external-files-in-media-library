@@ -71,7 +71,7 @@ class Upload_Directories {
 	/**
 	 * Initialize this object.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -87,7 +87,7 @@ class Upload_Directories {
 	 * Remember the uploads directory of the website: it could be changed permanently for all uploads, while other
 	 * plugins change it only for the moment of their own uploads.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @return void
 	 */
@@ -116,7 +116,7 @@ class Upload_Directories {
 	/**
 	 * Return whether the given directory is one, in which WordPress saves the uploads for the media library.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $directory The absolute path of the directory.
 	 *
@@ -149,7 +149,7 @@ class Upload_Directories {
 		 * All other directories belong to other plugins: names of their files are not changed and their local files are
 		 * kept after the export. Use this hook, if your website saves the files of its media library in own folders.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool   $is_media_directory True, if the directory is used for the uploads of the media library.
 		 * @param string $directory          The absolute path of the directory, without trailing slash.
 		 */
@@ -186,7 +186,7 @@ class Upload_Directories {
 	/**
 	 * Return whether the file of the given attachment is saved in the own directory of another plugin.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -201,7 +201,7 @@ class Upload_Directories {
 	 * Return whether the local files of the given attachment are kept after its export, as they are saved in the own
 	 * directory of another plugin.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -216,7 +216,7 @@ class Upload_Directories {
 		 * This is the case for files in the own directories of other plugins. The setting "Do not delete local files"
 		 * keeps the local files independent of this hook.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool $keep          True to keep the local files.
 		 * @param int  $attachment_id The attachment ID.
 		 */
@@ -227,7 +227,7 @@ class Upload_Directories {
 	 * Return whether the local files of the given attachment are kept after its export: by the setting or as another
 	 * plugin uses them.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -240,7 +240,7 @@ class Upload_Directories {
 	/**
 	 * Return whether the direct access to the local file of the given attachment is denied by its directory.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
@@ -269,7 +269,7 @@ class Upload_Directories {
 		 * files. Directories, which are only protected in the configuration of the web server (e.g. nginx), are not
 		 * detected: use this hook for them.
 		 *
-		 * @since 6.3.0 Available since 6.3.0.
+		 * @since 7.0.0 Available since 7.0.0.
 		 * @param bool   $is_protected  True, if the direct access is denied.
 		 * @param int    $attachment_id The attachment ID.
 		 * @param string $file          The absolute path of the file (empty, if unknown).
@@ -414,7 +414,7 @@ class Upload_Directories {
 	/**
 	 * Prevent the export of files with denied direct access, if they would be public on all external sources.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param bool $result            True to prevent the export.
 	 * @param File $external_file_obj The file object.
@@ -441,7 +441,7 @@ class Upload_Directories {
 	/**
 	 * Prevent the export of files with denied direct access to an external source, on which they would be public.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param bool $result            True to prevent the export.
 	 * @param File $external_file_obj The file object.
@@ -456,7 +456,7 @@ class Upload_Directories {
 	/**
 	 * Return the reason, why the export of the given file is prevented, for the log.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param string $reason            The reason.
 	 * @param File   $external_file_obj The file object.
@@ -476,7 +476,7 @@ class Upload_Directories {
 	/**
 	 * Show a marker for local files in the media library, which are not exported because of their protection.
 	 *
-	 * @since 6.3.0 Available since 6.3.0.
+	 * @since 7.0.0 Available since 7.0.0.
 	 *
 	 * @param int $attachment_id The attachment ID.
 	 *
