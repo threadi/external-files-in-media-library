@@ -142,6 +142,34 @@ class Source_Metadata {
 	 * @return void
 	 */
 	public function apply( int $attachment_id, array $values ): void {
+		$this->save( $attachment_id, $values, false );
+	}
+
+	/**
+	 * Use the given values of the source for the given attachment, also instead of existing values. Only for files,
+	 * which have just been added to the media library.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param int                 $attachment_id The attachment ID.
+	 * @param array<string,mixed> $values        The values of the source (only the given fields are used).
+	 *
+	 * @return void
+	 */
+	public function replace( int $attachment_id, array $values ): void {
+		$this->save( $attachment_id, $values, true );
+	}
+
+	/**
+	 * Save the given values of the source for the given attachment.
+	 *
+	 * @param int                 $attachment_id The attachment ID.
+	 * @param array<string,mixed> $values        The values of the source (only the given fields are used).
+	 * @param bool                $replace       True to replace also values, which have been changed in the media library.
+	 *
+	 * @return void
+	 */
+	private function save( int $attachment_id, array $values, bool $replace ): void {
 		// get the sanitized values of the source.
 		$values = $this->sanitize( $values );
 
@@ -180,7 +208,7 @@ class Source_Metadata {
 			}
 
 			// bail if the value has been changed in the media library.
-			if ( '' !== $actual[ $field ] && ( ! isset( $last[ $field ] ) || $last[ $field ] !== $actual[ $field ] ) ) {
+			if ( ! $replace && '' !== $actual[ $field ] && ( ! isset( $last[ $field ] ) || $last[ $field ] !== $actual[ $field ] ) ) {
 				continue;
 			}
 

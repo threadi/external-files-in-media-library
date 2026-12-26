@@ -31,6 +31,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Http;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
+use ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
@@ -2514,7 +2515,8 @@ abstract class Url_List_Base extends Service_Base implements Service {
 	/**
 	 * Set the data from the list on the imported file: service, alternative text, caption and description.
 	 *
-	 * The title is not changed, as it must match the file name for the proxy of external files.
+	 * The title is not changed, as it must match the file name for the proxy of external files. Values, which have been
+	 * changed in the media library, are kept.
 	 *
 	 * @param File                $external_file_obj The external file object.
 	 * @param array<string,mixed> $file_data The file data.
@@ -2538,29 +2540,26 @@ abstract class Url_List_Base extends Service_Base implements Service {
 			$external_file_obj->set_fields( array() );
 		}
 
+		// get whether this file is new. Otherwise, it is updated by a synchronization.
+		$is_new = '' === get_post_meta( $attachment_id, self::META_IMPORTED_FROM, true );
+
 		// save the list this file is imported from.
 		update_post_meta( $attachment_id, self::META_IMPORTED_FROM, absint( $file_data['efml_url_list']['list'] ?? 0 ) );
 
 		// get the meta data from the list.
 		$meta = isset( $file_data['efml_url_list']['meta'] ) && is_array( $file_data['efml_url_list']['meta'] ) ? $file_data['efml_url_list']['meta'] : array();
 
-		// set caption and description.
-		$post_data = array();
-		if ( ! empty( $meta['caption'] ) ) {
-			$post_data['post_excerpt'] = wp_kses_post( $meta['caption'] );
-		}
-		if ( ! empty( $meta['description'] ) ) {
-			$post_data['post_content'] = wp_kses_post( $meta['description'] );
-		}
-		if ( ! empty( $post_data ) ) {
-			$post_data['ID'] = $attachment_id;
-			wp_update_post( $post_data );
+		// use only the values, which the list contains.
+		$meta = array_filter( array_intersect_key( $meta, array_flip( array( 'alt', 'caption', 'description' ) ) ) );
+
+		// use them for a new file, also instead of the values, which WordPress has set (e.g. from the IPTC data).
+		if ( $is_new ) {
+			Source_Metadata::get_instance()->replace( $attachment_id, $meta );
+			return;
 		}
 
-		// set the alternative text.
-		if ( ! empty( $meta['alt'] ) ) {
-			update_post_meta( $attachment_id, '_wp_attachment_image_alt', sanitize_text_field( $meta['alt'] ) );
-		}
+		// update the values, except those, which have been changed in the media library.
+		Source_Metadata::get_instance()->apply( $attachment_id, $meta );
 	}
 
 	/**

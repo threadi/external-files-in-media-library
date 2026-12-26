@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Tests\Unit\Services;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
+use ExternalFilesInMediaLibrary\ExternalFiles\Source_Metadata;
 use ExternalFilesInMediaLibrary\Services\Csv;
 use ExternalFilesInMediaLibrary\Services\Url_List\Protocol;
 use ExternalFilesInMediaLibrary\Services\Url_List_Base;
@@ -737,5 +738,77 @@ class UrlList extends externalFilesTests {
 		// it is deleted, the other file is kept.
 		$this->assertFalse( Files::get_instance()->get_file_by_url( 'https://files.example.com/second.pdf' ) );
 		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, Files::get_instance()->get_file_by_url( 'https://example.com/example.pdf' ) );
+	}
+
+	/**
+	 * Test that synchronizations use changed values of the list, but keep the values, which have been changed in the
+	 * media library.
+	 *
+	 * @dataProvider provide_sync_requests
+	 *
+	 * @param string $request The request, in which the synchronization runs.
+	 *
+	 * @return void
+	 */
+	public function test_synchronization_keeps_own_values( string $request ): void {
+		$this->list_content = "Datei;Alt;Caption;Description\nhttps://example.com/example.pdf;Alt 1;Caption \\1;Description 1\n";
+		$this->enable_synchronization();
+		$term_id = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'csv', self::LIST_URL, $this->get_fields_for_url( self::LIST_URL ) );
+		$this->run_sync( $request, self::LIST_URL, $term_id );
+		$this->check_values( array( 'Alt 1', 'Caption \\1', 'Description 1' ) );
+
+		// changed values of the list are used.
+		$this->list_content = str_replace( '1', '2', $this->list_content );
+		$this->run_sync( $request, self::LIST_URL, $term_id );
+		$this->check_values( array( 'Alt 2', 'Caption \\2', 'Description 2' ) );
+
+		// change two values in the media library.
+		$attachment_id = Files::get_instance()->get_file_by_url( 'https://example.com/example.pdf' )->get_id();
+		update_post_meta( $attachment_id, '_wp_attachment_image_alt', 'My alternative text' );
+		wp_update_post(
+			array(
+				'ID'           => $attachment_id,
+				'post_excerpt' => 'My caption',
+			)
+		);
+
+		// they are kept with an unchanged and with a changed list, the other value is still updated.
+		$this->run_sync( $request, self::LIST_URL, $term_id );
+		$this->check_values( array( 'My alternative text', 'My caption', 'Description 2' ) );
+		$this->list_content = str_replace( '2', '3', $this->list_content );
+		$this->run_sync( $request, self::LIST_URL, $term_id );
+		$this->check_values( array( 'My alternative text', 'My caption', 'Description 3' ) );
+	}
+
+	/**
+	 * Test that the values of the list are used for a new file, although WordPress has already set own values (e.g.
+	 * the caption of the IPTC data of a locally saved image).
+	 *
+	 * @return void
+	 */
+	public function test_values_of_list_for_new_file(): void {
+		$attachment_id = self::factory()->attachment->create( array( 'post_excerpt' => 'Caption of the image' ) );
+		$file_data     = array(
+			'efml_url_list' => array(
+				'service' => 'csv',
+				'list'    => 1,
+				'meta'    => array( 'caption' => 'Caption of the list' ),
+			),
+		);
+		Csv::get_instance()->set_file_data_after_saving( Files::get_instance()->get_file( $attachment_id ), $file_data );
+		$this->assertSame( 'Caption of the list', get_post_field( 'post_excerpt', $attachment_id ) );
+	}
+
+	/**
+	 * Check the alternative text, the caption and the description of the first file of the list.
+	 *
+	 * @param array<int,string> $expected The expected values.
+	 *
+	 * @return void
+	 */
+	private function check_values( array $expected ): void {
+		$external_file_obj = Files::get_instance()->get_file_by_url( 'https://example.com/example.pdf' );
+		$this->assertInstanceOf( \ExternalFilesInMediaLibrary\ExternalFiles\File::class, $external_file_obj );
+		$this->assertSame( $expected, array_values( Source_Metadata::get_instance()->get_values( $external_file_obj->get_id() ) ) );
 	}
 }
