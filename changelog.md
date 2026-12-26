@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- Fixed loss of credentials of external sources and files during the update from version 4.0.0 or older: they are converted now, also on websites, which have already been updated from these versions
 - Fixed missing update of locally saved files (e.g. from Dropbox, SFTP and local directories) during the synchronization, if they have been changed on their external source
 - Fixed timeout of manual synchronizations with many or large files, if "Synchronize without background processing" is enabled: the dialog continues them with several requests
 - Fixed missing connection test for WebDAV

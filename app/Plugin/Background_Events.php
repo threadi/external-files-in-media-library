@@ -129,6 +129,7 @@ class Background_Events {
 				Update::CRON_METADATA_FILE,
 				Update::CRON_LOG_CREDENTIALS,
 				Update::CRON_PROXY_NAMES,
+				Update::CRON_OLD_CREDENTIALS,
 			)
 		);
 	}

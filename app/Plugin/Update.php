@@ -15,13 +15,12 @@ use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\ExportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Subdirectories;
+use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\File_Types;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Media_Dialog;
-use ExternalFilesInMediaLibrary\ExternalFiles\Protocols;
-use ExternalFilesInMediaLibrary\ExternalFiles\Protocols\Ftp;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
@@ -78,6 +77,20 @@ class Update {
 	public const OPTION_PROXY_NAMES = 'efml_update_proxy_names_last_id';
 
 	/**
+	 * Name of the event in WP-Cron, which continues the conversion of the credentials of version 4.0.0 or older.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const CRON_OLD_CREDENTIALS = 'efml_update_old_credentials';
+
+	/**
+	 * Name of the option with the last attachment ID, whose old credentials have been checked (only while it runs).
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 */
+	public const OPTION_OLD_CREDENTIALS = 'efml_update_old_credentials_last_id';
+
+	/**
 	 * Instance of this object.
 	 *
 	 * @var ?Update
@@ -119,6 +132,7 @@ class Update {
 		add_action( self::CRON_METADATA_FILE, array( $this, 'continue_metadata_file_migration' ) );
 		add_action( self::CRON_LOG_CREDENTIALS, array( $this, 'continue_log_credentials_removal' ) );
 		add_action( self::CRON_PROXY_NAMES, array( $this, 'continue_proxy_names_check' ) );
+		add_action( self::CRON_OLD_CREDENTIALS, array( $this, 'continue_old_credentials_conversion' ) );
 	}
 
 	/**
@@ -324,6 +338,9 @@ class Update {
 	 * @return void
 	 */
 	public function version500(): void {
+		// convert the credentials of the external sources, before anything reads them with the new key.
+		$this->convert_old_credentials_of_sources();
+
 		// enable file hiding.
 		update_option( 'eml_directory_listing_hide_not_supported_file_types', 1 );
 
@@ -384,45 +401,6 @@ class Update {
 
 		// set caching options.
 		add_option( 'efml_directory_listing_used', 0, '', true );
-
-		// convert the installation hash.
-		if ( ! defined( 'EDLFW_HASH' ) ) {
-			define( 'EDLFW_HASH', get_option( 'edlfw_hash', '' ) );
-		}
-
-		// migrate existing external sources to new format.
-		$query = array(
-			'taxonomy'   => 'edlfw_archive',
-			'hide_empty' => false,
-		);
-		$terms = new WP_Term_Query( $query );
-		foreach ( $terms->terms as $term ) {
-			// bail if path is set.
-			if ( ! empty( get_term_meta( $term->term_id, 'path', true ) ) ) {
-				continue;
-			}
-
-			// get the name, which contains the URL.
-			$url = $term->name;
-
-			// get the protocol handler for this URL.
-			$protocol_handler = Protocols::get_instance()->get_protocol_object_for_url( $url );
-
-			// bail if this is not an FTP protocol.
-			if ( ! $protocol_handler instanceof FTP ) {
-				continue;
-			}
-
-			// set path.
-			update_term_meta( $term->term_id, 'path', $term->name );
-
-			// create fields.
-			$fields                      = $protocol_handler->get_fields();
-			$fields['server']['value']   = $url;
-			$fields['login']['value']    = Crypt::get_instance()->decrypt( (string) get_term_meta( $term->term_id, 'login', true ), 'term_meta:login' );
-			$fields['password']['value'] = Crypt::get_instance()->decrypt( (string) get_term_meta( $term->term_id, 'password', true ), 'term_meta:password' );
-			update_term_meta( $term->term_id, 'fields', Crypt::get_instance()->encrypt( Helper::get_json( $fields ), Taxonomy::FIELDS_CONTEXT ) );
-		}
 	}
 
 	/**
@@ -646,6 +624,11 @@ class Update {
 		// use own directories in the URLs of the proxy for files with the same name (continued via WP-Cron, if it does
 		// not fit into this request).
 		$this->check_proxy_names( 10 );
+
+		// convert the credentials saved by version 4.0.0 or older, also on websites, which have already been updated
+		// from these versions (continued via WP-Cron, if it does not fit into this request).
+		$this->convert_old_credentials_of_sources();
+		$this->convert_old_credentials_of_files( 10 );
 
 		// add the capability for the preview of synchronizations.
 		$this->add_sync_preview_capability();
@@ -949,6 +932,11 @@ class Update {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_PROXY_NAMES );
 		}
 
+		// plan the conversion of the old credentials.
+		if ( false !== get_option( self::OPTION_OLD_CREDENTIALS, false ) && ! wp_next_scheduled( self::CRON_OLD_CREDENTIALS ) ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_OLD_CREDENTIALS );
+		}
+
 		// bail if no migration waits.
 		if ( false === get_option( self::OPTION_METADATA_FILE, false ) ) {
 			return;
@@ -1098,5 +1086,249 @@ class Update {
 			// save the setting.
 			update_term_meta( $term_id, Sync_Subdirectories::SETTING, Sync_Subdirectories::YES );
 		}
+	}
+
+	/**
+	 * Decrypt a value, which has been encrypted by version 4.0.0 or older.
+	 *
+	 * @param string $encrypted_text The encrypted text.
+	 * @param mixed  $key            The key.
+	 *
+	 * @return string|null The decrypted text or null, if it could not be decrypted with this key.
+	 */
+	private function decrypt_old_value( string $encrypted_text, mixed $key ): ?string {
+		// bail if no key is given or OpenSSL is not available.
+		if ( ! is_string( $key ) || '' === $key || ! function_exists( 'openssl_decrypt' ) ) {
+			return null;
+		}
+
+		// split the value in its two parts.
+		$parts = explode( ':', (string) base64_decode( $encrypted_text, true ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+		if ( 2 !== count( $parts ) ) {
+			return null;
+		}
+		$iv   = (string) base64_decode( $parts[0], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+		$data = (string) base64_decode( $parts[1], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+		// bail if the parts are not complete.
+		if ( 16 !== strlen( $iv ) || strlen( $data ) <= 32 ) {
+			return null;
+		}
+
+		// bail if the value has not been encrypted with this key.
+		$text = substr( $data, 32 );
+		if ( ! hash_equals( hash_hmac( 'sha256', $text, $key, true ), substr( $data, 0, 32 ) ) ) {
+			return null;
+		}
+
+		// return the decrypted value.
+		$plain_text = openssl_decrypt( $text, 'AES-128-CBC', $key, OPENSSL_RAW_DATA, $iv );
+		return is_string( $plain_text ) ? $plain_text : null;
+	}
+
+	/**
+	 * Return the old credentials of a single object, decrypted.
+	 *
+	 * Version 4.0.0 and older used one key for the external sources and another one for the files, both saved in the
+	 * database. The versions 5.0.0 to 5.1.0 moved the key of the external sources to the constant EDLFW_HASH.
+	 *
+	 * @param array<string,mixed> $values      The saved values.
+	 * @param string              $option_name The name of the option with the key.
+	 *
+	 * @return array<string,string>|null The credentials or null, if at least one of them could not be decrypted.
+	 */
+	private function get_old_credentials( array $values, string $option_name ): ?array {
+		$credentials = array();
+		foreach ( $values as $name => $value ) {
+			// an empty value has never been encrypted.
+			if ( ! is_string( $value ) || '' === $value ) {
+				$credentials[ $name ] = '';
+				continue;
+			}
+
+			// bail if this value could not be decrypted.
+			$plain_text = $this->decrypt_old_value( $value, get_option( $option_name, '' ) ) ?? $this->decrypt_old_value( $value, defined( 'EDLFW_HASH' ) ? EDLFW_HASH : '' );
+			if ( null === $plain_text ) {
+				return null;
+			}
+			$credentials[ $name ] = $plain_text;
+		}
+
+		// return the credentials.
+		return $credentials;
+	}
+
+	/**
+	 * Convert the credentials of external sources, which have been saved by version 4.0.0 or older, to fields.
+	 *
+	 * This also repairs websites, which have already been updated from these versions: the old values are still saved
+	 * there, but could not be decrypted with the actual key. Values, which could not be converted, are not changed.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return void
+	 */
+	public function convert_old_credentials_of_sources(): void {
+		global $wpdb;
+
+		// get the sources with old credentials directly from the database, as the actual user might not see all of them.
+		$sources = $wpdb->get_results( $wpdb->prepare( 'SELECT DISTINCT t.`term_id`, t.`name` FROM %i t INNER JOIN %i tt ON tt.`term_id` = t.`term_id` INNER JOIN %i m ON m.`term_id` = t.`term_id` WHERE tt.`taxonomy` = %s AND m.`meta_key` IN ( "login", "password", "api_key" )', array( $wpdb->terms, $wpdb->term_taxonomy, $wpdb->termmeta, 'edlfw_archive' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		foreach ( $sources as $source ) {
+			$term_id = absint( $source->term_id );
+
+			// the name of the source is its directory.
+			$directory = (string) $source->name;
+
+			// set the path, if it is missing.
+			if ( '' === (string) get_term_meta( $term_id, 'path', true ) ) {
+				update_term_meta( $term_id, 'path', wp_slash( $directory ) );
+			}
+
+			// bail if this source already has fields. An array is the result of a former conversion without credentials.
+			$saved_fields = get_term_meta( $term_id, 'fields', true );
+			if ( is_string( $saved_fields ) && '' !== $saved_fields ) {
+				continue;
+			}
+
+			// get the old credentials.
+			$credentials = $this->get_old_credentials(
+				array(
+					'login'    => get_term_meta( $term_id, 'login', true ),
+					'password' => get_term_meta( $term_id, 'password', true ),
+					'api_key'  => get_term_meta( $term_id, 'api_key', true ),
+				),
+				'edlfw_hash'
+			);
+
+			// bail if they could not be decrypted.
+			if ( null === $credentials ) {
+				continue;
+			}
+
+			// save the credentials as fields, if there are any.
+			if ( '' !== implode( '', $credentials ) ) {
+				// create the fields.
+				if ( 'youtube' === get_term_meta( $term_id, 'type', true ) ) {
+					$fields = array(
+						'channel_id' => array( 'value' => $directory ),
+						'api_key'    => array( 'value' => $credentials['api_key'] ),
+					);
+				} else {
+					$fields = array(
+						'server'   => array( 'value' => $directory ),
+						'login'    => array( 'value' => $credentials['login'] ),
+						'password' => array( 'value' => $credentials['password'] ),
+					);
+				}
+
+				// bail if they could not be encrypted.
+				$encrypted_fields = Crypt::get_instance()->encrypt( Helper::get_json( $fields ), Taxonomy::FIELDS_CONTEXT );
+				if ( '' === $encrypted_fields ) {
+					continue;
+				}
+
+				// save the fields.
+				update_term_meta( $term_id, 'fields', $encrypted_fields );
+			}
+
+			// remove the old values.
+			delete_term_meta( $term_id, 'login' );
+			delete_term_meta( $term_id, 'password' );
+			delete_term_meta( $term_id, 'api_key' );
+		}
+	}
+
+	/**
+	 * Convert the credentials of external files, which have been saved by version 4.0.0 or older, to fields.
+	 *
+	 * Values, which could not be converted, are not changed.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @param int $time_limit The time in seconds, after which it is continued via WP-Cron.
+	 *
+	 * @return bool True if the conversion is complete.
+	 */
+	public function convert_old_credentials_of_files( int $time_limit = 20 ): bool {
+		global $wpdb;
+
+		// get the time until which this part could run.
+		$deadline = microtime( true ) + $time_limit;
+
+		// get the last checked attachment ID.
+		$last_id = absint( get_option( self::OPTION_OLD_CREDENTIALS, 0 ) );
+
+		$limit = 100;
+		do {
+			$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT `post_id` FROM %i WHERE `meta_key` IN ( "eml_login", "eml_password" ) AND `post_id` > %d ORDER BY `post_id` ASC LIMIT %d', array( $wpdb->postmeta, $last_id, $limit ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			foreach ( $ids as $attachment_id ) {
+				// continue later, if the time is over.
+				if ( microtime( true ) >= $deadline ) {
+					update_option( self::OPTION_OLD_CREDENTIALS, $last_id, false );
+					if ( ! wp_next_scheduled( self::CRON_OLD_CREDENTIALS ) ) {
+						wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_OLD_CREDENTIALS );
+					}
+					return false;
+				}
+
+				// remember the position.
+				$last_id = absint( $attachment_id );
+
+				// bail if this file already has fields.
+				if ( ! empty( get_post_meta( $last_id, 'eml_fields', true ) ) ) {
+					continue;
+				}
+
+				// get the old credentials.
+				$credentials = $this->get_old_credentials(
+					array(
+						'login'    => get_post_meta( $last_id, 'eml_login', true ),
+						'password' => get_post_meta( $last_id, 'eml_password', true ),
+					),
+					'eml_hash'
+				);
+
+				// bail if they could not be decrypted.
+				if ( null === $credentials ) {
+					continue;
+				}
+
+				// encrypt them as fields.
+				$fields           = array(
+					'login'    => array( 'value' => $credentials['login'] ),
+					'password' => array( 'value' => $credentials['password'] ),
+				);
+				$encrypted_fields = Crypt::get_instance()->encrypt( Helper::get_json( $fields ), File::FIELDS_CONTEXT );
+
+				// bail if they could not be encrypted.
+				if ( '' === $encrypted_fields ) {
+					continue;
+				}
+
+				// save the fields and remove the old values.
+				update_post_meta( $last_id, 'eml_fields', $encrypted_fields );
+				delete_post_meta( $last_id, 'eml_login' );
+				delete_post_meta( $last_id, 'eml_password' );
+			}
+			$found = count( $ids );
+		} while ( $limit === $found );
+
+		// the conversion is complete.
+		delete_option( self::OPTION_OLD_CREDENTIALS );
+		wp_clear_scheduled_hook( self::CRON_OLD_CREDENTIALS );
+		return true;
+	}
+
+	/**
+	 * Continue the conversion of the old credentials of external files via WP-Cron.
+	 *
+	 * @since 6.3.0 Available since 6.3.0.
+	 *
+	 * @return void
+	 */
+	public function continue_old_credentials_conversion(): void {
+		$this->convert_old_credentials_of_files();
 	}
 }

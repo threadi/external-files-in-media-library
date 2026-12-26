@@ -400,6 +400,7 @@ class Uninstall {
 			Update::OPTION_METADATA_FILE,
 			Update::OPTION_LOG_CREDENTIALS,
 			Update::OPTION_PROXY_NAMES,
+			Update::OPTION_OLD_CREDENTIALS,
 		);
 		foreach ( $options as $option ) {
 			delete_option( $option );
