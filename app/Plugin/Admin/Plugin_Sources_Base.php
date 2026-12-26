@@ -22,12 +22,30 @@ class Plugin_Sources_Base {
 	protected string $name = '';
 
 	/**
+	 * The reason, why the last file could not be loaded.
+	 *
+	 * @var string
+	 */
+	protected string $error = '';
+
+	/**
 	 * Return the name of this schedule.
 	 *
 	 * @return string
 	 */
 	public function get_name(): string {
 		return $this->name;
+	}
+
+	/**
+	 * Return the reason, why the last file could not be loaded, for the user.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return string Empty string, if it is unknown.
+	 */
+	public function get_error(): string {
+		return $this->error;
 	}
 
 	/**

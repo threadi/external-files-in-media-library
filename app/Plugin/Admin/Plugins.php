@@ -201,6 +201,16 @@ class Plugins {
 
 		// bail if no plugin zip could be loaded.
 		if ( empty( $plugin_zip ) ) {
+			// show the reason, if it is known.
+			if ( '' !== $source->get_error() ) {
+				$transient_obj = Transients::get_instance()->add();
+				$transient_obj->set_type( 'error' );
+				$transient_obj->set_name( 'efml_error_installing_plugin' );
+				$transient_obj->set_message( '<strong>' . __( 'The plugin could not be installed and activated!', 'external-files-in-media-library' ) . '</strong> ' . esc_html( $source->get_error() ) );
+				$transient_obj->save();
+			}
+
+			// forward user.
 			wp_safe_redirect( wp_get_referer() );
 			return;
 		}
@@ -273,7 +283,7 @@ class Plugins {
 
 			// bail if it could not be loaded.
 			if ( empty( $plugin_zip ) ) {
-				return $this->get_installation_error( 'efml_plugin_download', __( 'The plugin could not be downloaded. Please check whether your server can reach GitHub, or install the plugin manually.', 'external-files-in-media-library' ), $label );
+				return $this->get_installation_error( 'efml_plugin_download', '' !== $source->get_error() ? $source->get_error() : __( 'The plugin could not be downloaded. Please check whether your server can reach GitHub, or install the plugin manually.', 'external-files-in-media-library' ), $label );
 			}
 		}
 
@@ -647,7 +657,7 @@ class Plugins {
 				update_option(
 					'eml_service_plugins_ia_result',
 					array(
-						'<p>' . __( 'Could not download the plugin release.', 'external-files-in-media-library' ) . '</p>',
+						'<p>' . __( 'Could not download the plugin release.', 'external-files-in-media-library' ) . ' ' . esc_html( $source->get_error() ) . '</p>',
 					)
 				);
 

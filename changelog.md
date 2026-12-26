@@ -25,6 +25,7 @@
 - Added connection test in the list of your external sources, at external sources which could not be loaded, in the preview of synchronizations and in the dashboard widget
 - Added filter in the media library for external files, which are not available on their external source, if there are any
 - Added notifications via email and Slack about completed and failed synchronizations, lost connections to external sources, files, which are not available anymore, low storage space and failed imports: you choose in the settings, what is sent where (all disabled by default). Each problem is reported once, with a message as soon as it is solved. The template of the emails can be overridden in the child theme
+- Added check of the signature of our extensions during their installation and updates: changed or unsigned files are not installed. Extensions of other developers do not need a signature
 - Added new hooks and PHP Unit tests
 
 ### Changed

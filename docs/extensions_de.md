@@ -23,6 +23,8 @@ Dazu kommt die Größe: Mit allen Bibliotheken wäre das Plugin zu groß für da
 * **In der Liste der Dienste:** Dienste aus Erweiterungen sind dort mit „Erweiterung“ markiert und lassen sich per Klick installieren.
 * **Von Hand:** Lade die ZIP-Datei der neuesten Version aus dem jeweiligen GitHub-Repository und installiere sie unter Plugins → Installieren → Plugin hochladen.
 
+Diese Erweiterungen sind signiert: Sie werden nur installiert und aktualisiert, wenn ihre Signatur gültig ist. Eine Datei, die du von Hand hochlädst, wird nicht geprüft. Erweiterungen anderer Entwickler brauchen keine Signatur, siehe [Signierte Erweiterungen](release-signing_de.md).
+
 Für die Installation brauchst du das Recht, Plugins zu installieren. In einem Multisite-Netzwerk installiert die Administration des Netzwerks die Erweiterungen. Schlägt die Installation fehl, z. B. weil dein Server GitHub nicht erreicht oder das Plugin-Verzeichnis nicht beschreibbar ist, steht der Grund im Protokoll des Plugins.
 
 Du kannst eine Erweiterung jederzeit deaktivieren und löschen. Dabei werden die zugehörigen Dateien aus deiner Mediathek entfernt.

@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Admin\Plugin_Sources_Base;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Signatures;
 
 /**
  * Object to handle GitHub as source for a service plugin.
@@ -34,6 +35,8 @@ class GitHub extends Plugin_Sources_Base {
 	 * @return string
 	 */
 	public function get_file( array $config ): string {
+		$this->error = '';
+
 		// bail if required fields are missing.
 		if ( empty( $config ) || empty( $config['github_user'] ) || empty( $config['github_slug'] ) ) {
 			return '';
@@ -100,11 +103,13 @@ class GitHub extends Plugin_Sources_Base {
 			return '';
 		}
 
-		// save this file in local tmp.
-		$release_zip_path = download_url( $release_zip_url );
+		// save this file in local tmp. Our own extensions must have a valid signature, extensions of others do not need one.
+		$is_own_extension = Signatures::get_instance()->is_own_extension( (string) $config['github_user'], (string) $config['github_slug'] );
+		$release_zip_path = $is_own_extension ? Signatures::get_instance()->download( $release_zip_url ) : download_url( $release_zip_url );
 
 		// bail if no URL could be downloaded.
 		if ( is_wp_error( $release_zip_path ) ) {
+			$this->error = $is_own_extension ? $release_zip_path->get_error_message() : '';
 			return '';
 		}
 

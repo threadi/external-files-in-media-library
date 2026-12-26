@@ -96,6 +96,9 @@ class Init {
 		// initialize the notifications.
 		Notifications::get_instance()->init();
 
+		// initialize the check of the signatures of our extensions.
+		Signatures::get_instance()->init();
+
 		// initialize statistics.
 		Statistics::get_instance()->init();
 

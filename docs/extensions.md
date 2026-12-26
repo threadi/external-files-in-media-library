@@ -23,6 +23,8 @@ In addition there is the size: with all libraries, the plugin would be too large
 * **In the list of services:** Services from extensions are marked as "Extension" there and could be installed with one click.
 * **Manually:** Download the ZIP file of the newest release from the GitHub repository of the extension and install it under Plugins → Add New → Upload Plugin.
 
+These extensions are signed: they are only installed and updated, if their signature is valid. A file, which you upload manually, is not checked. Extensions of other developers do not need a signature, see [signed extensions](release-signing.md).
+
 The installation requires the permission to install plugins. In a multisite network, the administration of the network installs the extensions. If the installation fails, e.g. because your server could not reach GitHub or the plugin directory is not writable, the reason is listed in the log of the plugin.
 
 You can deactivate and delete an extension at any time. This removes the associated files from your media library.
