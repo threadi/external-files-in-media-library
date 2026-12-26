@@ -97,7 +97,6 @@ class Settings {
 		add_action( 'wp_loaded', array( $this, 'save_missing_defaults' ), PHP_INT_MAX );
 
 		// misc.
-		add_filter( 'efml_help_tabs', array( $this, 'add_help' ) );
 
 		// set actions.
 		add_action( 'admin_action_eml_disable_gprd_hint', array( $this, 'disable_gprd_hint_by_request' ) );
@@ -1477,48 +1476,6 @@ class Settings {
 	 */
 	public function show_protocol_hint(): void {
 		echo wp_kses_post( __( 'These settings only apply to files that are provided via <code>HTTP</code>. Files from other protocols (such as <code>FTP</code>) are generally only saved locally without a proxy.', 'external-files-in-media-library' ) );
-	}
-
-	/**
-	 * Add help for the settings of this plugin.
-	 *
-	 * @param array<array<string,string>> $help_list List of help tabs.
-	 *
-	 * @return array<array<string,string>>
-	 */
-	public function add_help( array $help_list ): array {
-		$content = '<h1>' . __( 'Settings for External Files in Media Library', 'external-files-in-media-library' ) . '</h1>';
-		/* translators: %1$s will be replaced by a URL. */
-		$content .= '<p>' . sprintf( __( 'You can adjust the behavior of the plugin to your own requirements in many places via <a href="%1$s">the settings</a>. The possible settings are described in more detail below.', 'external-files-in-media-library' ), esc_url( $this->get_url() ) ) . '</p>';
-
-		// get help texts from each setting, which have one.
-		foreach ( $this->get_settings_obj()->get_settings() as $setting_obj ) {
-			// bail if setting has no help text.
-			if ( ! $setting_obj->has_help() ) {
-				continue;
-			}
-
-			// get the field.
-			$field = $setting_obj->get_field();
-
-			// bail if field could not be found.
-			if ( ! $field ) {
-				continue;
-			}
-
-			// add this setting to the help page.
-			$content .= '<h3>' . $field->get_title() . '</h3>' . $setting_obj->get_help();
-		}
-
-		// add help for the settings of this plugin.
-		$help_list[] = array(
-			'id'      => 'eml-setting',
-			'title'   => __( 'External Media Files Settings', 'external-files-in-media-library' ),
-			'content' => $content,
-		);
-
-		// return list of help.
-		return $help_list;
 	}
 
 	/**

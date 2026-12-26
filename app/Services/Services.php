@@ -88,7 +88,6 @@ class Services {
 	 */
 	public function init(): void {
 		// use our own hooks.
-		add_filter( 'efml_help_tabs', array( $this, 'add_help' ), 20 );
 		add_filter( 'efml_dialog_settings', array( $this, 'set_dialog_settings_for_services' ) );
 		add_filter( 'efml_add_dialog', array( $this, 'add_service_in_form' ), 10, 2 );
 		add_filter( 'efml_add_dialog', array( $this, 'add_service_hint_in_form' ), 30, 2 );
@@ -307,35 +306,6 @@ class Services {
 
 		// return the resulting list.
 		return $services;
-	}
-
-	/**
-	 * Add help for the settings of this plugin.
-	 *
-	 * @param array<array<string>> $help_list List of help tabs.
-	 *
-	 * @return array<array<string>>
-	 */
-	public function add_help( array $help_list ): array {
-		$content  = '<h1>' . __( 'Get files from external sources', 'external-files-in-media-library' ) . '</h1>';
-		$content .= '<p>' . __( 'The plugin allows you to integrate files from different external sources into your media library.', 'external-files-in-media-library' ) . '</p>';
-		$content .= '<h3>' . __( 'How to use', 'external-files-in-media-library' ) . '</h3>';
-		/* translators: %1$s will be replaced by a URL. */
-		$content .= '<ol><li>' . sprintf( __( 'Go to Media > <a href="%1$s">Add External Files</a>.', 'external-files-in-media-library' ), esc_url( Directory_Listing::get_instance()->get_view_directory_url( false ) ) ) . '</li>';
-		$content .= '<li>' . __( 'Choose the external source you want to use.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Enter your credentials to use the service for your external directory, if requested.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Choose the files you want to import into your media library.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '</ol>';
-
-		// add help for the settings of this plugin.
-		$help_list[] = array(
-			'id'      => 'eml-directory',
-			'title'   => __( 'Using external sources', 'external-files-in-media-library' ),
-			'content' => $content,
-		);
-
-		// return list of help.
-		return $help_list;
 	}
 
 	/**

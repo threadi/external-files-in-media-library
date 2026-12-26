@@ -140,7 +140,7 @@ class ImportDialog {
 					'text'    => __( 'Cancel', 'external-files-in-media-library' ),
 				),
 				array(
-					'action'    => 'window.open("' . Helper::get_plugin_support_url() . '", "_blank" )',
+					'action'    => 'efml_help_inline();',
 					'className' => 'efml-help-button',
 					'variant'   => 'secondary',
 					'text'      => __( 'Need help?', 'external-files-in-media-library' ),

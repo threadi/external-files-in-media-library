@@ -111,6 +111,10 @@ class Init {
 		// initialize the command palette.
 		Commands::get_instance()->init();
 
+		// initialize the knowledge base and the assistant.
+		Knowledge_Base::get_instance()->init();
+		Assistant::get_instance()->init();
+
 		// init the protection of external sources on copies of this website.
 		Site_Copy::get_instance()->init();
 

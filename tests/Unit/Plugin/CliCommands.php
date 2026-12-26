@@ -521,4 +521,14 @@ class CliCommands extends externalFilesTests {
 		$caches->clear_all();
 		$this->assertSame( array( 'w3tc_flush_posts', 'wpfc_clear_all_cache', 'rocket_clean_domain', 'wp_cache_clear_cache', 'wpo_cache_flush', 'sg_cachepress_purge_everything', 'comet' ), array_column( $GLOBALS['efml_test_calls'], 0 ) );
 	}
+
+	/**
+	 * Test the command to ask the help.
+	 *
+	 * @return void
+	 */
+	public function test_ask(): void {
+		$this->assertFalse( $this->run_command( 'ask', array( 'timeout' ) ) );
+		$this->assertStringContainsString( 'The server does not answer in time', (string) wp_json_encode( \WP_CLI::$messages ) );
+	}
 }

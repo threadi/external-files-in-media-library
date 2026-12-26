@@ -14,6 +14,8 @@ use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Result_Base;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Knowledge_Base;
+use ExternalFilesInMediaLibrary\Plugin\Log;
 
 /**
  * Object to handle URL-specific error after trying to import it.
@@ -80,7 +82,7 @@ class Url_Result extends Result_Base {
 
 			// bail if external file does not exist, show the original URL with the error text.
 			if ( ! $external_file_obj instanceof File ) {
-				return esc_html( $url ) . '<br>' . Helper::kses_log( $this->get_result_text() );
+				return esc_html( $url ) . '<br>' . $this->get_explained_text();
 			}
 
 			// if external file is valid, get its edit-URL.
@@ -97,11 +99,39 @@ class Url_Result extends Result_Base {
 
 		// if string is not a valid URL just show it.
 		if ( ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
-			return esc_html( $url ) . ' ' . $edit_html . '<br>' . Helper::kses_log( $this->get_result_text() );
+			return esc_html( $url ) . ' ' . $edit_html . '<br>' . $this->get_explained_text();
 		}
 
 		// otherwise link it.
-		return '<a href="' . esc_url( $url ) . '" target="_blank">' . esc_html( Helper::shorten_url( $url ) ) . Helper::get_a11n_window_hint() . '</a> ' . $edit_html . '<br>' . Helper::kses_log( $this->get_result_text() );
+		return '<a href="' . esc_url( $url ) . '" target="_blank">' . esc_html( Helper::shorten_url( $url ) ) . Helper::get_a11n_window_hint() . '</a> ' . $edit_html . '<br>' . $this->get_explained_text();
+	}
+
+	/**
+	 * Return the text for the user: an error with its explanation, if the knowledge base contains one.
+	 *
+	 * @return string
+	 */
+	private function get_explained_text(): string {
+		$text = Helper::kses_log( $this->get_result_text() );
+		if ( ! $this->is_error() ) {
+			return $text;
+		}
+
+		// some texts only refer to the log: use its newest error for this URL then.
+		$knowledge_base = Knowledge_Base::get_instance();
+		if ( '' !== $this->get_url() && ! $knowledge_base->get_entry_by_message( $text ) ) {
+			$log_entries = Log::get_instance()->get_entries(
+				array(
+					'url'   => $this->get_url(),
+					'state' => 'error',
+					'limit' => 1,
+				)
+			);
+			if ( ! empty( $log_entries[0]['log'] ) && $knowledge_base->get_entry_by_message( $log_entries[0]['log'] ) ) {
+				$text .= '<br>' . Helper::kses_log( $log_entries[0]['log'] );
+			}
+		}
+		return $knowledge_base->get_explanation( $text );
 	}
 
 	/**

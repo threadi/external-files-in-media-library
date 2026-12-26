@@ -18,6 +18,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Admin;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Knowledge_Base;
 use easyDirectoryListingForWordPress\Directory_Listings;
 use easySettingsForWordPress\Section;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
@@ -657,7 +658,7 @@ class Plugins {
 				update_option(
 					'eml_service_plugins_ia_result',
 					array(
-						'<p>' . __( 'Could not download the plugin release.', 'external-files-in-media-library' ) . ' ' . esc_html( $source->get_error() ) . '</p>',
+						'<p>' . __( 'Could not download the plugin release.', 'external-files-in-media-library' ) . ' ' . esc_html( $source->get_error() ) . '</p>' . Knowledge_Base::get_instance()->get_hint( $source->get_error() ),
 					)
 				);
 

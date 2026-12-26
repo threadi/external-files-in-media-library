@@ -55,6 +55,7 @@ And even more:
 ✅ Get started step by step: the quickstart configures the most common tasks for you, from offloading your media library to synchronizing files from FTP.
 ✅ Switch from WP Offload Media, Advanced Media Offloader, Stowaway or Offload Media – Cloud Storage without uploading your files again.
 ✅ Find everything quickly: the tiles of the services show their features, and the command palette of WordPress (Ctrl + K) finds services, external sources and settings.
+✅ Get help where you need it: error messages are explained with a solution, and the help answers your questions – in your own words, if your WordPress is connected with AI.
 
 See [what is possible](https://github.com/threadi/external-files-in-media-library/blob/master/docs/features.md) for an overview of all features.
 
@@ -181,6 +182,10 @@ external files by this plugin. This also allows you to use all protocols support
 = Is there a WP CLI command? =
 
 Yes, we provide many options on WP CLI, see [our documentation](https://github.com/threadi/external-files-in-media-library/blob/master/docs/cli.md).
+
+= Is my data sent to an AI? =
+
+No, not without your action. Only if your WordPress is connected with an AI provider (Settings > Connectors) and you ask a question in the help of this plugin, your question and the help texts of this plugin are sent to this provider. Files, access data and the addresses of your website are never sent. Without AI, the help is searched on your own website.
 
 = Google tells me that the app is not verified when I connect Google Drive - why? =
 

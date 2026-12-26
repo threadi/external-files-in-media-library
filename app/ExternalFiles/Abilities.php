@@ -20,6 +20,7 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Knowledge_Base;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
 use ExternalFilesInMediaLibrary\Services\Services;
@@ -688,6 +689,45 @@ class Abilities {
 	 */
 	private function get_info_abilities(): array {
 		return array(
+			'get-help'       => array(
+				'label'               => __( 'Get help for this plugin', 'external-files-in-media-library' ),
+				'description'         => __( 'Returns help texts about the plugin "External Files in Media Library": how to use it, explanations of its error messages and what to do. Use it to answer questions of users or to explain an error message. Without a search all help texts are returned.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'search' => array(
+							'type'        => 'string',
+							'maxLength'   => 1000,
+							'description' => __( 'Some search terms in the language of the user or an error message. Leave it empty to get all help texts.', 'external-files-in-media-library' ),
+						),
+					),
+					'additionalProperties' => false,
+					'default'              => array(),
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'entries' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'name'  => array( 'type' => 'string' ),
+									'title' => array( 'type' => 'string' ),
+									'text'  => array( 'type' => 'string' ),
+									'url'   => array(
+										'type'        => 'string',
+										'description' => __( 'The URL, which opens this help text in the backend.', 'external-files-in-media-library' ),
+									),
+								),
+							),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'get_help' ),
+				'permission_callback' => array( $this, 'can_manage_files' ),
+				'annotations'         => $this->get_annotations( true, false, true ),
+			),
 			'get-log'        => array(
 				'label'               => __( 'Get log entries', 'external-files-in-media-library' ),
 				'description'         => __( 'Returns the newest entries of the log of this plugin. Use it to find out why an import, a synchronization or an export failed. The log can be filtered by URL and state.', 'external-files-in-media-library' ),
@@ -1375,6 +1415,20 @@ class Abilities {
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
 		);
+	}
+
+	/**
+	 * Return the help texts for a search.
+	 *
+	 * @param mixed $input The input.
+	 *
+	 * @return array{entries: array<int,array{name: string, title: string, text: string, url: string}>}
+	 */
+	public function get_help( mixed $input = array() ): array {
+		$knowledge_base = Knowledge_Base::get_instance();
+		$search         = is_array( $input ) && is_string( $input['search'] ?? null ) ? trim( $input['search'] ) : '';
+		$entries        = '' !== $search ? $knowledge_base->search( $search ) : $knowledge_base->get_entries();
+		return array( 'entries' => array_values( array_map( array( $knowledge_base, 'get_data' ), $entries ) ) );
 	}
 
 	/**

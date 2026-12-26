@@ -176,6 +176,29 @@ In the backend: Settings → "External files in Media Library" → "Notification
 * **Media dialog:** The filter for external files and a mark on external and exported files are also in the dialog to choose media files, see [media dialog](media-dialog.md).
 * **Help:** The tab "Help" at the top right of the pages of this plugin starts with "What is possible?".
 
+## Get help
+
+Click on **Help** next to the title of the pages of this plugin and enter what you want to do, a keyword or an error
+message. You find the same search in the help of WordPress (at the top right), in the import dialog and in the command
+palette (Ctrl + K): enter your question there and choose "Ask the help for external files".
+
+* **Without AI:** the help texts, settings and pages are searched by your words.
+* **With AI:** if your WordPress is connected with a provider in *Settings → Connectors* (WordPress 7.0 or newer), you get
+  an answer in your language with fitting links and help texts. Your question and the texts of the help are sent to this
+  provider, but no files, access data or addresses of your website. Each user could ask 30 questions per hour, the costs
+  depend on your provider.
+
+Known error messages are explained in the dialogs, in the log and in the connection test. The original message is kept in
+the technical details.
+
+For developers:
+
+* Add own help texts and explanations: extend `ExternalFilesInMediaLibrary\Plugin\Knowledge_Base_Entry` and add your class
+  with `efml_knowledge_base_entries`. `get_patterns()` returns the messages, which the entry explains. Own groups are added
+  with `efml_knowledge_base_groups`.
+* `efml_assistant_use_ai` disables the AI, `efml_assistant_models` changes the preferred models and `efml_assistant_limit`
+  the amount of questions per hour.
+
 ## Structure of the settings
 
 | Tab | Contains |

@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Admin;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Assistant;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
@@ -193,8 +194,9 @@ class Help_System {
 	 * @return void
 	 */
 	private function add_sidebar( WP_Screen $screen ): void {
-		// get content for the sidebar.
-		$sidebar_content = '<p><strong>' . __( 'Question not answered?', 'external-files-in-media-library' ) . '</strong></p><p><a href="' . esc_url( Helper::get_plugin_support_url() ) . '" target="_blank">' . esc_html__( 'Ask in our forum', 'external-files-in-media-library' ) . Helper::get_a11n_window_hint() . '</a></p>';
+		// get content for the sidebar: ask a question or contact the support.
+		$sidebar_content  = Assistant::get_instance()->is_allowed() ? '<p><button type="button" class="button efml-help-open">' . ( Assistant::get_instance()->is_ai_available() ? esc_html__( 'Ask a question', 'external-files-in-media-library' ) : esc_html__( 'Search in the help', 'external-files-in-media-library' ) ) . '</button></p>' : '';
+		$sidebar_content .= '<p><strong>' . __( 'Question not answered?', 'external-files-in-media-library' ) . '</strong></p><p><a href="' . esc_url( Helper::get_plugin_support_url() ) . '" target="_blank">' . esc_html__( 'Ask in our forum', 'external-files-in-media-library' ) . Helper::get_a11n_window_hint() . '</a></p>';
 
 		// add help sidebar with the given content.
 		$screen->set_help_sidebar( $sidebar_content );

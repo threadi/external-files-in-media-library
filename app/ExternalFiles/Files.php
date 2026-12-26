@@ -193,7 +193,6 @@ class Files {
 
 		// use our own hooks.
 		add_filter( 'efml_http_directory_regex', array( $this, 'use_link_regex' ), 10, 2 );
-		add_filter( 'efml_help_tabs', array( $this, 'add_help' ), 20 );
 		add_filter( 'efml_external_file_infos', array( $this, 'prevent_not_allowed_mime_type' ), 10, 2 );
 		add_filter( 'efml_filter_options', array( $this, 'add_filter_options' ) );
 		add_action( 'efml_filter_query', array( $this, 'use_filter_options' ) );
@@ -1869,38 +1868,6 @@ class Files {
 
 		// return empty results.
 		return $matches;
-	}
-
-	/**
-	 * Add help for the settings of this plugin.
-	 *
-	 * @param array<array<string,string>> $help_list List of help tabs.
-	 *
-	 * @return array<array<string,string>>
-	 */
-	public function add_help( array $help_list ): array {
-		$content  = '<h1>' . __( 'Add external files', 'external-files-in-media-library' ) . '</h1>';
-		$content .= '<p>' . __( 'The plugin allows you to integrate external files into your media library. These are then handled in the same way as other files that you upload here. You can integrate them into your website as you are used to.', 'external-files-in-media-library' ) . '</p>';
-		$content .= '<h3>' . __( 'How to use', 'external-files-in-media-library' ) . '</h3>';
-		/* translators: %1$s will be replaced by a URL. */
-		$content .= '<ol><li>' . sprintf( __( 'Go to Media > <a href="%1$s">Add Media File</a>.', 'external-files-in-media-library' ), esc_url( add_query_arg( array(), get_admin_url() . 'media-new.php' ) ) ) . '</li>';
-		$content .= '<li>' . __( 'Click on the button "Add external files".', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Paste the URLs you want to add in the field in the new dialog.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Optionally add credentials below the field.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Click on "Add URLs".', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Wait until you get an answer.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '<li>' . __( 'Take a look at your added external files in the media library.', 'external-files-in-media-library' ) . '</li>';
-		$content .= '</ol>';
-
-		// add help for the settings of this plugin.
-		$help_list[] = array(
-			'id'      => 'eml-upload',
-			'title'   => __( 'Add external files', 'external-files-in-media-library' ),
-			'content' => $content,
-		);
-
-		// return list of help.
-		return $help_list;
 	}
 
 	/**

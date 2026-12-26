@@ -115,10 +115,16 @@ class Commands {
 			);
 		}
 
-		// add the pages.
+		// add the pages, with only some help texts.
+		$help_texts = 0;
 		foreach ( $this->get_pages() as $page ) {
 			// bail if the search does not match.
 			if ( ! Helper::is_search_matching( $search, array_merge( array( $page['label'] ), $page['keywords'] ) ) ) {
+				continue;
+			}
+
+			// bail if enough help texts are listed.
+			if ( str_starts_with( $page['name'], 'help-' ) && ++$help_texts > 5 ) {
 				continue;
 			}
 
@@ -129,6 +135,18 @@ class Commands {
 				'value'    => $page['name'],
 				'url'      => $page['url'],
 				'external' => $page['external'],
+			);
+		}
+
+		// offer to ask the help, if several words are entered.
+		if ( Assistant::get_instance()->is_allowed() && str_contains( trim( $search ), ' ' ) ) {
+			$list[] = array(
+				'id'       => count( $list ) + 1,
+				/* translators: %1$s will be replaced by a question. */
+				'label'    => sprintf( __( 'Ask the help for external files: %1$s', 'external-files-in-media-library' ), sanitize_text_field( $search ) ),
+				'value'    => 'ask',
+				'url'      => Assistant::get_instance()->get_url( sanitize_text_field( $search ) ),
+				'external' => false,
 			);
 		}
 
@@ -257,6 +275,11 @@ class Commands {
 		if ( current_user_can( EFML_CAP_NAME ) ) {
 			$list[] = $this->get_entry( 'add-files', __( 'Add external files', 'external-files-in-media-library' ), Directory_Listing::get_instance()->get_view_directory_url( false ), _x( 'external files, services, import, URL, choose source', 'search terms for the page to add external files, separated by commas', 'external-files-in-media-library' ) );
 			$list[] = $this->get_entry( 'add-url', __( 'Add external URLs', 'external-files-in-media-library' ), Helper::get_add_media_url(), _x( 'external files, import, URL, link, add', 'search terms for the dialog to add URLs, separated by commas', 'external-files-in-media-library' ) );
+		}
+
+		// add the help.
+		if ( Assistant::get_instance()->is_allowed() ) {
+			$list[] = $this->get_entry( 'ask', __( 'Ask the help for external files', 'external-files-in-media-library' ), Assistant::get_instance()->get_url(), _x( 'question, answer, AI, search, support, how', 'search terms for the help, separated by commas', 'external-files-in-media-library' ) );
 		}
 
 		// add the list of external sources.

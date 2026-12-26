@@ -283,7 +283,8 @@ body.settings_page_eml_settings, body.media_page_efml_local_directories, body.ta
 
 .settings_page_eml_settings #date { width: 210px }
 
-.settings_page_eml_settings .eml-log-table #url { width: 320px }
+.settings_page_eml_settings .eml-log-table #url { width: 18% }
+.settings_page_eml_settings .eml-log-table #category { width: 130px }
 
 .settings_page_eml_settings .current {
 	color: #000;

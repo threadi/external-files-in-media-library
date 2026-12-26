@@ -53,6 +53,7 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | Ability | Beschreibung | Eingabe |
 |---|---|---|
 | `get-statistics` | Anzahl und Größe der Dateien nach Hosting, Dienst und Dateityp | - |
+| `get-help` | Hilfetexte dieses Plugins, z.B. um Fragen zu beantworten oder eine Fehlermeldung zu erklären | `search` |
 | `get-log` | Einträge aus dem Log, z.B. um den Grund für einen fehlgeschlagenen Import zu finden | `url`, `search`, `state`, `limit`, `offset` |
 | `list-services` | Nutzbare Dienste mit den von ihnen benötigten Feldern | - |
 

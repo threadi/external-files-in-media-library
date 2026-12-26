@@ -387,8 +387,8 @@ class Connection_Test {
 			'state' => $state,
 			'title' => $title,
 			'html'  => '<ul class="efml-connection-test-steps efml-connection-test-result">'
-				. $this->get_entry( $import['state'], __( 'Import files', 'external-files-in-media-library' ), $import['message'], $import['hint'] )
-				. $this->get_entry( $export['state'], __( 'Export files', 'external-files-in-media-library' ), $export['message'], $export['hint'] )
+				. $this->get_entry( $import['state'], __( 'Import files', 'external-files-in-media-library' ), $import['message'], $import['hint'], $import['reason'] ?? '' )
+				. $this->get_entry( $export['state'], __( 'Export files', 'external-files-in-media-library' ), $export['message'], $export['hint'], $export['reason'] ?? '' )
 				. '</ul><h3>' . esc_html__( 'Checked steps', 'external-files-in-media-library' ) . '</h3>' . $this->get_steps_list( array_values( $steps ) )['html'],
 		);
 	}
@@ -416,7 +416,7 @@ class Connection_Test {
 	 *
 	 * @param array<string,array<string,mixed>> $steps The steps.
 	 *
-	 * @return array{state: string, message: string, hint: string}
+	 * @return array{state: string, message: string, hint: string, reason?: string}
 	 */
 	private function get_import_result( array $steps ): array {
 		foreach ( array( 'connect', 'login', 'list', 'download' ) as $name ) {
@@ -444,10 +444,10 @@ class Connection_Test {
 	/**
 	 * Return whether files could be exported.
 	 *
-	 * @param array<string,array<string,mixed>>                   $steps  The steps.
-	 * @param array{state: string, message: string, hint: string} $import The result for the import.
+	 * @param array<string,array<string,mixed>>                                    $steps  The steps.
+	 * @param array{state: string, message: string, hint: string, reason?: string} $import The result for the import.
 	 *
-	 * @return array{state: string, message: string, hint: string}
+	 * @return array{state: string, message: string, hint: string, reason?: string}
 	 */
 	private function get_export_result( array $steps, array $import ): array {
 		// this connection does not support the export: that is no problem.
@@ -520,13 +520,14 @@ class Connection_Test {
 	 * @param string              $state The state.
 	 * @param array<string,mixed> $step  The step.
 	 *
-	 * @return array{state: string, message: string, hint: string}
+	 * @return array{state: string, message: string, hint: string, reason?: string}
 	 */
 	private function get_result( string $state, array $step ): array {
 		return array(
 			'state'   => $state,
 			'message' => (string) ( $step['message'] ?? '' ),
 			'hint'    => (string) ( $step['hint'] ?? '' ),
+			'reason'  => esc_html( ( $step['details'] ?? '' ) . ' ' . ( $step['message'] ?? '' ) ),
 		);
 	}
 
@@ -537,10 +538,11 @@ class Connection_Test {
 	 * @param string $title   The title.
 	 * @param string $message The explanation.
 	 * @param string $hint    What the user could do.
+	 * @param string $reason  The error message to add its explanation from the knowledge base.
 	 *
 	 * @return string
 	 */
-	private function get_entry( string $state, string $title, string $message, string $hint = '' ): string {
+	private function get_entry( string $state, string $title, string $message, string $hint = '', string $reason = '' ): string {
 		// get the icon and the text for screen readers.
 		list( $icon, $label ) = match ( $state ) {
 			'success' => array( 'dashicons-yes-alt', __( 'Successful', 'external-files-in-media-library' ) ),
@@ -549,12 +551,16 @@ class Connection_Test {
 			default   => array( 'dashicons-dismiss', __( 'Failed', 'external-files-in-media-library' ) ),
 		};
 
+		// get the explanation of the error.
+		$entry = '' !== $reason ? Knowledge_Base::get_instance()->get_entry_by_message( $reason ) : false;
+
 		// return the entry: the icon as bullet, the title and the explanation beside it.
 		return '<li class="efml-connection-test-' . esc_attr( $state ) . '">'
 			. '<span class="dashicons ' . esc_attr( $icon ) . '" title="' . esc_attr( $label ) . '" aria-hidden="true"></span>'
 			. '<div><strong>' . esc_html( $title ) . '</strong><span class="screen-reader-text">' . esc_html( $label ) . '</span>'
 			. ( '' !== $message ? '<p>' . esc_html( $message ) . '</p>' : '' )
 			. ( '' !== $hint ? '<p><strong class="efml-connection-test-hint">' . esc_html__( 'What you can do:', 'external-files-in-media-library' ) . '</strong> ' . esc_html( $hint ) . '</p>' : '' )
+			. ( 'failed' === $state && $entry ? Knowledge_Base::get_instance()->get_details( $entry, __( 'Help:', 'external-files-in-media-library' ) . ' ' ) : '' )
 			. '</div></li>';
 	}
 

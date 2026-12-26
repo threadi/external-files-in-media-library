@@ -176,6 +176,29 @@ Im Backend: Einstellungen → „Externe Dateien in der Mediathek“ → „Bena
 * **Medien-Dialog:** Den Filter für externe Dateien und eine Markierung an externen und exportierten Dateien gibt es auch im Dialog zum Auswählen von Mediendateien, siehe [Medien-Dialog](media-dialog_de.md).
 * **Hilfe:** Der Reiter „Hilfe“ oben rechts auf den Seiten dieses Plugins beginnt mit „Was ist möglich?“.
 
+## Hilfe bekommen
+
+Klicke auf **Hilfe** neben dem Titel der Seiten dieses Plugins und gib ein, was du machen möchtest, ein Stichwort oder eine
+Fehlermeldung. Dieselbe Suche findest du in der WordPress-Hilfe (oben rechts), im Import-Dialog und in der Befehlspalette
+(Strg + K): Gib dort deine Frage ein und wähle den Eintrag, der sie an die Hilfe für externe Dateien stellt.
+
+* **Ohne KI:** Die Hilfetexte, Einstellungen und Seiten werden nach deinen Wörtern durchsucht.
+* **Mit KI:** Ist dein WordPress unter *Einstellungen → Konnektoren* mit einem Anbieter verbunden (ab WordPress 7.0),
+  bekommst du eine Antwort in deiner Sprache mit passenden Links und Hilfetexten. Deine Frage und die Texte der Hilfe werden
+  an diesen Anbieter gesendet, aber keine Dateien, Zugangsdaten oder Adressen deiner Website. Jeder Benutzer kann 30 Fragen
+  pro Stunde stellen, die Kosten hängen von deinem Anbieter ab.
+
+Bekannte Fehlermeldungen werden in den Dialogen, im Log und im Verbindungstest erklärt. Die ursprüngliche Meldung bleibt in
+den technischen Details erhalten.
+
+Für Entwickler:
+
+* Eigene Hilfetexte und Erklärungen ergänzen: `ExternalFilesInMediaLibrary\Plugin\Knowledge_Base_Entry` erweitern und die
+  Klasse mit `efml_knowledge_base_entries` hinzufügen. `get_patterns()` gibt die Meldungen zurück, die der Eintrag erklärt.
+  Eigene Gruppen werden mit `efml_knowledge_base_groups` ergänzt.
+* `efml_assistant_use_ai` schaltet die KI ab, `efml_assistant_models` ändert die bevorzugten Modelle und
+  `efml_assistant_limit` die Anzahl der Fragen pro Stunde.
+
 ## Aufbau der Einstellungen
 
 | Reiter | Enthält |

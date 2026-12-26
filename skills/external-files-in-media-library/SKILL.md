@@ -110,6 +110,7 @@ The plugin registers **abilities** with the prefix `external-files-in-media-libr
 | Ability | Use it to |
 |---------|-----------|
 | `list-files`, `get-file` | Find external files and their data |
+| `get-help` | Search the help texts of the plugin: how to do something, what an error message means |
 | `get-log` | Find the reason of a failure (needs `manage_options`) |
 | `get-statistics`, `list-services`, `list-sources`, `get-sync-status`, `queue-status` | Look up the state |
 | `list-content-files` | Files, which contents embed by their URL from other servers (search for them with `scan-content` before, mode "all") |

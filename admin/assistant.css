@@ -1,0 +1,123 @@
+/* The form to ask questions. */
+.efml-assistant label {
+	display: block;
+	margin-bottom: 6px;
+	font-weight: 600;
+}
+
+.efml-assistant-row {
+	display: flex;
+	gap: 8px;
+}
+
+body .efml-assistant .efml-assistant-row input[type="text"] {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+body .efml-assistant .efml-assistant-row button.button-primary {
+	align-self: flex-start;
+	min-height: 40px;
+	margin: 0;
+	padding: 0 16px;
+	line-height: 38px;
+}
+
+.efml-assistant-result {
+	margin-top: 16px;
+}
+
+.efml-assistant-wait {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.efml-assistant-wait .spinner {
+	float: none;
+	margin: 0;
+}
+
+.efml-assistant-dialog .efml-assistant {
+	width: 592px;
+	max-width: 100%;
+}
+
+.efml-import-dialog .efml-assistant {
+	/* do not widen the dialog by long answers. */
+	width: 0;
+	min-width: 100%;
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid #dcdcde;
+}
+
+/* The button next to the title of our pages. */
+.efml-help-title-button .dashicons {
+	width: 18px;
+	height: 18px;
+	margin-right: 3px;
+	font-size: 18px;
+	line-height: 1;
+	vertical-align: text-bottom;
+}
+
+/* The help texts. */
+.efml-knowledge-base-entry,
+.efml .efml-knowledge-base-entry[open] {
+	margin: 0 0 8px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	background-color: #fff;
+	color: #3c434a;
+}
+
+.efml-knowledge-base-entry summary,
+.efml-knowledge-base-explanation summary {
+	cursor: pointer;
+}
+
+.efml-knowledge-base-entry > summary,
+.efml .easy-dialog-for-wordpress-text .efml-knowledge-base-entry > summary {
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: 3px;
+	background-color: #f6f7f7;
+	color: #1d2327;
+	font-weight: 600;
+}
+
+.efml-knowledge-base-entry > summary:hover {
+	background-color: #f0f0f1;
+}
+
+.efml-knowledge-base-entry[open] > summary {
+	border-bottom: 1px solid #c3c4c7;
+	border-radius: 3px 3px 0 0;
+}
+
+.efml-knowledge-base-entry > div,
+.efml .efml-knowledge-base-entry[open] > div {
+	margin: 0;
+	padding: 4px 12px;
+}
+
+.efml-knowledge-base-entry ul,
+.efml-knowledge-base-explanation ul {
+	margin-left: 1.5em;
+	list-style: disc;
+}
+
+.efml-knowledge-base-entry ol,
+.efml-knowledge-base-explanation ol {
+	margin-left: 1.5em;
+}
+
+.efml-knowledge-base-explanation details p {
+	overflow-wrap: anywhere;
+}
+
+.eml-log-table .efml-knowledge-base-entry {
+	margin: 8px 0 0;
+}

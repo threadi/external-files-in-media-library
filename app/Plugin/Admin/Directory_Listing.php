@@ -140,7 +140,6 @@ class Directory_Listing {
 		add_filter( 'efml_directory_listing_objects', array( $this, 'sort_list' ), 100 );
 		add_filter( 'efml_directory_listing_term_allowed', array( $this, 'is_term_allowed_in_listing' ), 10, 2 );
 		add_action( 'registered_taxonomy_' . Taxonomy::get_instance()->get_name(), array( $this, 'show_taxonomy_in_media_menu' ) );
-		add_filter( 'efml_help_tabs', array( $this, 'add_help' ), 30 );
 		add_filter( 'efml_site_health_endpoints', array( $this, 'add_site_health_endpoints' ) );
 
 		// use AJAX hooks.
@@ -810,28 +809,6 @@ class Directory_Listing {
 	 */
 	public function show_taxonomy_in_media_menu(): void {
 		register_taxonomy_for_object_type( Taxonomy::get_instance()->get_name(), 'attachment' );
-	}
-
-	/**
-	 * Add help for the settings of this plugin.
-	 *
-	 * @param array<array<string,string>> $help_list List of help tabs.
-	 *
-	 * @return array<array<string,string>>
-	 */
-	public function add_help( array $help_list ): array {
-		$content  = '<h1>' . __( 'External sources', 'external-files-in-media-library' ) . '</h1>';
-		$content .= '<p>' . __( 'With your external sources, you can easily save your frequently used connections to external directories and reuse them at any time. You can also use them to automatically synchronize the files with your media library.', 'external-files-in-media-library' ) . '</p>';
-
-		// add help for the settings of this plugin.
-		$help_list[] = array(
-			'id'      => 'eml-directory-archives',
-			'title'   => __( 'External sources', 'external-files-in-media-library' ),
-			'content' => $content,
-		);
-
-		// return list of help.
-		return $help_list;
 	}
 
 	/**

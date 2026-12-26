@@ -6,6 +6,14 @@ Das Plugin stellt eine Reihe von WP CLI Kommandos bereit.
 
 `wp eml`
 
+## Hilfe fragen
+
+`wp eml ask "<Frage>" [--user=<ID>]`
+
+Beantwortet eine Frage zu diesem Plugin oder erklärt eine Fehlermeldung. Ist WordPress mit einer KI verbunden, kommt eine
+ausformulierte Antwort, sonst werden die Hilfetexte durchsucht. Mit `--user` werden die Einstellungen einbezogen und die
+Sprache dieses Benutzers verwendet.
+
 ## Import
 
 `wp eml import <URL> [--login=<value>] [--password=<value>] [--queue] [--real_import] [--use_dates] [--use_specific_date=<value>]`

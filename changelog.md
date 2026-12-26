@@ -26,10 +26,16 @@
 - Added filter in the media library for external files, which are not available on their external source, if there are any
 - Added notifications via email and Slack about completed and failed synchronizations, lost connections to external sources, files, which are not available anymore, low storage space and failed imports: you choose in the settings, what is sent where (all disabled by default). Each problem is reported once, with a message as soon as it is solved. The template of the emails can be overridden in the child theme
 - Added check of the signature of our extensions during their installation and updates: changed or unsigned files are not installed. Extensions of other developers do not need a signature
+- Added knowledge base with 50 texts: answers for common questions and explanations of error messages. You find them grouped by topic in the help of WordPress
+- Added understandable explanations with solutions instead of technical error messages in the dialogs, and below the entries in the log, in the connection test and during the installation of extensions. The original message is kept in the technical details
+- Added button "Help" next to the title of our pages, in the help of WordPress and in the import dialog: search there for what you want to do. If your WordPress is connected with AI (WordPress 7.0 or newer), you could ask in your own words and get an answer with fitting links and help texts
+- Added questions about this plugin in the command palette, via WP CLI (`wp eml ask`) and the ability `get-help` for AI assistants
 - Added new hooks and PHP Unit tests
 
 ### Changed
 
+- Removed the texts of the settings from the help of WordPress, they are shown at the settings itself
+- "Need help?" in the import dialog opens the help within the dialog instead of our forum
 - Moved the setting for the email address after synchronizations to the new tab "Notifications". The email address of a single external source now also gets the other notifications about it
 - Moved the support for the block editor, Brizy and Elementor to the namespace `ExternalFilesInMediaLibrary\ThirdParty\PageBuilder`: the former class names still work, only who removes one of them via the hook `efml_third_party_support` must use the new name
 - Local files of uploads, which are exported right away, are deleted at the end of the request, so other plugins could still work with them (e.g. to send them via email)

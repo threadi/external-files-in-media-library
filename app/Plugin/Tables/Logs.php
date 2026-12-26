@@ -10,6 +10,7 @@ namespace ExternalFilesInMediaLibrary\Plugin\Tables;
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
+use ExternalFilesInMediaLibrary\Plugin\Knowledge_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\File;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Admin;
@@ -111,7 +112,7 @@ class Logs extends WP_List_Table {
 			'date' => Helper::get_format_date_time( $item[ $column_name ] ),
 			'state' => $this->get_state( $item[ $column_name ] ),
 			'url' => $this->get_url( $item[ $column_name ] ),
-			'log' => Helper::kses_log( (string) $item[ $column_name ] ),
+			'log' => Helper::kses_log( (string) $item[ $column_name ] ) . ( 'success' !== ( $item['state'] ?? '' ) ? Knowledge_Base::get_instance()->get_hint( (string) $item[ $column_name ] ) : '' ),
 			'category' => $this->get_category( $item ),
 			default => '',
 		};

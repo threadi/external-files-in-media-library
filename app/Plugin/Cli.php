@@ -419,6 +419,43 @@ class Cli {
 	}
 
 	/**
+	 * Answer a question about this plugin.
+	 *
+	 * Uses AI, if WordPress is connected with a provider. Otherwise, the help texts are searched. Use --user to use the
+	 * language and permissions of a user.
+	 *
+	 * <question>
+	 * : The question or an error message.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp eml ask "How do I export my files?" --user=1
+	 *
+	 * @param array<int,string> $args The arguments.
+	 *
+	 * @return void
+	 * @noinspection PhpUnused
+	 */
+	public function ask( array $args = array() ): void {
+		$result = Assistant::get_instance()->ask( trim( implode( ' ', $args ) ) );
+		foreach ( array_filter( array( $result['notice'], $result['answer'] ) ) as $text ) {
+			\WP_CLI::log( $text . "\n" );
+		}
+		foreach ( $result['entries'] as $entry ) {
+			$data = Knowledge_Base::get_instance()->get_data( $entry );
+			\WP_CLI::log( '# ' . $data['title'] . "\n" . $data['text'] . "\n" );
+		}
+		foreach ( $result['links'] as $link ) {
+			\WP_CLI::log( $link['title'] . ': ' . $link['url'] );
+		}
+
+		// nothing has been found.
+		if ( '' === $result['answer'] && empty( $result['entries'] ) && empty( $result['links'] ) ) {
+			\WP_CLI::warning( __( 'Nothing has been found. Try other or fewer words, e.g. "timeout" or "export".', 'external-files-in-media-library' ) );
+		}
+	}
+
+	/**
 	 * Process the queue.
 	 *
 	 * @return void
