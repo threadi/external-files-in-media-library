@@ -1,6 +1,6 @@
 {
     "name": "threadi/efml",
-    "version": "6.2.0",
+    "version": "7.0.0",
     "license": "GPL-2.0-or-later",
     "scripts": {
         "post-install-cmd": [
@@ -15,6 +15,10 @@
         "test": [
             "Composer\\Config::disableProcessTimeout",
             "phpunit"
+        ],
+        "test-parallel": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash bin/run-tests-parallel.sh"
         ],
         "test-coverage": [
             "Composer\\Config::disableProcessTimeout",

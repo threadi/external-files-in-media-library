@@ -4,103 +4,79 @@
 
 ### Added
 
-- Added search for files, which your contents load directly from other servers, incl. the data of more than 20 page builders: you decide for each file, whether it is added to and delivered via your media library. Your contents are not changed, only the URLs in their output (overview requires WordPress 7.0 or newer)
-- Added offloading of single files from the list of the files in your contents and adding of local files, which are not in the media library
-- Added hints about files from other servers in Site Health and the dashboard widget, and the contents using a file in its details
-- Added goal in the quickstart, WP CLI commands and abilities for files in contents
-- Added clearing of the affected pages in page caches after a file in a content has been changed
-- Added search, sorting and a choice between grid and table for the services in "Add External Files" (requires WordPress 7.0 or newer, older versions show the tiles as before)
-- Added search, sorting, filters and a choice between table and grid for your external sources, with the state of synchronization and export and the interval at a glance (requires WordPress 7.0 or newer, older versions show the table as before)
-- Added option to turn the automatic synchronization of an external source on and off in its settings
-- Added option to choose which additional actions are shown for external sources: share, access to files and export as JSON (after an update, only the export is shown as before)
-- Added saving of the settings of these views for each user, removed during uninstallation
-- Added sharing of single external sources with roles and users by administrators: they can open them and import files from them, but not change or delete them
-- Added option to define who can load external files via your website: everyone, logged-in users or selected roles and users, for all files, for each external source and for each file
-- Added protected directory for locally saved files, which not everyone can load
-- Added permission to define who can set the access to files (only administrators by default)
-- Added widget in the dashboard: what has to be done, what is running, the next synchronizations and the amount of external files
-- Added preview of manual synchronizations: shows how many files would be added, updated, removed or could not be processed, you choose which changes are made (could be disabled in the settings, per role and by each user)
-- Added option for synchronizations how changed files are handled, globally and for each external source: overwrite the existing file, keep it, keep it and log the change or keep it until the change is confirmed
-- Added detailed report of the connection test: shows whether files could be imported and exported, what does not work and what you can do. It also checks the login, the download of files and the free storage space (if the service tells it), and supports SFTP
-- Added connection test in the list of your external sources, at external sources which could not be loaded, in the preview of synchronizations and in the dashboard widget
-- Added filter in the media library for external files, which are not available on their external source, if there are any
-- Added notifications via email and Slack about completed and failed synchronizations, lost connections to external sources, files, which are not available anymore, low storage space and failed imports: you choose in the settings, what is sent where (all disabled by default). Each problem is reported once, with a message as soon as it is solved. The template of the emails can be overridden in the child theme
-- Added check of the signature of our extensions during their installation and updates: changed or unsigned files are not installed. Extensions of other developers do not need a signature
-- Added knowledge base with 50 texts: answers for common questions and explanations of error messages. You find them grouped by topic in the help of WordPress
-- Added understandable explanations with solutions instead of technical error messages in the dialogs, and below the entries in the log, in the connection test and during the installation of extensions. The original message is kept in the technical details
-- Added button "Help" next to the title of our pages, in the help of WordPress and in the import dialog: search there for what you want to do. If your WordPress is connected with AI (WordPress 7.0 or newer), you could ask in your own words and get an answer with fitting links and help texts
-- Added questions about this plugin in the command palette, via WP CLI (`wp eml ask`) and the ability `get-help` for AI assistants
-- Added abilities to test an external source, to preview and configure its synchronization, to convert an external file to a real file and to read who can access files and external sources
-- Added goal in the quickstart to add single files by their URL: it opens the dialog for the URLs directly, without any configuration
-- Added the quickstart to the message after the installation, "Add your first file by its URL" now opens the dialog for the URLs directly
-- Added new hooks and PHP Unit tests
+- Added search for files from other servers in contents, incl. more than 20 page builders, with delivery via the media library (overview requires WordPress 7.0 or newer)
+- Added offloading of single files used in contents
+- Added hints about files from other servers in Site Health, dashboard and file details
+- Added clearing of page caches after changes of files in contents
+- Added search, sorting, filters and choice between grid and table for services and external sources (requires WordPress 7.0 or newer)
+- Added choice of the additional actions for external sources
+- Added option to enable or disable the synchronization per external source
+- Added sharing of external sources with roles and users
+- Added access to files for everyone, logged-in users or selected roles and users, globally, per external source and per file
+- Added protected directory for local files with limited access
+- Added dashboard widget with tasks, running processes, next synchronizations and amount of external files
+- Added preview of manual synchronizations
+- Added option for the handling of changed files during synchronizations, globally and per external source
+- Added detailed report of the connection test, also for SFTP
+- Added connection test in the list of external sources, the preview of synchronizations and the dashboard widget
+- Added filter for unavailable external files in the media library
+- Added notifications via email and Slack (disabled by default)
+- Added check of the signature of our extensions during installation and updates
+- Added knowledge base with search in the help, optionally with answers by AI (requires WordPress 7.0 or newer)
+- Added explanations and solutions for error messages
+- Added goals for files in contents and for single files by URL to the quickstart
+- Added quickstart to the message after the installation
+- Added new WP CLI commands, abilities, hooks and PHP Unit tests
 
 ### Changed
 
-- The navigation of the settings for services only shows the services you use. All others are listed in the overview of the services and are found via the search
-- The settings for all file types are on one page in "Delivery" → "File types" with one section for each file type. Changed file types are marked and open, former URLs are forwarded. Developers: the sub-tabs of the single file types (e.g. `images`) do not exist anymore, use `eml_file_type_settings`
-- The permissions for each service are collapsed in the settings as "Permissions for services", as long as they have not been changed
-- The settings remember for each user, which sections have been collapsed or opened
-- The settings for changed files and subdirectories are only shown, if the synchronization is enabled
-- Removed the texts of the settings from the help of WordPress, they are shown at the settings itself
-- "Need help?" in the import dialog opens the help within the dialog instead of our forum
-- Moved the setting for the email address after synchronizations to the new tab "Notifications". The email address of a single external source now also gets the other notifications about it
-- Moved the support for the block editor, Brizy and Elementor to the namespace `ExternalFilesInMediaLibrary\ThirdParty\PageBuilder`: the former class names still work, only who removes one of them via the hook `efml_third_party_support` must use the new name
-- Local files of uploads, which are exported right away, are deleted at the end of the request, so other plugins could still work with them (e.g. to send them via email)
-- Exported files in the own directories of other plugins (e.g. uploads of forms) keep their local files, as these plugins could have saved their URLs
-- "Import as real file" is available for all external files, e.g. also from Dropbox, FTP, ZIP files and Google Drive
-- Exported files are restored at their original path by "Import as real file", the dialog shows that their copy on the external source is deleted
-- The bulk action "Import as real file" shows how many files have been imported, skipped or could not be imported
-- Messages at the fields for missing URLs and missing confirmation of the copyrights in the import dialog
-- Renamed the section "Availability" in the general settings to "Options for handling files"
-- Wording of some texts
+- Navigation of the settings limited to used services, all others via overview and search
+- Settings for all file types on one page
+- Permissions for services collapsed in the settings until changed
+- Collapsed and opened sections of the settings saved per user
+- Settings for changed files and subdirectories only visible with enabled synchronization
+- Texts of the settings removed from the help of WordPress
+- Help within the import dialog instead of link to the forum
+- Email address for synchronizations moved to the new tab "Notifications"
+- Page builder support moved to its own namespace, former class names still usable
+- Local files of exported uploads deleted at the end of the request
+- Local files of exported files in directories of other plugins kept
+- "Import as real file" available for all external files, exported files restored at their original path
+- Result of the bulk action "Import as real file" with number of imported, skipped and failed files
+- Messages for missing URLs and missing confirmation of the copyrights in the import dialog
+- Renamed the section "Availability" to "Options for handling files"
+- Optimized wording of some texts
 
 ### Fixed
 
-- Fixed links in the message after the installation, which did not work if the plugin was activated via WP CLI or by another user, or if the activation was more than a day ago
-- Fixed unused email address in the settings for the notification after synchronizations: emails were only sent, if the address was set at the external source
-- Fixed email about a successful synchronization, if the external source could not be read
-- Fixed loss of credentials of external sources and files during the update from version 4.0.0 or older: they are converted now, also on websites, which have already been updated from these versions
-- Fixed synchronization of lists of URLs (CSV and XML), which replaced alternative text, caption and description changed in the media library
-- Fixed removal of backslashes in caption and description of files by synchronizations
-- Fixed missing update of locally saved files (e.g. from Dropbox, SFTP and local directories) during the synchronization, if they have been changed on their external source
-- Fixed timeout of manual synchronizations with many or large files, if "Synchronize without background processing" is enabled: the dialog continues them with several requests
-- Fixed upload of files larger than 8 MB to Dropbox, which failed after the first part
-- Fixed export to directories in Dropbox, whose name contains "DropBox"
-- Fixed remaining encrypted copies of the access token for users after removing the Dropbox connection of the website
-- Fixed faulty answers of Dropbox during an upload, which have been used as successful upload
-- Fixed installation of plugins from external ZIP files in the media library, which was not possible
-- Fixed unused credentials for the gallery images of products during the CSV import of WooCommerce
-- Fixed preselected options in the form to add external files without JavaScript, which have been shown as not selected
-- Fixed missing error message after a failed download or installation of an extension
+- Fixed loss of credentials during the update from version 4.0.0 or older, also for already updated websites
+- Fixed visibility, opening, deletion and use of external sources of other users
+- Fixed return URL after the login at DropBox (404)
+- Fixed uploads of files larger than 8 MB, exports to some directories and remaining access tokens with DropBox
+- Fixed missing update of changed local files during synchronizations
+- Fixed overwritten texts and removed backslashes during synchronizations
+- Fixed timeout of manual synchronizations without background processing
+- Fixed messages and emails about successful synchronizations of unreadable external sources
+- Fixed unused email address for notifications after synchronizations
+- Fixed 404 for files with the same name delivered via the proxy
+- Fixed skipped files with existing names during the import of ZIP archives
+- Fixed installation of plugins from external ZIP files in the media library
+- Fixed uploads of CSV, XML and .gz files for other plugins
+- Fixed public export of files from protected directories
+- Fixed names of files in directories of other plugins and unnecessary requests for temporary files
+- Fixed missing exports and possible fatal error with metadata of other plugins
+- Fixed missing assignment of exported uploads to external sources of other users
+- Fixed missing hint about export sources with inactive extension
+- Fixed remaining data of external sources at files imported as real files
+- Fixed deletion of wrong files during the switch to local hosting
+- Fixed credentials for gallery images during the CSV import of WooCommerce
 - Fixed missing connection test for WebDAV
-- Fixed width of dialogs on small screens
-- Fixed start of an import without any URL in the import dialog
-- Fixed label of the login field and missing name of the help link in the import dialog
-- Fixed description of the form for YouTube, which asked for WebDAV credentials
-- Fixed visibility of external sources: users without permission for a service do not see its external sources in lists and abilities anymore
-- Fixed opening of external sources for users without administrator rights
-- Fixed missing check of the owner during the deletion of external sources via the functions of WordPress
-- Fixed possible use of the access data of external sources of other users for other servers, if all external sources are shown to all users
-- Fixed missing assignment of files to external sources of other users in the backend, e.g. for exported uploads
-- Fixed 404 for files with the same name delivered via the proxy: the additional files get their ID as directory in the URL (e.g. "/emlproxy/4711/image.jpg"), the file name stays unchanged
-- Fixed skipped files during the import of ZIP archives via the import dialog, if a file with the same name exists already
-- Fixed missing hint for administrators about external sources, which could not be used for the export as their extension is not active
-- Fixed uploads of other plugins, which allow only specific file types (e.g. only images for avatars): CSV, XML and .gz files are not accepted there anymore
-- Fixed rejection of XML files, which are uploaded for the importers of other plugins
-- Fixed upload of files with the extension .gz, which are no gzip files, if the upload of .tar.gz is allowed
-- Fixed public export of files from directories, which deny direct access (e.g. protected downloads of shops): they are only exported to external sources, on which they are protected, too
-- Fixed changed names of files, which other plugins save in their own directories, and unnecessary requests of external sources for temporary files
-- Fixed possible fatal error, if another plugin saves invalid metadata for a file while the export is enabled
-- Fixed missing export of files, if an import removes the actions of WordPress for new files (e.g. WP All Import)
-- Fixed missing export of files, whose metadata are created later or never by another plugin
-- Fixed remaining data of external sources at files, which have been imported as real files (e.g. synchronized files could not be deleted in the media library)
-- Fixed possible deletion of the local file of another media file, which uses the former path of an exported file, if the exported file is switched to local hosting
-- Fixed deletion of an exported file on its external source, if its local file got another name by switching it to local hosting
-- Fixed message about a successful synchronization in the dialog, if the external source could not be read, does not contain any files anymore or could not be synchronized
-- Fixed missing URLs in the queue and wrong links in the results of imports for local files and SFTP
-- Fixed empty list of files in your contents in WordPress with SQLite (e.g. WordPress Playground)
-- Fixed note about the synchronization at the service for local directories and its option in the quickstart, although it is not supported for them
+- Fixed links in the message after the installation
+- Fixed missing error message after failed installations of extensions
+- Fixed missing URLs in the queue and wrong links in import results for local files and SFTP
+- Fixed synchronization hints for local directories
+- Fixed several bugs in the dialogs and forms to add external files
+- Fixed empty list of files in contents with SQLite
 
 ## [6.2.0] - 21.12.2026
 

@@ -110,9 +110,9 @@ This plugin is compatible with [ClassicPress](https://www.classicpress.net/).
 
 == Upgrade Notice ==
 
-= 6.0.0 =
+= 7.0.0 =
 
-Major update with enhanced export of files to external sources (offloading), private files, credentials via constants, protection of staging websites, a quickstart for the most common tasks and a new structure of the settings. Please be sure to create a backup before updating.
+Major update with a search for files from other servers in your contents, access control for files, sharing of external sources, a preview of synchronizations, notifications and a knowledge base. Please be sure to create a backup before updating.
 
 == Repository, documentation and reliability ==
 
@@ -204,14 +204,16 @@ WordPress website.
 
 = @@VersionNumber@@ =
 
-- Added support for MediaCommander and WPML
-- Added import of alternative text, caption and description from other WordPress websites and websites of the network
-- Added option to allow files from private networks and to synchronize without processing in the background
-- Changed loading of scripts, statistics, log and media library to need fewer resources
-- Fixed several bugs during synchronizations (e.g. deletion of existing files, parallel or never completed synchronizations)
-- Fixed dimensions and sizes of external images with and without proxy
-- Fixed several bugs during exports, the switch to local hosting and the uninstallation
-- Fixed credentials in the log and permissions for local files, FTP and SFTP
-- Fixed several bugs with DropBox and in multisites
+- Added search for files from other servers in contents, with delivery via the media library
+- Added access to files for everyone, logged-in users or selected roles and users
+- Added sharing of external sources with roles and users
+- Added preview of manual synchronizations and option for the handling of changed files
+- Added dashboard widget and notifications via email and Slack
+- Added detailed connection test, knowledge base and explanations for error messages
+- Added search, sorting and filters for services and external sources
+- Changed settings: only used services in the navigation, all file types on one page
+- Fixed loss of credentials during the update from version 4.0.0 or older
+- Fixed several bugs with DropBox, synchronizations, exports and external sources of other users
+- Fixed compatibility with uploads and files of other plugins
 
 [older changes](https://github.com/threadi/external-files-in-media-library/blob/master/changelog.md)

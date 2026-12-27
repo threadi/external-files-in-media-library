@@ -117,6 +117,10 @@ Hint: this check runs against the VIP-GO-platform, not our target for this plugi
 
 `composer test`
 
+`composer test-parallel` runs the same tests in two parts at the same time, which is much faster. It is also used by
+`ant build`. Each part has its own WordPress files and test servers and its own database in a temporary MariaDB server, so
+the program `mariadbd` must be installed (otherwise the tests run one after the other).
+
 ### Code coverage
 
 `composer test-coverage`

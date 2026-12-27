@@ -51,6 +51,7 @@ The autoloader is class-map based: after adding a class run `composer dump-autol
 ```bash
 composer test-install     # WordPress test suite (see the arguments in composer.json)
 composer test             # PHPUnit
+composer test-parallel    # all PHPUnit tests in two parts at the same time, faster (bin/run-tests-parallel.sh)
 composer test-multisite   # multisite tests
 composer test-coverage    # PHPUnit with the coverage as text (needs pcov)
 composer test-coverage-full  # coverage of single site and multisite, merged (coverage/, see bin/coverage-merge.php)

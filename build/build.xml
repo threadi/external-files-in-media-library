@@ -106,16 +106,10 @@
         <exec dir="${src.dir}" failonerror="true" executable="${composer.path}" output="${log.dir}/php-unit-tests-1.txt">
             <arg line="test-install-during-build"/>
         </exec>
-        <!-- start the FTP, FTPS and SFTP servers for the tests. Without them (e.g. missing Python modules or as root) these tests are skipped. -->
-        <exec dir="${src.dir}" failonerror="false" executable="bash">
-            <arg line="bin/test-servers.sh start"/>
-        </exec>
-        <exec dir="${src.dir}" failonerror="false" executable="${composer.path}" output="${log.dir}/php-unit-tests-2.txt" resultproperty="php-unit-tests.result">
-            <arg line="test"/>
-        </exec>
-        <!-- stop the servers, also if tests failed. -->
-        <exec dir="${src.dir}" failonerror="false" executable="bash">
-            <arg line="bin/test-servers.sh stop"/>
+        <!-- run the tests in two parts at the same time. The script also starts and stops the FTP, FTPS and SFTP servers. Without them (e.g. missing Python modules) these tests are skipped. -->
+        <exec dir="${src.dir}" failonerror="false" executable="bash" resultproperty="php-unit-tests.result">
+            <arg value="bin/run-tests-parallel.sh"/>
+            <arg value="${log.dir}/php-unit-tests-2.txt"/>
         </exec>
         <fail message="PHP Unit Tests failed, see ${log.dir}/php-unit-tests-2.txt">
             <condition>

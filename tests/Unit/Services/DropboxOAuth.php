@@ -324,4 +324,36 @@ class DropboxOAuth extends externalFilesTests {
 			$this->assertSame( array(), DropBox::get_instance()->get_access_token() );
 		}
 	}
+
+	/**
+	 * The return URL is available, also if the rewrite rules are created during the activation or by the request of a
+	 * visitor. A missing rule is added with the start of the connection.
+	 *
+	 * @return void
+	 */
+	public function test_return_url_is_available(): void {
+		global $wp_rewrite;
+		$slug = 'efml-' . DropBox::get_instance()->get_name() . '-oauth';
+		$this->set_permalink_structure( '/%postname%/' );
+
+		// the rules are created without the capability for DropBox.
+		unset( $wp_rewrite->extra_rules_top[ $slug . '?$' ] );
+		$admin_id = get_current_user_id();
+		wp_set_current_user( 0 );
+		DropBox::get_instance()->init();
+		flush_rewrite_rules( false );
+		$this->assertArrayHasKey( $slug . '?$', get_option( 'rewrite_rules' ) );
+
+		// visitors get a 404 page.
+		$this->go_to( home_url( '/' . $slug . '/' ) );
+		$this->assertSame( '1', get_query_var( $slug ) );
+		$this->assertSame( '', $this->return_from_dropbox( array( 'code' => 'abc', 'state' => 'state' ) ) );
+
+		// the missing rule is added, if the connection is started.
+		wp_set_current_user( $admin_id );
+		update_option( 'rewrite_rules', array( 'other' => 'index.php?other=1' ) );
+		$this->assertTrue( $this->connect()['success'] );
+		$this->assertArrayHasKey( $slug . '?$', get_option( 'rewrite_rules' ) );
+		$this->set_permalink_structure( '' );
+	}
 }

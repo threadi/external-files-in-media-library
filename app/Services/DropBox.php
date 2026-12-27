@@ -183,6 +183,12 @@ class DropBox extends Service_Base implements Service {
 		add_filter( 'efml_http_header_response', array( $this, 'get_real_request_headers' ), 10, 3 );
 		add_filter( 'efml_import_url', array( $this, 'convert_dropbox_urls' ) );
 
+		// add the endpoint for the return from DropBox in each request, as it is also necessary for users without the
+		// capability (and visitors), if WordPress creates the rewrite rules. The handling checks the permissions.
+		$this->add_oauth_endpoint();
+		add_filter( 'query_vars', array( $this, 'set_query_vars' ) );
+		add_filter( 'template_include', array( $this, 'check_for_oauth_return_url' ), 10, 1 );
+
 		// bail if user has no capability for this service.
 		if ( ! $this->is_import_allowed() ) {
 			return;
@@ -194,8 +200,6 @@ class DropBox extends Service_Base implements Service {
 		// use hooks.
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_js_admin' ) );
 		add_action( 'show_user_profile', array( $this, 'add_user_settings' ), 10, 0 );
-		add_filter( 'query_vars', array( $this, 'set_query_vars' ) );
-		add_filter( 'template_include', array( $this, 'check_for_oauth_return_url' ), 10, 1 );
 
 		// use AJAX hook.
 		add_action( 'wp_ajax_efml_dropbox_setup_connection', array( $this, 'add_connection_by_ajax' ), 10, 0 );
@@ -203,6 +207,41 @@ class DropBox extends Service_Base implements Service {
 
 		// use our own hooks.
 		add_filter( 'efml_directory_listing', array( $this, 'resort_for_subdirectories' ), 10, 3 );
+	}
+
+	/**
+	 * Add the endpoint for the return from DropBox (OAuth).
+	 *
+	 * This must happen in each request, independent of the actual user: WordPress saves only the rules, which are
+	 * registered in the request, in which it creates them (e.g. the request of a visitor).
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return void
+	 */
+	public function add_oauth_endpoint(): void {
+		add_rewrite_rule( $this->get_oauth_slug() . '?$', 'index.php?' . $this->get_oauth_slug() . '=1', 'top' );
+	}
+
+	/**
+	 * Create the rewrite rules again, if the endpoint for the return from DropBox is missing in the saved rules.
+	 *
+	 * Without it the user would get a 404 page after the login at DropBox.
+	 *
+	 * @return void
+	 */
+	private function repair_oauth_endpoint(): void {
+		// get the saved rules. WordPress creates them with our endpoint in the next request, if they do not exist.
+		$rules = get_option( 'rewrite_rules' );
+
+		// bail if no rules are saved or our endpoint is part of them.
+		if ( ! is_array( $rules ) || empty( $rules ) || isset( $rules[ $this->get_oauth_slug() . '?$' ] ) ) {
+			return;
+		}
+
+		// create them again.
+		$this->add_oauth_endpoint();
+		flush_rewrite_rules( false );
 	}
 
 	/**
@@ -215,9 +254,6 @@ class DropBox extends Service_Base implements Service {
 		if ( ! Helper::is_cli() && ! current_user_can( 'efml_cap_' . $this->get_name() ) ) {
 			return;
 		}
-
-		// add the endpoint for DropBox OAuth.
-		add_rewrite_rule( $this->get_oauth_slug() . '?$', 'index.php?' . $this->get_oauth_slug() . '=1', 'top' );
 
 		// get the settings object.
 		$settings_obj = Settings::get_instance()->get_settings_obj();
@@ -497,6 +533,9 @@ class DropBox extends Service_Base implements Service {
 			$this->set_api_key( $api_key );
 			$this->set_api_secret( $api_secret );
 		}
+
+		// make sure that the return URL is available.
+		$this->repair_oauth_endpoint();
 
 		// create a random state for this request and save it for the actual user.
 		// It is checked on return from DropBox to prevent that a foreign authorization is saved here.
@@ -2079,6 +2118,11 @@ class DropBox extends Service_Base implements Service {
 		// bail if the slug is unused.
 		if ( empty( get_query_var( $this->get_oauth_slug() ) ) ) {
 			return $template;
+		}
+
+		// bail if the actual user is not allowed to use this service.
+		if ( ! $this->is_import_allowed() ) {
+			return Helper::get_404_template();
 		}
 
 		// get the code.
