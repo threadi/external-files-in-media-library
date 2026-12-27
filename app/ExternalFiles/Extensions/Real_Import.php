@@ -505,7 +505,7 @@ class Real_Import extends Extension_Base {
 	 *
 	 * @return bool Return true if the file import was successfully, false it not.
 	 */
-	private function import_local( File $external_file_obj ): bool {
+	public function import_local( File $external_file_obj ): bool {
 		// bail if this file cannot be imported.
 		if ( ! $this->can_be_imported( $external_file_obj ) ) {
 			return false;
@@ -598,7 +598,7 @@ class Real_Import extends Extension_Base {
 	 *
 	 * @return array<int,string>
 	 */
-	private function get_hints( File $external_file_obj ): array {
+	public function get_hints( File $external_file_obj ): array {
 		$hints = array();
 
 		// the copies of exported files are deleted.
@@ -1091,7 +1091,7 @@ class Real_Import extends Extension_Base {
 	 *
 	 * @return bool
 	 */
-	private function can_be_imported( File $external_file_obj ): bool {
+	public function can_be_imported( File $external_file_obj ): bool {
 		// bail if user has not the capability for it.
 		if ( ! current_user_can( EFML_CAP_NAME ) ) {
 			return false;

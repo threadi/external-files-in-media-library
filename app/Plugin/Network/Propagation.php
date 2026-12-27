@@ -965,7 +965,6 @@ class Propagation {
 				'post_status'    => array( 'inherit', 'trash' ),
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
-				'post__not_in'   => array_keys( $copies ),
 				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Filter for term.
 					array(
 						'taxonomy' => Taxonomy::get_instance()->get_name(),
@@ -976,6 +975,11 @@ class Propagation {
 			)
 		);
 		foreach ( $query->get_posts() as $post_id ) {
+			// bail if the ID is known already.
+			if ( isset( $copies[ absint( $post_id ) ] ) ) {
+				continue;
+			}
+
 			$central_id = Media_Library::get_instance()->get_central_id( absint( $post_id ) );
 
 			// bail if it is not found in the central media library: the synchronization itself deletes it.

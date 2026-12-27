@@ -21,28 +21,28 @@
 // prevent direct access.
 defined( 'ABSPATH' ) || exit;
 
-foreach ( $messages as $message ) {
+foreach ( $messages as $efml_message ) {
 	?>
-	<p><strong><?php echo esc_html( $message['title'] ); ?></strong></p>
+	<p><strong><?php echo esc_html( $efml_message['title'] ); ?></strong></p>
 	<ul>
 		<?php
-		foreach ( $message['items'] as $item ) {
+		foreach ( $efml_message['items'] as $efml_item ) {
 			?>
 			<li>
 				<?php
-				echo esc_html( $item['text'] );
-				if ( ! empty( $item['url'] ) ) {
+				echo esc_html( $efml_item['text'] );
+				if ( ! empty( $efml_item['url'] ) ) {
 					?>
-					<a href="<?php echo esc_url( $item['url'] ); ?>"><?php echo esc_html( $item['label'] ); ?></a>
+					<a href="<?php echo esc_url( $efml_item['url'] ); ?>"><?php echo esc_html( $efml_item['label'] ); ?></a>
 					<?php
 				}
 				?>
 			</li>
 			<?php
 		}
-		if ( ! empty( $message['more'] ) ) {
+		if ( ! empty( $efml_message['more'] ) ) {
 			?>
-			<li><?php echo esc_html( $message['more'] ); ?></li>
+			<li><?php echo esc_html( $efml_message['more'] ); ?></li>
 			<?php
 		}
 		?>

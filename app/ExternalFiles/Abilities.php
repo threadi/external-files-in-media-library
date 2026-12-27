@@ -17,9 +17,13 @@ use easyDirectoryListingForWordPress\Directory_Listings;
 use easyDirectoryListingForWordPress\Init;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Real_Import;
+use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Sync_Changed_Files;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
+use ExternalFilesInMediaLibrary\Plugin\Connection_Test;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
+use ExternalFilesInMediaLibrary\Plugin\Intervals;
 use ExternalFilesInMediaLibrary\Plugin\Knowledge_Base;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Services\Service_Base;
@@ -28,6 +32,7 @@ use Throwable;
 use WP_Error;
 use WP_Query;
 use WP_Term;
+use WP_User;
 
 /**
  * Object to handle the abilities of this plugin.
@@ -42,6 +47,11 @@ class Abilities {
 	 * The max amount of files we return in a single response.
 	 */
 	private const MAX_FILES_IN_RESPONSE = 50;
+
+	/**
+	 * Beginning of the name of the transient with an unfinished preview, followed by the IDs of the user and the source.
+	 */
+	private const PREVIEW_TRANSIENT = 'efml_ability_preview_';
 
 	/**
 	 * Instance of actual object.
@@ -204,6 +214,7 @@ class Abilities {
 			$this->get_file_abilities(),
 			$this->get_info_abilities(),
 			$this->get_source_abilities(),
+			$this->get_access_abilities(),
 			$this->get_queue_abilities(),
 			$this->get_export_abilities(),
 			$this->get_content_abilities()
@@ -415,7 +426,7 @@ class Abilities {
 	 */
 	private function get_file_abilities(): array {
 		return array(
-			'add'                => array(
+			'add'                  => array(
 				'label'               => __( 'Add an external URL in media library', 'external-files-in-media-library' ),
 				'description'         => __( 'Adds a single external file by its URL to the media library and returns the attachment ID. If the URL already exists in the media library its existing attachment ID is returned. Use the ability "import" for multiple URLs, directories, saved external sources or the queue.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -449,7 +460,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
-			'delete'             => array(
+			'delete'               => array(
 				'label'               => __( 'Delete an external URL in media library', 'external-files-in-media-library' ),
 				'description'         => __( 'Deletes a single external file from the media library. The original file on the external source stays untouched. If the file is used on the website it is not visible there anymore.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -465,7 +476,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, true, true ),
 			),
-			'get-file'           => array(
+			'get-file'             => array(
 				'label'               => __( 'Get an external file', 'external-files-in-media-library' ),
 				'description'         => __( 'Returns the data of a single external file in the media library: its URL, title, mime type, size, hosting (external or local), availability, used service and external source.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -478,7 +489,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( true, false, true ),
 			),
-			'list-files'         => array(
+			'list-files'           => array(
 				'label'               => __( 'List external files', 'external-files-in-media-library' ),
 				'description'         => __( 'Returns a paginated list of the external files in the media library. The list can be filtered by external source, mime type, hosting, availability, title and URL.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -548,7 +559,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( true, false, true ),
 			),
-			'import'             => array(
+			'import'               => array(
 				'label'               => __( 'Import external URLs in media library', 'external-files-in-media-library' ),
 				'description'         => __( 'Imports one or more URLs in the media library. A URL can be a single file or a directory with multiple files. Use "source_id" to use the saved credentials of an external source instead of sending credentials. Returns the imported files and the reason for each URL which could not be imported.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -562,7 +573,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
-			'check-availability' => array(
+			'check-availability'   => array(
 				'label'               => __( 'Check the availability of external files', 'external-files-in-media-library' ),
 				'description'         => __( 'Checks whether external files are still reachable on their external source and saves the result on each file. Without a file all external files are checked in batches: repeat the call with the returned "next_offset" until it is 0.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -626,7 +637,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
-			'switch-to-local'    => array(
+			'switch-to-local'      => array(
 				'label'               => __( 'Switch an external file to local hosting', 'external-files-in-media-library' ),
 				'description'         => __( 'Downloads an external file and saves it in the local media library. The file keeps its external URL and can be switched back to external hosting. Not possible for files which require credentials.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -639,7 +650,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
-			'switch-to-external' => array(
+			'switch-to-external'   => array(
 				'label'               => __( 'Switch an external file to external hosting', 'external-files-in-media-library' ),
 				'description'         => __( 'Deletes the local copy of an external file, so it is loaded from its external URL again. Only possible for files which have been saved locally before.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -652,7 +663,36 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
-			'reset-thumbnails'   => array(
+			'convert-to-real-file' => array(
+				'label'               => __( 'Convert an external file to a real file', 'external-files-in-media-library' ),
+				'description'         => __( 'Saves an existing external file as real file in the media library and removes its connection to the external source. It is a normal file of the media library afterwards, this could not be undone. If the file has been exported, its copy on the external source is deleted. If only certain users can load the file, everyone can load it afterwards. In these two cases "confirm" is required.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array_merge(
+						$this->get_file_reference_properties(),
+						array(
+							'confirm' => array(
+								'type'        => 'boolean',
+								'default'     => false,
+								'description' => __( 'Set it to true only after the user has confirmed the consequences, which this ability has returned as error.', 'external-files-in-media-library' ),
+							),
+						)
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'attachment_id' => array( 'type' => 'integer' ),
+						'title'         => array( 'type' => 'string' ),
+						'url'           => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( $this, 'convert_to_real_file' ),
+				'permission_callback' => array( $this, 'can_convert_to_real_file' ),
+				'annotations'         => $this->get_annotations( false, true, false ),
+			),
+			'reset-thumbnails'     => array(
 				'label'               => __( 'Reset the thumbnails of an external file', 'external-files-in-media-library' ),
 				'description'         => __( 'Deletes the generated thumbnails of an external file. They are generated again as soon as they are requested. Helpful if the external file has been changed.', 'external-files-in-media-library' ),
 				'input_schema'        => array(
@@ -668,7 +708,7 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( false, false, true ),
 			),
-			'reset-proxy-cache'  => array(
+			'reset-proxy-cache'    => array(
 				'label'               => __( 'Reset the proxy cache', 'external-files-in-media-library' ),
 				'description'         => __( 'Deletes all files in the proxy cache of external files. The cache is filled again as soon as the files are requested. Helpful if external files have been changed and the website still delivers old versions.', 'external-files-in-media-library' ),
 				'output_schema'       => array(
@@ -1113,6 +1153,108 @@ class Abilities {
 				'permission_callback' => array( $this, 'can_manage_files' ),
 				'annotations'         => $this->get_annotations( true, false, true ),
 			),
+			'test-source'         => array(
+				'label'               => __( 'Test the connection of an external source', 'external-files-in-media-library' ),
+				'description'         => __( 'Checks whether the external source could be reached with its saved credentials and whether its directory could be read. Nothing is saved on the external source, so this does not check whether files could be exported to it.', 'external-files-in-media-library' ),
+				'input_schema'        => $source_input,
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'source_id'  => array( 'type' => 'integer' ),
+						'success'    => array( 'type' => 'boolean' ),
+						'error'      => array(
+							'type'        => 'string',
+							'description' => __( 'The reason for a failed connection, otherwise empty.', 'external-files-in-media-library' ),
+						),
+						'free_space' => array(
+							'type'        => array( 'integer', 'null' ),
+							'description' => __( 'The free storage space in bytes, null if it is unknown.', 'external-files-in-media-library' ),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'test_source' ),
+				'permission_callback' => array( $this, 'can_manage_files' ),
+				'annotations'         => $this->get_annotations( true, false, true ),
+			),
+			'preview-sync'        => array(
+				'label'               => __( 'Preview the synchronization of an external source', 'external-files-in-media-library' ),
+				'description'         => __( 'Returns how many files the synchronization of an external source would add, update and remove, with the first names of these files. Nothing is changed. Large external sources are compared in several steps: repeat the call until "done" is true.', 'external-files-in-media-library' ),
+				'input_schema'        => $source_input,
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'source_id'             => array( 'type' => 'integer' ),
+						'done'                  => array(
+							'type'        => 'boolean',
+							'description' => __( 'False if there are more files to compare: repeat the call then.', 'external-files-in-media-library' ),
+						),
+						'complete'              => array(
+							'type'        => 'boolean',
+							'description' => __( 'Whether all files of the external source could be listed. If not, no files are removed.', 'external-files-in-media-library' ),
+						),
+						'listed'                => array(
+							'type'        => 'integer',
+							'description' => __( 'The number of files, which have been compared until now.', 'external-files-in-media-library' ),
+						),
+						'counts'                => array(
+							'type'                 => 'object',
+							'additionalProperties' => array( 'type' => 'integer' ),
+							'description'          => __( 'The number of files per change: "new", "update", "remove", "error" (could not be processed) and "unchanged".', 'external-files-in-media-library' ),
+						),
+						'names'                 => array(
+							'type'                 => 'object',
+							'additionalProperties' => array(
+								'type'  => 'array',
+								'items' => array( 'type' => 'string' ),
+							),
+						),
+						'updates_changed_files' => array(
+							'type'        => 'boolean',
+							'description' => __( 'Whether the ability "sync-source" would update the changed files. If not, they have to be confirmed in the backend.', 'external-files-in-media-library' ),
+						),
+						'skipped_directories'   => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'preview_sync' ),
+				'permission_callback' => array( $this, 'can_sync' ),
+				'annotations'         => $this->get_annotations( true, false, true ),
+			),
+			'set-sync-settings'   => array(
+				'label'               => __( 'Configure the automatic synchronization of an external source', 'external-files-in-media-library' ),
+				'description'         => __( 'Enables or disables the automatic synchronization of an external source and sets its interval. Values, which are not given, are not changed. The synchronization itself is not started, use the ability "sync-source" for this.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'source_id' => $source_input['properties']['source_id'],
+						'enabled'   => array(
+							'type'        => 'boolean',
+							'description' => __( 'Whether the external source should be synchronized automatically.', 'external-files-in-media-library' ),
+						),
+						'interval'  => array(
+							'type'        => 'string',
+							'description' => __( 'The name of the interval, e.g. "efml_hourly". An unknown name results in an error with the possible names.', 'external-files-in-media-library' ),
+						),
+					),
+					'required'             => array( 'source_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'source'   => $this->get_source_schema(),
+						'next_run' => array(
+							'type'        => 'string',
+							'description' => __( 'The date of the next scheduled synchronization in ISO 8601 format (UTC), empty if none is scheduled.', 'external-files-in-media-library' ),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'set_sync_settings' ),
+				'permission_callback' => array( $this, 'can_sync' ),
+				'annotations'         => $this->get_annotations( false, false, true ),
+			),
 			'delete-synced-files' => array(
 				'label'               => __( 'Delete the synchronized files of an external source', 'external-files-in-media-library' ),
 				'description'         => __( 'Deletes all files from the media library which have been synchronized from the given external source. The original files on the external source stay untouched. If the files are used on the website they are not visible there anymore.', 'external-files-in-media-library' ),
@@ -1129,6 +1271,134 @@ class Abilities {
 				'execute_callback'    => array( $this, 'delete_synced_files' ),
 				'permission_callback' => array( $this, 'can_sync' ),
 				'annotations'         => $this->get_annotations( false, true, true ),
+			),
+		);
+	}
+
+	/**
+	 * Return the abilities to read who could load files and who could use external sources.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function get_access_abilities(): array {
+		// define the schema for a rule.
+		$rule_schema = array(
+			'type'       => 'object',
+			'properties' => array(
+				'mode'        => array(
+					'type'        => 'string',
+					'description' => __( '"public" for everyone, "users" for all logged-in users, "selected" for the given roles and users.', 'external-files-in-media-library' ),
+				),
+				'description' => array( 'type' => 'string' ),
+				'roles'       => array(
+					'type'  => 'array',
+					'items' => array( 'type' => 'string' ),
+				),
+				'users'       => $this->get_users_schema(),
+			),
+		);
+
+		return array(
+			'get-file-access'   => array(
+				'label'               => __( 'Get who can load an external file', 'external-files-in-media-library' ),
+				'description'         => __( 'Returns which users can load an external file via this website, where this rule comes from and hints, if the file is not completely protected. Administrators and users, who could edit the file, can always load it.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => $this->get_file_reference_properties(),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'attachment_id' => array( 'type' => 'integer' ),
+						'restricted'    => array(
+							'type'        => 'boolean',
+							'description' => __( 'False if everyone can load the file.', 'external-files-in-media-library' ),
+						),
+						'origin'        => array(
+							'type'        => 'string',
+							'description' => __( 'Where the rules come from: "file", "source" (its external source) or "global" (the plugin settings).', 'external-files-in-media-library' ),
+						),
+						'rules'         => array(
+							'type'        => 'array',
+							'items'       => $rule_schema,
+							'description' => __( 'A user must match all of them.', 'external-files-in-media-library' ),
+						),
+						'warnings'      => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'get_file_access' ),
+				'permission_callback' => array( $this, 'can_read_access' ),
+				'annotations'         => $this->get_annotations( true, false, true ),
+			),
+			'get-source-access' => array(
+				'label'               => __( 'Get the access to an external source', 'external-files-in-media-library' ),
+				'description'         => __( 'Returns with whom an external source is shared, so they could import files from it, and who can load its files via this website.', 'external-files-in-media-library' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'source_id' => array(
+							'type'        => 'integer',
+							'minimum'     => 1,
+							'description' => __( 'The ID of the external source, see the ability "list-sources".', 'external-files-in-media-library' ),
+						),
+					),
+					'required'             => array( 'source_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'source_id' => array( 'type' => 'integer' ),
+						'sharing'   => array(
+							'type'       => 'object',
+							'properties' => array(
+								'shared' => array( 'type' => 'boolean' ),
+								'roles'  => array(
+									'type'  => 'array',
+									'items' => array( 'type' => 'string' ),
+								),
+								'users'  => $this->get_users_schema(),
+							),
+						),
+						'files'     => array(
+							'type'       => 'object',
+							'properties' => array(
+								'origin' => array(
+									'type'        => 'string',
+									'description' => __( 'Where the rule comes from: "source" (its external source) or "global" (the plugin settings).', 'external-files-in-media-library' ),
+								),
+								'rule'   => $rule_schema,
+							),
+						),
+					),
+				),
+				'execute_callback'    => array( $this, 'get_source_access' ),
+				'permission_callback' => array( $this, 'can_read_access' ),
+				'annotations'         => $this->get_annotations( true, false, true ),
+			),
+		);
+	}
+
+	/**
+	 * Return the schema for a list of users.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_users_schema(): array {
+		return array(
+			'type'  => 'array',
+			'items' => array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'   => array( 'type' => 'integer' ),
+					'name' => array( 'type' => 'string' ),
+				),
 			),
 		);
 	}
@@ -1691,6 +1961,28 @@ class Abilities {
 	}
 
 	/**
+	 * Return whether the actual user is allowed to convert external files to real files.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return bool
+	 */
+	public function can_convert_to_real_file(): bool {
+		return current_user_can( EFML_CAP_NAME ) && current_user_can( 'efml_cap_tools_real_import' );
+	}
+
+	/**
+	 * Return whether the actual user is allowed to read who could load files and use external sources.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return bool
+	 */
+	public function can_read_access(): bool {
+		return Access_Rules::get_instance()->is_allowed();
+	}
+
+	/**
 	 * Return whether the actual user is allowed to export files.
 	 *
 	 * @return bool
@@ -2244,6 +2536,52 @@ class Abilities {
 	}
 
 	/**
+	 * Convert an external file to a real file of the media library.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function convert_to_real_file( mixed $input = null ): array|WP_Error {
+		// get the external file.
+		$input             = $this->get_input( $input );
+		$external_file_obj = $this->get_file_by_input( $input, 'edit_post' );
+
+		// bail if the external file could not be loaded.
+		if ( is_wp_error( $external_file_obj ) ) {
+			return $external_file_obj;
+		}
+		$attachment_id   = $external_file_obj->get_id();
+		$real_import_obj = Real_Import::get_instance();
+
+		// bail if this file could not be a real file.
+		if ( ! $real_import_obj->can_be_imported( $external_file_obj ) ) {
+			return $this->get_error( 'efml_real_file_not_possible', __( 'This file could not be saved as real file, e.g. as its service does not allow it.', 'external-files-in-media-library' ), 400 );
+		}
+
+		// bail if the consequences have not been confirmed.
+		$hints = $real_import_obj->get_hints( $external_file_obj );
+		if ( ! empty( $hints ) && ! $this->get_bool( $input, 'confirm' ) ) {
+			return $this->get_error( 'efml_confirmation_required', wp_strip_all_tags( implode( ' ', $hints ) ) . ' ' . __( 'Repeat the call with "confirm" to continue.', 'external-files-in-media-library' ), 409 );
+		}
+
+		// convert it.
+		$last_log_id = $this->get_last_log_id();
+		if ( ! $real_import_obj->import_local( $external_file_obj ) ) {
+			return $this->get_error( 'efml_real_file_failed', $this->get_error_text( $this->get_errors_since( $last_log_id ), __( 'The file could not be imported.', 'external-files-in-media-library' ) ), 500 );
+		}
+
+		// return the data of the file.
+		return array(
+			'attachment_id' => $attachment_id,
+			'title'         => get_the_title( $attachment_id ),
+			'url'           => (string) wp_get_attachment_url( $attachment_id ),
+		);
+	}
+
+	/**
 	 * Reset the proxy cache.
 	 *
 	 * @return bool
@@ -2747,13 +3085,13 @@ class Abilities {
 	}
 
 	/**
-	 * Run the synchronization of an external source.
+	 * Return the requested external source with its service, if it could be synchronized.
 	 *
 	 * @param mixed $input The input of the ability.
 	 *
-	 * @return array<string,mixed>|WP_Error
+	 * @return array{term: WP_Term, service: Service_Base}|WP_Error
 	 */
-	public function sync_source( mixed $input = null ): array|WP_Error {
+	private function get_source_for_sync( mixed $input ): array|WP_Error {
 		// bail if the synchronization is not enabled.
 		if ( 1 !== absint( get_option( 'eml_sync' ) ) ) {
 			return $this->get_error( 'efml_sync_disabled', __( 'Synchronisation is not enabled in the plugin settings.', 'external-files-in-media-library' ), 400 );
@@ -2780,6 +3118,329 @@ class Abilities {
 			return $this->get_error( 'efml_sync_not_supported', __( 'The service of this external source does not support the synchronization.', 'external-files-in-media-library' ), 400 );
 		}
 
+		// return both.
+		return array(
+			'term'    => $term,
+			'service' => $service_obj,
+		);
+	}
+
+	/**
+	 * Configure the automatic synchronization of an external source.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function set_sync_settings( mixed $input = null ): array|WP_Error {
+		// get the external source.
+		$source = $this->get_source_for_sync( $input );
+
+		// bail if it could not be synchronized.
+		if ( is_wp_error( $source ) ) {
+			return $source;
+		}
+		$term_id = $source['term']->term_id;
+		$input   = $this->get_input( $input );
+
+		// bail if nothing should be changed.
+		if ( ! isset( $input['enabled'] ) && ! isset( $input['interval'] ) ) {
+			return $this->get_error( 'efml_missing_settings', __( 'Nothing to change. Either "enabled" or "interval" is required.', 'external-files-in-media-library' ), 400 );
+		}
+
+		// set the interval first, as the schedule uses it. The other settings of the synchronization are not changed, so
+		// the hook "efml_sync_save_config" is not used here.
+		$sync_obj = Synchronization::get_instance();
+		if ( isset( $input['interval'] ) ) {
+			$interval  = $this->get_string( $input, 'interval' );
+			$intervals = Intervals::get_instance()->get_intervals_for_settings();
+			unset( $intervals['eml_disable_check'] );
+
+			// bail if the interval does not exist.
+			if ( ! isset( $intervals[ $interval ] ) ) {
+				/* translators: %1$s will be replaced by a list of names. */
+				return $this->get_error( 'efml_unknown_interval', sprintf( __( 'The interval is unknown. Possible intervals: %1$s', 'external-files-in-media-library' ), implode( ', ', array_keys( $intervals ) ) ), 400 );
+			}
+
+			// save it and use it for the existing schedule.
+			update_term_meta( $term_id, 'interval', $interval );
+			$schedule_obj = $sync_obj->get_schedule_by_term_id( $term_id );
+			if ( $schedule_obj instanceof \ExternalFilesInMediaLibrary\Plugin\Schedules\Synchronization && $schedule_obj->get_interval() !== $interval ) {
+				$schedule_obj->set_interval( $interval );
+				$schedule_obj->reset();
+			}
+		}
+
+		// set the state, if it has been changed.
+		$state = $this->get_bool( $input, 'enabled' ) ? 1 : 0;
+		if ( isset( $input['enabled'] ) && absint( get_term_meta( $term_id, 'sync', true ) ) !== $state ) {
+			$sync_obj->set_state( $term_id, $state );
+		}
+
+		// return the actual settings.
+		$next_run = $this->get_next_sync_run( $term_id );
+		return array(
+			'source'   => $this->get_source_data( $source['term'] ),
+			'next_run' => $next_run > 0 ? $this->get_iso_date( $next_run ) : '',
+		);
+	}
+
+	/**
+	 * Return what the synchronization of an external source would change.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function preview_sync( mixed $input = null ): array|WP_Error {
+		// get the external source.
+		$source = $this->get_source_for_sync( $input );
+
+		// bail if it could not be synchronized.
+		if ( is_wp_error( $source ) ) {
+			return $source;
+		}
+		$term_id = $source['term']->term_id;
+
+		// bail if the user could not use the preview.
+		if ( ! Sync_Preview::get_instance()->is_available( $term_id ) ) {
+			return $this->get_error( 'efml_preview_disabled', __( 'The preview of synchronizations is disabled in the plugin settings or not allowed for you.', 'external-files-in-media-library' ), 403 );
+		}
+
+		// bail if a synchronization is running, as it changes the files at the moment.
+		$problem = Synchronization::get_instance()->get_running_problem( $term_id );
+		if ( '' !== $problem ) {
+			return $this->get_error( 'efml_sync_running', $problem, 409 );
+		}
+
+		// continue an unfinished preview or start a new one.
+		$transient = self::PREVIEW_TRANSIENT . get_current_user_id() . '_' . $term_id;
+		$preview   = get_transient( $transient );
+		try {
+			$preview = Sync_Preview::get_instance()->create_preview( $term_id, is_array( $preview ) ? $preview : array(), Import_Runs::get_instance()->get_deadline() );
+		} catch ( Throwable $e ) {
+			delete_transient( $transient );
+			return $this->get_error( 'efml_preview_failed', Helper::mask_credentials_in_text( wp_strip_all_tags( $e->getMessage() ) ), 500 );
+		}
+
+		// remember it only until it is finished.
+		if ( ! empty( $preview ) && ! $preview['done'] ) {
+			set_transient( $transient, $preview, HOUR_IN_SECONDS );
+		} else {
+			delete_transient( $transient );
+		}
+
+		// bail if the files could not be listed.
+		if ( empty( $preview ) ) {
+			return $this->get_error( 'efml_preview_not_possible', __( 'A preview is not possible for this external source, as it does not provide a list of its files.', 'external-files-in-media-library' ), 400 );
+		}
+		if ( $preview['done'] && ! $preview['complete'] && 0 === $preview['listed'] ) {
+			return $this->get_error( 'efml_source_not_readable', __( 'The files of the external source could not be listed. Please check its connection.', 'external-files-in-media-library' ), 502 );
+		}
+
+		// return the result.
+		return array(
+			'source_id'             => $term_id,
+			'done'                  => $preview['done'],
+			'complete'              => $preview['complete'],
+			'listed'                => $preview['listed'],
+			'counts'                => $preview['counts'],
+			'names'                 => array_map( static fn( array $names ): array => array_slice( $names, 0, self::MAX_FILES_IN_RESPONSE ), $preview['names'] ),
+			'updates_changed_files' => Sync_Changed_Files::get_instance()->is_overwriting( $term_id ),
+			'skipped_directories'   => array_map( array( $this, 'mask_credentials' ), $preview['skipped_directories'] ),
+		);
+	}
+
+	/**
+	 * Test the connection of an external source without saving anything on it.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function test_source( mixed $input = null ): array|WP_Error {
+		// get the external source.
+		$term = $this->get_source_by_id( $this->get_int( $this->get_input( $input ), 'source_id' ) );
+
+		// bail if the external source could not be used.
+		if ( is_wp_error( $term ) ) {
+			return $term;
+		}
+
+		// get its service and its configuration.
+		$service_obj = Connection_Test::get_instance()->get_service_by_name( (string) get_term_meta( $term->term_id, 'type', true ) );
+		$term_data   = Taxonomy::get_instance()->get_entry( $term->term_id );
+
+		// bail if the service does not support the test.
+		if ( ! $service_obj instanceof Service_Base ) {
+			return $this->get_error( 'efml_connection_test_not_supported', __( 'The service of this external source does not support the connection test.', 'external-files-in-media-library' ), 400 );
+		}
+
+		// bail if no configuration could be loaded.
+		if ( empty( $term_data ) ) {
+			return $this->get_error( 'efml_source_without_configuration', __( 'The external source does not have any configuration.', 'external-files-in-media-library' ), 400 );
+		}
+
+		try {
+			// check the connection.
+			$service_obj->set_fields( is_array( $term_data['fields'] ?? null ) ? $term_data['fields'] : array() );
+			$service_obj->set_connection_test_directory( is_string( $term_data['directory'] ?? null ) ? $term_data['directory'] : '' );
+			$result = $service_obj->check_connection( $term->term_id );
+		} finally {
+			// remove the credentials from the service object.
+			$service_obj->set_fields( array() );
+			$service_obj->set_connection_test_directory( '' );
+		}
+
+		// return the result.
+		return array(
+			'source_id'  => $term->term_id,
+			'success'    => '' === $result['error'],
+			'error'      => Helper::mask_credentials_in_text( wp_strip_all_tags( $result['error'] ) ),
+			'free_space' => $result['free'],
+		);
+	}
+
+	/**
+	 * Return who could load an external file.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function get_file_access( mixed $input = null ): array|WP_Error {
+		// get the external file.
+		$external_file_obj = $this->get_file_by_input( $this->get_input( $input ), 'edit_post' );
+
+		// bail if the external file could not be loaded.
+		if ( is_wp_error( $external_file_obj ) ) {
+			return $external_file_obj;
+		}
+
+		// return its rules.
+		$access_rules_obj = Access_Rules::get_instance();
+		$result           = $access_rules_obj->get_rules( $external_file_obj->get_id() );
+		return array(
+			'attachment_id' => $external_file_obj->get_id(),
+			'restricted'    => $access_rules_obj->is_restricted( $external_file_obj->get_id() ),
+			'origin'        => $result['origin'],
+			'rules'         => array_map( array( $this, 'get_rule_data' ), array_values( $result['rules'] ) ),
+			'warnings'      => $access_rules_obj->get_warnings( $external_file_obj ),
+		);
+	}
+
+	/**
+	 * Return with whom an external source is shared and who could load its files.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function get_source_access( mixed $input = null ): array|WP_Error {
+		// get the external source.
+		$term = $this->get_source_by_id( $this->get_int( $this->get_input( $input ), 'source_id' ) );
+
+		// bail if the external source could not be used.
+		if ( is_wp_error( $term ) ) {
+			return $term;
+		}
+
+		// bail if it belongs to another user: only its owner sees with whom it is shared.
+		$sharing_obj = Source_Sharing::get_instance();
+		if ( ! $sharing_obj->is_owner( $term->term_id ) ) {
+			return $this->get_error( 'efml_not_allowed', __( 'Access not allowed!', 'external-files-in-media-library' ) . ' ' . __( 'This entry has been saved by another user.', 'external-files-in-media-library' ), 403 );
+		}
+
+		// get the data.
+		$roles = $sharing_obj->get_roles( $term->term_id );
+		$users = $this->get_users_data( $sharing_obj->get_user_ids( $term->term_id ) );
+		$rule  = Access_Rules::get_instance()->get_source_rule( $term->term_id );
+
+		// return them.
+		return array(
+			'source_id' => $term->term_id,
+			'sharing'   => array(
+				'shared' => ! empty( $roles ) || ! empty( $users ),
+				'roles'  => $roles,
+				'users'  => $users,
+			),
+			'files'     => array(
+				'origin' => empty( $rule ) ? 'global' : 'source',
+				'rule'   => $this->get_rule_data( empty( $rule ) ? Access_Rules::get_instance()->get_global_rule() : $rule ),
+			),
+		);
+	}
+
+	/**
+	 * Return the data of a rule for the access.
+	 *
+	 * @param array{mode: string, roles: array<int,string>, users: array<int,int>} $rule The rule.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_rule_data( array $rule ): array {
+		// roles and users are only used in one mode.
+		$is_selected = Access_Rules::MODE_SELECTED === $rule['mode'];
+		return array(
+			'mode'        => $rule['mode'],
+			'description' => Access_Rules::get_instance()->get_description( $rule ),
+			'roles'       => $is_selected ? $rule['roles'] : array(),
+			'users'       => $is_selected ? $this->get_users_data( $rule['users'] ) : array(),
+		);
+	}
+
+	/**
+	 * Return the IDs and names of the given users.
+	 *
+	 * @param array<int,int> $user_ids The IDs of the users.
+	 *
+	 * @return array<int,array{id: int, name: string}>
+	 */
+	private function get_users_data( array $user_ids ): array {
+		$users = array();
+		foreach ( $user_ids as $user_id ) {
+			$user = get_userdata( $user_id );
+
+			// bail if the user does not exist anymore.
+			if ( ! $user instanceof WP_User ) {
+				continue;
+			}
+			$users[] = array(
+				'id'   => $user->ID,
+				'name' => $user->display_name,
+			);
+		}
+		return $users;
+	}
+
+	/**
+	 * Run the synchronization of an external source.
+	 *
+	 * @param mixed $input The input of the ability.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function sync_source( mixed $input = null ): array|WP_Error {
+		// get the external source and its service.
+		$source = $this->get_source_for_sync( $input );
+
+		// bail if it could not be synchronized.
+		if ( is_wp_error( $source ) ) {
+			return $source;
+		}
+		$term        = $source['term'];
+		$service_obj = $source['service'];
+
 		// get the configuration of the external source.
 		$term_data = Taxonomy::get_instance()->get_entry( $term->term_id );
 
@@ -2791,18 +3452,18 @@ class Abilities {
 		// get the URL.
 		$url = $service_obj->get_url( (string) $term_data['directory'] );
 
+		// bail if the synchronization of this external source is already running.
+		$problem = Synchronization::get_instance()->get_running_problem( $term->term_id );
+		if ( '' !== $problem ) {
+			return $this->get_error( 'efml_sync_running', $problem, 409 );
+		}
+
 		// collect the synchronized files.
 		$synced_ids = array();
 		$collector  = static function ( File $external_file_obj ) use ( &$synced_ids ): void {
 			$synced_ids[ $external_file_obj->get_id() ] = $external_file_obj->get_id();
 		};
 		add_action( 'efml_after_file_save', $collector, 100 );
-
-		// bail if the synchronization of this external source is already running.
-		$problem = Synchronization::get_instance()->get_running_problem( $term->term_id );
-		if ( '' !== $problem ) {
-			return $this->get_error( 'efml_sync_running', $problem, 409 );
-		}
 
 		// mark sync as running and reset its counter.
 		update_option( 'eml_sync_running', time() );

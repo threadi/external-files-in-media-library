@@ -626,7 +626,7 @@ class Media_Dialog extends Tools_Base {
 		// mark this request as page in an iframe like WordPress does it for its own (e.g. media-upload.php): without
 		// it, the page would get the space for the admin bar, which is not shown here.
 		if ( ! defined( 'IFRAME_REQUEST' ) ) {
-			define( 'IFRAME_REQUEST', true );
+			define( 'IFRAME_REQUEST', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Constant of WordPress.
 		}
 
 		// output the page.

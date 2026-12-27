@@ -237,7 +237,7 @@ class Wpml extends ThirdParty_Base implements ThirdParty {
 	 */
 	private function get_translations( int $attachment_id ): array {
 		// get the group of the translations.
-		$trid = apply_filters( 'wpml_element_trid', null, $attachment_id, 'post_attachment' );
+		$trid = apply_filters( 'wpml_element_trid', null, $attachment_id, 'post_attachment' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WPML.
 
 		// bail if the attachment has no translations.
 		if ( empty( $trid ) ) {
@@ -245,7 +245,7 @@ class Wpml extends ThirdParty_Base implements ThirdParty {
 		}
 
 		// get the translations.
-		$translations = apply_filters( 'wpml_get_element_translations', null, $trid, 'post_attachment' );
+		$translations = apply_filters( 'wpml_get_element_translations', null, $trid, 'post_attachment' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WPML.
 
 		// collect their IDs.
 		$ids = array();

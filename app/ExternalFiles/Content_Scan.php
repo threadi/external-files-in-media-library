@@ -191,7 +191,7 @@ class Content_Scan {
 		// get the number of posts.
 		$types    = $this->get_post_types();
 		$statuses = $this->get_post_statuses();
-		$total    = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE `post_type` IN ( ' . $this->get_placeholders( $types ) . ' ) AND `post_status` IN ( ' . $this->get_placeholders( $statuses ) . ' )', array_merge( array( $wpdb->posts ), $types, $statuses ) ) ) ); // phpcs:ignore WordPress.DB
+		$total    = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE `post_type` IN ( ' . $this->get_placeholders( $types ) . ' ) AND `post_status` IN ( ' . $this->get_placeholders( $statuses ) . ' )', array_merge( array( $wpdb->posts ), $types, $statuses ) ) ) ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared, the variable parts only contain placeholders and fixed names.
 
 		// save the start.
 		$this->set_progress(
@@ -268,7 +268,7 @@ class Content_Scan {
 		// get the next posts.
 		$types    = $this->get_post_types();
 		$statuses = $this->get_post_statuses();
-		$post_ids = array_map( 'absint', $wpdb->get_col( $wpdb->prepare( 'SELECT `ID` FROM %i WHERE `ID` > %d AND `post_type` IN ( ' . $this->get_placeholders( $types ) . ' ) AND `post_status` IN ( ' . $this->get_placeholders( $statuses ) . ' ) ORDER BY `ID` LIMIT %d', array_merge( array( $wpdb->posts, $progress['cursor'] ), $types, $statuses, array( self::BATCH_SIZE ) ) ) ) ); // phpcs:ignore WordPress.DB
+		$post_ids = array_map( 'absint', $wpdb->get_col( $wpdb->prepare( 'SELECT `ID` FROM %i WHERE `ID` > %d AND `post_type` IN ( ' . $this->get_placeholders( $types ) . ' ) AND `post_status` IN ( ' . $this->get_placeholders( $statuses ) . ' ) ORDER BY `ID` LIMIT %d', array_merge( array( $wpdb->posts, $progress['cursor'] ), $types, $statuses, array( self::BATCH_SIZE ) ) ) ) ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared, the variable parts only contain placeholders and fixed names.
 		$this->scan_posts( $post_ids );
 
 		// continue with the next ones.
@@ -427,7 +427,7 @@ class Content_Scan {
 
 		// load them and the widgets.
 		$usage = array();
-		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT `option_name`, `option_value` FROM %i WHERE `option_name` LIKE %s OR `option_name` IN ( ' . $this->get_placeholders( array_keys( $names ) ) . ' )', array_merge( array( $wpdb->options, $wpdb->esc_like( 'widget_' ) . '%' ), array_keys( $names ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT `option_name`, `option_value` FROM %i WHERE `option_name` LIKE %s OR `option_name` IN ( ' . $this->get_placeholders( array_keys( $names ) ) . ' )', array_merge( array( $wpdb->options, $wpdb->esc_like( 'widget_' ) . '%' ), array_keys( $names ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared, the variable parts only contain placeholders and fixed names.
 		foreach ( (array) $rows as $row ) {
 			$name    = (string) $row['option_name'];
 			$builder = $names[ $name ] ?? '';
@@ -698,7 +698,7 @@ class Content_Scan {
 		}
 
 		// search for it.
-		return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT m.`post_id` FROM %i AS m INNER JOIN %i AS p ON p.`ID` = m.`post_id` AND p.`post_type` = %s WHERE m.`meta_key` = %s AND m.`meta_value` IN ( ' . $this->get_placeholders( $paths ) . ' ) ORDER BY FIELD( m.`meta_value`, ' . $this->get_placeholders( $paths ) . ' ), m.`post_id` LIMIT 1', array_merge( array( $wpdb->postmeta, $wpdb->posts, 'attachment', '_wp_attached_file' ), $paths, $paths ) ) ) ); // phpcs:ignore WordPress.DB
+		return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT m.`post_id` FROM %i AS m INNER JOIN %i AS p ON p.`ID` = m.`post_id` AND p.`post_type` = %s WHERE m.`meta_key` = %s AND m.`meta_value` IN ( ' . $this->get_placeholders( $paths ) . ' ) ORDER BY FIELD( m.`meta_value`, ' . $this->get_placeholders( $paths ) . ' ), m.`post_id` LIMIT 1', array_merge( array( $wpdb->postmeta, $wpdb->posts, 'attachment', '_wp_attached_file' ), $paths, $paths ) ) ) ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared, the variable parts only contain placeholders and fixed names.
 	}
 
 	/**

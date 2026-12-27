@@ -606,7 +606,7 @@ class Content_Index {
 		$sql = ' FROM %i AS f WHERE ' . implode( ' AND ', $where );
 
 		// get the total number.
-		$total = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*)' . $sql, $values ) ) ); // phpcs:ignore WordPress.DB
+		$total = absint( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*)' . $sql, $values ) ) ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared, the variable parts only contain placeholders and fixed names.
 
 		// get the order.
 		$columns = array(
@@ -621,7 +621,7 @@ class Content_Index {
 		// get the entries.
 		$per_page = max( 1, min( 100, absint( $args['per_page'] ?? 20 ) ) );
 		$page     = max( 1, absint( $args['page'] ?? 1 ) );
-		$items    = $wpdb->get_results( $wpdb->prepare( 'SELECT f.*' . $sql . ' ORDER BY f.%i ' . $order . ', f.`id` ASC LIMIT %d OFFSET %d', array_merge( $values, array( $orderby, $per_page, ( $page - 1 ) * $per_page ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		$items    = $wpdb->get_results( $wpdb->prepare( 'SELECT f.*' . $sql . ' ORDER BY f.%i ' . $order . ', f.`id` ASC LIMIT %d OFFSET %d', array_merge( $values, array( $orderby, $per_page, ( $page - 1 ) * $per_page ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared, the variable parts only contain placeholders and fixed names.
 
 		// return the result.
 		return array(

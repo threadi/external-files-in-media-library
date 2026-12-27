@@ -82,7 +82,7 @@ class ThirdParty_Base {
 		}
 
 		// get the IDs from the values of a list or from the keys of a map.
-		$ids = array_is_list( $selection ) ? $selection : array_keys( $selection );
+		$ids = array_values( $selection ) === $selection ? $selection : array_keys( $selection );
 
 		// return the valid IDs.
 		return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );

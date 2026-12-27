@@ -32,7 +32,7 @@
     <target name="generate-documentation" depends="composer-install">
         <exec dir="${src.dir}" failonerror="false" executable="vendor/bin/wp-documentor">
             <!-- the same arguments as in the GitHub workflow "Hook documentation" (.github/workflows/hook-docs.yml). -->
-            <arg line="parse app --format=markdown --output=docs/hooks.md --prefix=efml_ --exclude=Transients.php" />
+            <arg line="parse app --format=markdown --output=docs/hooks.md --prefix=efml_ --exclude=Dependencies" />
         </exec>
     </target>
 

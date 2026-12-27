@@ -9,6 +9,7 @@
 
 namespace ExternalFilesInMediaLibrary\Tests\Unit\Services;
 
+use ExternalFilesInMediaLibrary\ExternalFiles\Abilities;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions\Queue;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
@@ -32,6 +33,7 @@ use ExternalFilesInMediaLibrary\Plugin\Network\Usage;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Update;
 use ExternalFilesInMediaLibrary\Services\Multisite;
+use ExternalFilesInMediaLibrary\Tests\AbilitiesTrait;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
@@ -41,6 +43,7 @@ use WP_HTTP_Requests_Response;
  * Object to test the central media library of a multisite network.
  */
 class MultisiteNetwork extends externalFilesTests {
+	use AbilitiesTrait;
 	use LocalExportTrait;
 	use SynchronizationTrait;
 
@@ -1448,11 +1451,53 @@ class MultisiteNetwork extends externalFilesTests {
 		$this->assertTrue( Media_Library::get_instance()->is_visible_for( $central_id, $this->site_a ) );
 
 		// not for users without the capability.
+		$user_id = get_current_user_id();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertSame( 403, rest_do_request( new \WP_REST_Request( 'GET', '/efml/v1/network' ) )->get_status() );
 
 		// the abilities.
-		$this->assertArrayHasKey( 'network-set-visibility', Api::get_instance()->add_abilities( array() ) );
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			return;
+		}
+
+		// register them, if they do not exist: they are registered only once, maybe before a central media library was used.
+		$registered = array();
+		foreach ( Api::get_instance()->add_abilities( array() ) as $name => $ability ) {
+			if ( wp_has_ability( Abilities::PREFIX . $name ) ) {
+				continue;
+			}
+			$registered[] = $name;
+			\WP_Abilities_Registry::get_instance()->register(
+				Abilities::PREFIX . $name,
+				array(
+					'category' => Files::ABILITY_CATEGORY,
+					'meta'     => array( 'annotations' => $ability['annotations'] ),
+				) + array_diff_key( $ability, array( 'annotations' => true ) )
+			);
+		}
+		$file = array(
+			'central'       => $this->central,
+			'attachment_id' => $central_id,
+		);
+		$this->assert_error( 'ability_invalid_permissions', 'network-status', array() );
+		$this->assert_error( 'ability_invalid_permissions', 'network-file-usage', $file );
+		wp_set_current_user( $user_id );
+		$this->assertSame( $this->central, $this->run_ability( 'network-status', array() )[0]['central'] );
+		$this->assertIsArray( $this->run_ability( 'network-file-usage', $file ) );
+		$this->assertTrue(
+			$this->run_ability(
+				'network-set-visibility',
+				$file + array(
+					'mode'  => 'except',
+					'sites' => array( $this->site_a ),
+				)
+			)
+		);
+		$this->assertFalse( Media_Library::get_instance()->is_visible_for( $central_id, $this->site_a ) );
+		$this->assertTrue( Media_Library::get_instance()->is_visible_for( $central_id, $this->site_b ) );
+		foreach ( $registered as $name ) {
+			wp_unregister_ability( Abilities::PREFIX . $name );
+		}
 	}
 
 	/**

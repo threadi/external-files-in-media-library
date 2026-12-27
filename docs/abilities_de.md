@@ -45,6 +45,7 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | `check-availability` | Prüfen, ob Dateien noch erreichbar sind; ohne Datei werden alle Dateien in Teilen geprüft | `attachment_id` oder `url`, `limit`, `offset` |
 | `switch-to-local` | Eine externe Datei lokal speichern | `attachment_id` oder `url` |
 | `switch-to-external` | Eine lokal gespeicherte Datei wieder über ihre externe URL verwenden | `attachment_id` oder `url` |
+| `convert-to-real-file` | Eine externe Datei als echte Datei in der Mediathek speichern und ihre Verbindung zur externen Quelle entfernen | `attachment_id` oder `url`, `confirm` |
 | `reset-thumbnails` | Die erzeugten Vorschaubilder einer Datei löschen | `attachment_id` oder `url` |
 | `reset-proxy-cache` | Den Proxy-Cache löschen | - |
 
@@ -67,7 +68,19 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | `list-directory` | Dateien und Unterverzeichnisse einer externen Quelle, ohne sie zu importieren | `source_id`, `directory` |
 | `sync-source` | Die Synchronisation einer externen Quelle jetzt ausführen | `source_id` |
 | `get-sync-status` | Status der Synchronisation, letzter und nächster Lauf der externen Quellen | `source_id` |
+| `test-source` | Prüfen, ob eine externe Quelle erreichbar und lesbar ist, ohne dort etwas zu speichern | `source_id` |
+| `preview-sync` | Anzahl und Namen der Dateien, die eine Synchronisation hinzufügen, aktualisieren und entfernen würde. Den Aufruf wiederholen, bis `done` true ist | `source_id` |
+| `set-sync-settings` | Die automatische Synchronisation einer externen Quelle ein- oder ausschalten und ihr Intervall festlegen | `source_id`, `enabled`, `interval` |
 | `delete-synced-files` | Alle synchronisierten Dateien einer externen Quelle aus der Mediathek löschen | `source_id` |
+
+### Zugriff
+
+| Ability | Beschreibung | Eingabe |
+|---|---|---|
+| `get-file-access` | Wer eine externe Datei über die Website laden kann, woher diese Regel stammt und Hinweise auf Lücken im Schutz | `attachment_id` oder `url` |
+| `get-source-access` | Für wen eine externe Quelle freigegeben ist und wer ihre Dateien laden kann | `source_id` |
+
+Diese Abilities lesen die Einstellungen nur. Ändern kannst du sie im Backend, siehe [Zugriff auf Dateien](file-access_de.md).
 
 ### Warteschlange
 
@@ -109,14 +122,17 @@ Jede Ability prüft die Berechtigungen, die auch im Backend verwendet werden:
 
 * Alle Abilities erfordern die Berechtigung zum Verwalten externer Dateien (`eml_manage_files`).
 * `get-log`, `queue-process` und `queue-cleanup` erfordern zusätzlich `manage_options` (wie die Warteschlange in den Einstellungen).
-* `sync-source` und `delete-synced-files` erfordern die Berechtigung für die Synchronisation.
-* `sync-source` lehnt eine externe Quelle ab, deren Synchronisation bereits läuft (Fehler `efml_sync_running`, Status 409).
+* `sync-source`, `preview-sync`, `set-sync-settings` und `delete-synced-files` erfordern die Berechtigung für die Synchronisation.
+* `preview-sync` erfordert zusätzlich die Berechtigung für die Vorschau, die in den Einstellungen aktiv sein muss (Fehler `efml_preview_disabled`, Status 403).
+* `sync-source` und `preview-sync` lehnen eine externe Quelle ab, deren Synchronisation bereits läuft (Fehler `efml_sync_running`, Status 409).
 * `export-file` und `set-export-state` erfordern die Berechtigung für den Export.
 * `add-source` und `delete-source` erfordern die Berechtigungen zum Verwalten bzw. Löschen externer Quellen.
 * `delete-source` lehnt eine externe Quelle ab, auf die Dateien der Mediathek exportiert wurden (Fehler `efml_source_has_exported_files`, Status 409).
 * `network-status` erfordert `manage_network_options`, `network-file-usage` und `network-set-visibility` erfordern dies oder das Recht, die Datei in der zentralen Mediathek zu bearbeiten. Sie gibt es nur, wenn eine zentrale Mediathek genutzt wird (siehe [Multisite](multisite_de.md)).
-* `import` mit `real_import` erfordert die Berechtigung für den echten Import.
-* `delete` prüft, ob der Benutzer den Anhang löschen darf, `export-file`, `switch-to-local`, `switch-to-external`, `reset-thumbnails` und `check-availability` (für eine einzelne Datei), ob er ihn bearbeiten darf.
+* `import` mit `real_import` und `convert-to-real-file` erfordern die Berechtigung für den echten Import.
+* `convert-to-real-file` lehnt Dateien ab, die exportiert wurden oder die nur bestimmte Benutzer laden können, bis der Aufruf mit `confirm` wiederholt wird (Fehler `efml_confirmation_required`, Status 409): Danach ist die Kopie in der externen Quelle gelöscht bzw. kann jeder die Datei laden.
+* `get-file-access` und `get-source-access` erfordern die Berechtigung für den Zugriff auf Dateien. `get-source-access` ist nur für den Besitzer einer externen Quelle und für Administratoren möglich.
+* `delete` prüft, ob der Benutzer den Anhang löschen darf, `export-file`, `switch-to-local`, `switch-to-external`, `convert-to-real-file`, `get-file-access`, `reset-thumbnails` und `check-availability` (für eine einzelne Datei), ob er ihn bearbeiten darf.
 * Benutzer auf der Liste „Zugriff für diese Benutzer verhindern“ können keine Ability nutzen.
 * Externe Quellen anderer Benutzer können nur von Administratoren verwendet werden (oder wenn die Einstellung zum Anzeigen aller Quellen aktiv ist).
 * Freigegebene externe Quellen: `list-sources`, `list-directory` und `import` sind auch für die Benutzer möglich, für die sie freigegeben sind. `import` lehnt dabei URLs ab, die nicht zur Quelle gehören (Fehler `efml_url_not_in_source`, Status 403).
@@ -164,4 +180,8 @@ add_filter( 'efml_abilities', function( $abilities ) {
   einen MCP-Server).
 * Dienste, die über OAuth verbunden werden (z.B. DropBox), müssen im Backend verbunden werden.
 * Synchronisation und Export müssen in den Plugin-Einstellungen aktiviert sein, um deren Abilities zu verwenden.
+* `test-source` speichert keine Testdatei. Ob Dateien exportiert werden können, prüft der Verbindungstest im Backend.
+* `set-sync-settings` ändert nur das Intervall und den Status. Alle anderen Einstellungen der Synchronisation bleiben erhalten.
+* Für Aufgaben, die die gesamte Mediathek oder nur die Wartung betreffen (z.B. alle Dateien exportieren oder wiederherstellen,
+  das Plugin zurücksetzen oder das Log leeren), gibt es keine Abilities. Dafür gibt es das Backend und [WP-CLI](cli_de.md).
 * Automatisch synchronisierte Dateien können nicht mit `delete` gelöscht werden. Dafür gibt es `delete-synced-files`.

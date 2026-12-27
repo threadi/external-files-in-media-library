@@ -125,6 +125,7 @@ class AddUrlsViaRequest extends externalFilesTests {
 | `LocalExportTrait` | ein lokales Verzeichnis als externe Quelle mit aktiviertem Export: `enable_local_export( $options, $prefix )` in `set_up()`, `disable_local_export()` in `tear_down()`. Tests mit eigenen Einstellungen des Exports legen nur die Quelle an, mit `add_local_export_source( $prefix )`. |
 | `SynchronizationTrait` | Einstellungen und Hooks der Synchronisierung (`enable_synchronization()`), der Data Provider `provide_sync_requests` (per AJAX und per Cron) und `run_sync()` |
 | `SubdirectoriesSyncTrait` | Synchronisierung von Unterverzeichnissen für jedes Protokoll mit eigener Verzeichnisansicht |
+| `AbilitiesTrait` | führt Abilities wie ein KI-Agent aus (`run_ability( 'name', $input )`, `assert_error()`). `AbilitiesCompleteness.php` schlägt fehl, wenn eine Ability keinen solchen Test oder keine Doku hat oder wenn es für einen WP-CLI-Befehl weder eine Ability noch eine Begründung gibt. |
 | `ManyFilesTrait` | Verzeichnisse mit vielen Dateien auf den Testservern |
 | `TestServers` (Klasse) | Zugriff auf die Testserver, überspringt den Test ohne sie |
 | `StreamWrapperSpy` (Klasse) | zeichnet den Zugriff auf ein Stream-Protokoll (z. B. `ftp://`) auf, statt zu verbinden |

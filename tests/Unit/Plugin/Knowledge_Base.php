@@ -11,12 +11,15 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Abilities;
 use ExternalFilesInMediaLibrary\ExternalFiles\Results\Url_Result;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Help_System;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Tests\AbilitiesTrait;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 
 /**
  * Object to test functions in class ExternalFilesInMediaLibrary\Plugin\Knowledge_Base.
  */
 class Knowledge_Base extends externalFilesTests {
+	use AbilitiesTrait;
+
 	/**
 	 * Prepare each test.
 	 *
@@ -207,7 +210,9 @@ class Knowledge_Base extends externalFilesTests {
 		$abilities_obj = Abilities::get_instance();
 		$this->assertArrayHasKey( 'get-help', $abilities_obj->get_abilities() );
 		$this->assertCount( count( $this->get_object()->get_entries() ), $abilities_obj->get_help()['entries'] );
-		$result = $abilities_obj->get_help( array( 'search' => 'http_404' ) );
+		$this->require_abilities();
+		$this->assertCount( count( $this->get_object()->get_entries() ), $this->run_ability( 'get-help' )['entries'] );
+		$result = $this->run_ability( 'get-help', array( 'search' => 'http_404' ) );
 		$this->assertSame( 'not_found', $result['entries'][0]['name'] );
 		$this->assertStringNotContainsString( '<', $result['entries'][0]['text'] );
 		$this->assertStringContainsString( 'efml_help=not_found', $result['entries'][0]['url'] );

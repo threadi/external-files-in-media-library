@@ -11,7 +11,6 @@ namespace ExternalFilesInMediaLibrary\ExternalFiles;
 defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Plugin\Helper;
-use WP_Query;
 
 /**
  * Object to find external files by their URL via the index of the database.
@@ -258,15 +257,15 @@ class Url_Index {
 			'update_post_meta_cache' => false,
 			'update_post_term_cache' => false,
 			// the first file with this URL, also if translations of it have the URL too (e.g. with Polylang), and in
-			// all languages (plugins for translations filter the queries by the actual language).
+			// all languages (plugins for translations filter the queries by the actual language): get_posts() does not
+			// run these filters.
 			'orderby'                => 'ID',
 			'order'                  => 'ASC',
-			'suppress_filters'       => true,
 		);
-		$result = new WP_Query( $query );
+		$result = get_posts( $query );
 
 		// return the ID of the match.
-		return 0 === $result->post_count ? 0 : absint( $result->get_posts()[0] );
+		return empty( $result ) ? 0 : absint( $result[0] );
 	}
 
 	/**

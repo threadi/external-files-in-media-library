@@ -8,18 +8,22 @@
 namespace ExternalFilesInMediaLibrary\Tests\Unit\ExternalFiles;
 
 use easyDirectoryListingForWordPress\Taxonomy;
+use ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules;
 use ExternalFilesInMediaLibrary\ExternalFiles\Export;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import;
+use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
+use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
 use ExternalFilesInMediaLibrary\Plugin\Log;
+use ExternalFilesInMediaLibrary\Tests\AbilitiesTrait;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
-use WP_Error;
 
 /**
  * Object to test these abilities.
  */
 class AbilitiesSources extends externalFilesTests {
+	use AbilitiesTrait;
 	use LocalExportTrait;
 
 	/**
@@ -36,9 +40,7 @@ class AbilitiesSources extends externalFilesTests {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'The Abilities API is not available in this WordPress version.' );
-		}
+		$this->require_abilities();
 		wp_set_current_user( 1 );
 	}
 
@@ -51,35 +53,6 @@ class AbilitiesSources extends externalFilesTests {
 		$this->restore_http_mock( array( $this, 'answer_request' ) );
 		$this->disable_local_export();
 		parent::tear_down();
-	}
-
-	/**
-	 * Run an ability of this plugin.
-	 *
-	 * @param string $name  The name without the plugin prefix.
-	 * @param mixed  $input The input.
-	 *
-	 * @return mixed
-	 */
-	private function run_ability( string $name, mixed $input = null ): mixed {
-		$ability = wp_get_ability( \ExternalFilesInMediaLibrary\ExternalFiles\Abilities::PREFIX . $name );
-		$this->assertInstanceOf( \WP_Ability::class, $ability, $name );
-		return $ability->execute( $input );
-	}
-
-	/**
-	 * Check that an ability results in an error.
-	 *
-	 * @param string $code  The expected code.
-	 * @param string $name  The name of the ability.
-	 * @param mixed  $input The input.
-	 *
-	 * @return void
-	 */
-	private function assert_error( string $code, string $name, mixed $input = null ): void {
-		$result = $this->run_ability( $name, $input );
-		$this->assertInstanceOf( WP_Error::class, $result, $name );
-		$this->assertSame( $code, $result->get_error_code(), $result->get_error_message() );
 	}
 
 	/**
@@ -310,6 +283,145 @@ class AbilitiesSources extends externalFilesTests {
 		$result = $this->run_ability( 'list-files', array( 'per_page' => 1, 'page' => 2 ) );
 		$this->assertSame( array( 2, 2, 2 ), array( $result['total'], $result['total_pages'], $result['page'] ) );
 		$this->assertCount( 1, $result['files'] );
+	}
+
+	/**
+	 * An external source is added and deleted.
+	 *
+	 * @return void
+	 */
+	public function test_add_and_delete_source(): void {
+		// the directory must be usable.
+		$this->add_local_export_source();
+		$directory = $this->export_directory . 'new/';
+		wp_mkdir_p( $directory );
+		$input = array(
+			'service'   => 'local',
+			'directory' => 'file://' . $directory,
+		);
+		$this->assertWPError( $this->run_ability( 'add-source', array( 'service' => 'unknown' ) + $input ) );
+		$this->assert_error( 'efml_unknown_field', 'add-source', $input + array( 'fields' => array( 'unknown' => 'x' ) ) );
+		$before = count( $this->run_ability( 'list-sources' )['sources'] );
+
+		// add it.
+		$result = $this->run_ability( 'add-source', $input );
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertSame( 'local', $result['service'] );
+		$this->assertCount( $before + 1, $this->run_ability( 'list-sources' )['sources'] );
+
+		// an external source with exported files is kept.
+		$attachment_id = self::factory()->attachment->create_upload_object( UNIT_TESTS_DATA_PLUGIN_DIR . 'example.pdf' );
+		$this->enable_local_export();
+		Export::get_instance()->init();
+		$this->run_ability( 'export-file', array( 'attachment_id' => $attachment_id ) );
+		$this->assert_error( 'efml_source_has_exported_files', 'delete-source', array( 'source_id' => $this->export_term_id ) );
+
+		// delete the other one, its files are kept.
+		$this->assertTrue( $this->run_ability( 'delete-source', array( 'source_id' => $result['id'] ) ) );
+		$this->assert_error( 'efml_source_not_found', 'delete-source', array( 'source_id' => $result['id'] ) );
+		$this->assertDirectoryExists( $directory );
+		$this->assertInstanceOf( \WP_Term::class, get_term( $this->export_term_id ) );
+	}
+
+	/**
+	 * An external file is converted to a real file.
+	 *
+	 * @return void
+	 */
+	public function test_convert_to_real_file(): void {
+		$id = $this->import();
+		$this->assert_error( 'efml_file_not_found', 'convert-to-real-file', array( 'attachment_id' => 999999 ) );
+		$this->assert_error( 'efml_missing_file', 'convert-to-real-file', array() );
+
+		// the file could be loaded by everyone afterwards: this must be confirmed.
+		Access_Rules::get_instance()->set_file_rule( $id, Access_Rules::MODE_USERS );
+		$result = $this->run_ability( 'convert-to-real-file', array( 'attachment_id' => $id ) );
+		$this->assertWPError( $result );
+		$this->assertSame( 'efml_confirmation_required', $result->get_error_code() );
+		$this->assertStringContainsString( 'everyone can load it', $result->get_error_message() );
+		$this->assertStringNotContainsString( '<', $result->get_error_message() );
+		$this->assertTrue( Files::get_instance()->get_file( $id )->is_valid() );
+
+		// convert it.
+		$result = $this->run_ability(
+			'convert-to-real-file',
+			array(
+				'attachment_id' => $id,
+				'confirm'       => true,
+			)
+		);
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertSame( $id, $result['attachment_id'] );
+		$this->assertStringStartsWith( (string) wp_get_upload_dir()['baseurl'], $result['url'] );
+		$this->assertFileExists( (string) get_attached_file( $id ) );
+		$this->assertFalse( Files::get_instance()->get_file( $id )->is_valid() );
+		$this->assert_error( 'efml_file_not_found', 'convert-to-real-file', array( 'attachment_id' => $id ) );
+
+		// a file without consequences does not need the confirmation.
+		$this->assertIsArray( $this->run_ability( 'convert-to-real-file', array( 'attachment_id' => $this->import( 'zip' ) ) ) );
+
+		// not without the permission for it.
+		$user_id = self::factory()->user->create( array( 'role' => 'editor' ) );
+		get_user_by( 'id', $user_id )->add_cap( EFML_CAP_NAME );
+		get_user_by( 'id', $user_id )->add_cap( 'efml_cap_tools_real_import', false );
+		wp_set_current_user( $user_id );
+		$this->assert_error( 'ability_invalid_permissions', 'convert-to-real-file', array( 'attachment_id' => $id ) );
+	}
+
+	/**
+	 * The rules for the access of a file and an external source.
+	 *
+	 * @return void
+	 */
+	public function test_access(): void {
+		$id      = $this->import();
+		$user_id = self::factory()->user->create( array( 'display_name' => 'Example User' ) );
+		$result  = $this->run_ability( 'get-file-access', array( 'attachment_id' => $id ) );
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertSame( array( false, 'global', 'public' ), array( $result['restricted'], $result['origin'], $result['rules'][0]['mode'] ) );
+
+		// the own rule of a file.
+		Access_Rules::get_instance()->set_file_rule( $id, Access_Rules::MODE_SELECTED, array( 'editor' ), array( $user_id ) );
+		$result = $this->run_ability( 'get-file-access', array( 'attachment_id' => $id ) );
+		$this->assertSame( array( true, 'file', 'selected', array( 'editor' ) ), array( $result['restricted'], $result['origin'], $result['rules'][0]['mode'], $result['rules'][0]['roles'] ) );
+		$this->assertSame( array( array( 'id' => $user_id, 'name' => 'Example User' ) ), $result['rules'][0]['users'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertWPError( $this->run_ability( 'get-file-access', array( 'attachment_id' => 999999 ) ) );
+
+		// an external source.
+		$term_id = $this->add_local_export_source();
+		$result  = $this->run_ability( 'get-source-access', array( 'source_id' => $term_id ) );
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertSame( array( false, 'global', 'public' ), array( $result['sharing']['shared'], $result['files']['origin'], $result['files']['rule']['mode'] ) );
+		Source_Sharing::get_instance()->share( $term_id, array( 'author' ), array( $user_id ) );
+		Access_Rules::get_instance()->set_source_rule( $term_id, Access_Rules::MODE_USERS );
+		$result = $this->run_ability( 'get-source-access', array( 'source_id' => $term_id ) );
+		$this->assertSame( array( true, array( 'author' ), array( $user_id ) ), array( $result['sharing']['shared'], $result['sharing']['roles'], array_column( $result['sharing']['users'], 'id' ) ) );
+		$this->assertSame( array( 'source', 'users' ), array( $result['files']['origin'], $result['files']['rule']['mode'] ) );
+		$this->assert_error( 'efml_source_not_found', 'get-source-access', array( 'source_id' => 999999 ) );
+
+		// not for other users.
+		wp_set_current_user( $user_id );
+		$this->assert_error( 'ability_invalid_permissions', 'get-file-access', array( 'attachment_id' => $id ) );
+	}
+
+	/**
+	 * The thumbnails of a file and the proxy cache are deleted.
+	 *
+	 * @return void
+	 */
+	public function test_reset_caches(): void {
+		// the cache.
+		$directory = Proxy::get_instance()->get_cache_directory();
+		wp_mkdir_p( $directory );
+		file_put_contents( $directory . 'example.txt', 'x' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertTrue( $this->run_ability( 'reset-proxy-cache' ) );
+		$this->assertFileDoesNotExist( $directory . 'example.txt' );
+
+		// the thumbnails.
+		$id = $this->import();
+		$this->assertTrue( $this->run_ability( 'reset-thumbnails', array( 'attachment_id' => $id ) ) );
+		$this->assertTrue( Files::get_instance()->get_file( $id )->is_valid() );
+		$this->assertWPError( $this->run_ability( 'reset-thumbnails', array( 'attachment_id' => 999999 ) ) );
 	}
 
 	/**

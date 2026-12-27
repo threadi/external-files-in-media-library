@@ -7,13 +7,13 @@
 
 namespace ExternalFilesInMediaLibrary\Tests\Unit\ExternalFiles;
 
-use ExternalFilesInMediaLibrary\ExternalFiles\Abilities;
 use ExternalFilesInMediaLibrary\ExternalFiles\Content_Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Content_Index;
 use ExternalFilesInMediaLibrary\ExternalFiles\Content_Scan;
 use ExternalFilesInMediaLibrary\ExternalFiles\Content_Urls;
 use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Content_DataView;
+use ExternalFilesInMediaLibrary\Tests\AbilitiesTrait;
 use ExternalFilesInMediaLibrary\Tests\ContentFilesTrait;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\LocalExportTrait;
@@ -23,6 +23,7 @@ use WP_REST_Request;
  * Object to test the search for files in contents.
  */
 class ContentFiles extends externalFilesTests {
+	use AbilitiesTrait;
 	use ContentFilesTrait;
 	use LocalExportTrait;
 
@@ -353,19 +354,30 @@ class ContentFiles extends externalFilesTests {
 	 */
 	public function test_abilities(): void {
 		self::factory()->post->create( array( 'post_content' => '<img src="https://a.example/1.jpg">' ) );
-		$abilities = Abilities::get_instance();
-		$this->assertArrayHasKey( 'handle-content-file', $abilities->get_abilities() );
-		$this->assertFalse( $abilities->scan_content()['running'] );
-		$list = $abilities->list_content_files();
+		$this->require_abilities();
+		$this->assertFalse( $this->run_ability( 'scan-content' )['running'] );
+		$list = $this->run_ability( 'list-content-files' );
 		$this->assertSame( 1, $list['total'] );
-		$file = $abilities->handle_content_file(
+		$file = $this->run_ability(
+			'handle-content-file',
 			array(
 				'id'     => $list['items'][0]['id'],
 				'action' => 'ignore',
 			)
 		);
 		$this->assertSame( 'ignored', $file['status'] );
-		$this->assertWPError( $abilities->handle_content_file( array( 'id' => 999 ) ) );
+		$this->assertSame( 0, $this->run_ability( 'list-content-files', array( 'statuses' => array( 'open' ) ) )['total'] );
+		$this->assertSame( 1, $this->run_ability( 'list-content-files', array( 'statuses' => array( 'ignored' ) ) )['total'] );
+		$this->assert_error( 'ability_invalid_input', 'handle-content-file', array( 'id' => $list['items'][0]['id'] ) );
+		$this->assertWPError(
+			$this->run_ability(
+				'handle-content-file',
+				array(
+					'id'     => 999,
+					'action' => 'ignore',
+				)
+			)
+		);
 	}
 
 	/**

@@ -45,6 +45,7 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | `check-availability` | Check whether files are still reachable; without a file all files are checked in batches | `attachment_id` or `url`, `limit`, `offset` |
 | `switch-to-local` | Save an external file locally | `attachment_id` or `url` |
 | `switch-to-external` | Use the external URL of a locally saved file again | `attachment_id` or `url` |
+| `convert-to-real-file` | Save an external file as real file in the media library and remove its connection to the external source | `attachment_id` or `url`, `confirm` |
 | `reset-thumbnails` | Delete the generated thumbnails of a file | `attachment_id` or `url` |
 | `reset-proxy-cache` | Delete the proxy cache | - |
 
@@ -67,7 +68,19 @@ add_filter( 'efml_abilities_mode', function() { return 'all'; } );
 | `list-directory` | Files and subdirectories of an external source without importing them | `source_id`, `directory` |
 | `sync-source` | Run the synchronization of an external source now | `source_id` |
 | `get-sync-status` | Synchronization state, last run and next run of the external sources | `source_id` |
+| `test-source` | Check whether an external source could be reached and read, without saving anything on it | `source_id` |
+| `preview-sync` | Number and names of the files, which a synchronization would add, update and remove. Repeat the call until `done` is true | `source_id` |
+| `set-sync-settings` | Enable or disable the automatic synchronization of an external source and set its interval | `source_id`, `enabled`, `interval` |
 | `delete-synced-files` | Delete all synchronized files of an external source from the media library | `source_id` |
+
+### Access
+
+| Ability | Description | Input |
+|---|---|---|
+| `get-file-access` | Who can load an external file via the website, where this rule comes from and hints about gaps in its protection | `attachment_id` or `url` |
+| `get-source-access` | With whom an external source is shared and who can load its files | `source_id` |
+
+These abilities only read the settings. Change them in the backend, see [access to files](file-access.md).
 
 ### Queue
 
@@ -109,14 +122,17 @@ Each ability checks the capabilities which are also used in the backend:
 
 * All abilities require the capability to manage external files (`eml_manage_files`).
 * `get-log`, `queue-process` and `queue-cleanup` additionally require `manage_options` (like the queue in the settings).
-* `sync-source` and `delete-synced-files` require the capability for the synchronization.
-* `sync-source` refuses an external source, whose synchronization is already running (error `efml_sync_running`, status 409).
+* `sync-source`, `preview-sync`, `set-sync-settings` and `delete-synced-files` require the capability for the synchronization.
+* `preview-sync` also requires the capability for the preview, which must be enabled in the settings (error `efml_preview_disabled`, status 403).
+* `sync-source` and `preview-sync` refuse an external source, whose synchronization is already running (error `efml_sync_running`, status 409).
 * `export-file` and `set-export-state` require the capability for the export.
 * `add-source` and `delete-source` require the capabilities to manage and to delete external sources.
 * `delete-source` refuses an external source, to which files of the media library have been exported (error `efml_source_has_exported_files`, status 409).
 * `network-status` requires `manage_network_options`, `network-file-usage` and `network-set-visibility` require it or the right to edit the file in the central media library. They exist only if a central media library is used (see [multisite](multisite.md)).
-* `import` with `real_import` requires the capability for the real import.
-* `delete` checks whether the user is allowed to delete the attachment, `export-file`, `switch-to-local`, `switch-to-external`, `reset-thumbnails` and `check-availability` (for a single file) whether the user is allowed to edit it.
+* `import` with `real_import` and `convert-to-real-file` require the capability for the real import.
+* `convert-to-real-file` refuses files, which have been exported or which only certain users can load, until the call is repeated with `confirm` (error `efml_confirmation_required`, status 409): the copy on the external source is deleted or everyone can load the file afterwards.
+* `get-file-access` and `get-source-access` require the capability for the access to files. `get-source-access` is only possible for the owner of an external source and administrators.
+* `delete` checks whether the user is allowed to delete the attachment, `export-file`, `switch-to-local`, `switch-to-external`, `convert-to-real-file`, `get-file-access`, `reset-thumbnails` and `check-availability` (for a single file) whether the user is allowed to edit it.
 * Users on the list "Prevent access for these users" can not use any ability.
 * External sources saved by other users can only be used by administrators (or if the setting to show all sources is enabled).
 * Shared external sources: `list-sources`, `list-directory` and `import` are also possible for the users they are shared with. `import` refuses URLs, which do not belong to the external source (error `efml_url_not_in_source`, status 403).
@@ -163,4 +179,8 @@ add_filter( 'efml_abilities', function( $abilities ) {
   also usable if the user is not known during the initialization of WordPress (e.g., via an MCP server).
 * Services which are connected via OAuth (e.g., DropBox) must be connected in the backend.
 * The synchronization and the export must be enabled in the plugin settings to use their abilities.
+* `test-source` does not save a test file. Use the connection test in the backend to check whether files could be exported.
+* `set-sync-settings` only changes the interval and the state. All other settings of the synchronization are kept.
+* There are no abilities for tasks, which affect the complete media library or only concern the maintenance (e.g., to export or
+  restore all files, to reset the plugin or to clear the log). Use the backend or [WP-CLI](cli.md) for them.
 * It is not possible to delete automatically synchronized files with `delete`. Use `delete-synced-files` for this.

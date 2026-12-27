@@ -30,6 +30,7 @@
 - Added understandable explanations with solutions instead of technical error messages in the dialogs, and below the entries in the log, in the connection test and during the installation of extensions. The original message is kept in the technical details
 - Added button "Help" next to the title of our pages, in the help of WordPress and in the import dialog: search there for what you want to do. If your WordPress is connected with AI (WordPress 7.0 or newer), you could ask in your own words and get an answer with fitting links and help texts
 - Added questions about this plugin in the command palette, via WP CLI (`wp eml ask`) and the ability `get-help` for AI assistants
+- Added abilities to test an external source, to preview and configure its synchronization, to convert an external file to a real file and to read who can access files and external sources
 - Added new hooks and PHP Unit tests
 
 ### Changed

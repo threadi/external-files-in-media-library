@@ -7,8 +7,7 @@ tasks:
   prepare:
     cmds:
       - composer install
-      - composer update
-      - npm i
+      - npm ci
       - npm run build
 
   check:
@@ -16,6 +15,11 @@ tasks:
       - vendor/bin/phpstan analyse
       - vendor/bin/phpcbf .
       - vendor/bin/phpcs .
+
+  # generates docs/hooks.md with the same arguments as the GitHub workflow "Hook documentation".
+  docs:
+    cmds:
+      - vendor/bin/wp-documentor parse app --format=markdown --output=docs/hooks.md --prefix=efml_ --exclude=Dependencies
 
   # creates releases/external-files-in-media-library_<version>.zip, e.g. with "task build_zip -- 5.5.1".
   # uses bin/build-release.sh like the GitHub Action "Build release zip" and "ant build", so all create the same zip.
@@ -32,6 +36,7 @@ tasks:
   release:
     cmds:
       - task: prepare
+      - task: docs
       - task: check
       - task: build_zip
       - echo 'Release file generated'

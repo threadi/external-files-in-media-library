@@ -29,7 +29,7 @@ jobs:
         run: composer install --no-interaction --no-progress
 
       - name: Generate hook documentation
-        run: vendor/bin/wp-documentor parse app --format=markdown --output=docs/hooks.md --prefix=efml_ --exclude=Transients.php
+        run: vendor/bin/wp-documentor parse app --format=markdown --output=docs/hooks.md --prefix=efml_ --exclude=Dependencies
 
       - name: Commit the documentation if it changed
         env:
