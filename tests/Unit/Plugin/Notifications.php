@@ -404,6 +404,8 @@ class Notifications extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_low_space(): void {
+		// the default limit must not be used: the system, which runs the tests, could have less free space.
+		update_option( \ExternalFilesInMediaLibrary\Plugin\Notifications::OPTION_SPACE_LIMIT, 1 );
 		$this->enable( 'low_space' );
 		$this->notifications->check_sources();
 		$this->assertSame( array(), $this->get_mails() );

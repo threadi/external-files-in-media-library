@@ -29,7 +29,7 @@ class SftpSubdirectories extends FtpSubdirectories {
 		$server    = \ExternalFilesInMediaLibrary\Tests\TestServers::get( $this->server_name, $this );
 		$directory = \ExternalFilesInMediaLibrary\Tests\TestServers::create_directory( $server, true );
 		$url       = \ExternalFilesInMediaLibrary\Tests\TestServers::get_url( $server, $directory );
-		$term_id   = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'sftp', $url, \ExternalFilesInMediaLibrary\Tests\TestServers::get_fields( $server ) );
+		$term_id   = \easyDirectoryListingForWordPress\Taxonomy::get_instance()->add( 'ftp', $url, \ExternalFilesInMediaLibrary\Tests\TestServers::get_fields( $server ) );
 		$this->assertGreaterThan( 0, $term_id );
 
 		return array(

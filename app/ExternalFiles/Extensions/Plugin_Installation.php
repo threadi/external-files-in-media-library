@@ -19,9 +19,9 @@ use ExternalFilesInMediaLibrary\Plugin\Admin\Upgrader_Skin;
 use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
-use ExternalFilesInMediaLibrary\Services\Zip\Zip;
 use WP_Post;
 use WP_Upgrader;
+use ZipArchive;
 
 /**
  * Object to install a plugin from an external source via media library.
@@ -226,44 +226,6 @@ class Plugin_Installation extends Extension_Base {
 		// get the external file object for this file.
 		$external_file_obj = Files::get_instance()->get_file( $attachment_id );
 
-		// unzip the file to check a) its slug and b) if it is a valid WordPress plugin.
-		$zip_obj = Zip::get_instance();
-		$zip_obj->set_zip_file( $external_file_obj->get_url( true ) . '/' );
-		$files = $zip_obj->get_files_from_zip();
-
-		// prepare the slug.
-		$slug  = '';
-		$depth = PHP_INT_MAX;
-
-		// check the files.
-		foreach ( $files as $file ) {
-			// bail if this is not the readme.txt.
-			if ( 'readme.txt' !== $file['title'] ) { // @phpstan-ignore offsetAccess.nonOffsetAccessible
-				continue;
-			}
-
-			// get the directory of this readme.txt within the ZIP.
-			$directory = dirname( str_replace( $external_file_obj->get_url( true ) . '/', '', $file['url'] ) );
-
-			// use the readme.txt which is nearest to the root of the ZIP.
-			$directory_depth = substr_count( $directory, '/' );
-			if ( $directory_depth < $depth ) {
-				$slug  = $directory;
-				$depth = $directory_depth;
-			}
-		}
-
-		// bail if slug could not be loaded or is not usable as a single directory name.
-		// This prevents the usage of the plugin directory itself (or any path in it) as target.
-		if ( empty( $slug ) || in_array( $slug, array( '.', '..' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9._-]+$/', $slug ) ) {
-			$this->redirect_back();
-		}
-
-		// bail if this plugin is already installed.
-		if ( Helper::is_plugin_installed( $slug ) ) {
-			$this->redirect_back();
-		}
-
 		// get the protocol handler of this file.
 		$protocol_handler_obj = $external_file_obj->get_protocol_handler_obj();
 
@@ -280,10 +242,27 @@ class Plugin_Installation extends Extension_Base {
 			$this->redirect_back();
 		}
 
+		// get the slug of the plugin in this ZIP.
+		$slug = $this->get_slug_from_zip( $file );
+
+		// bail if slug could not be loaded or is not usable as a single directory name.
+		// This prevents the usage of the plugin directory itself (or any path in it) as target.
+		if ( empty( $slug ) || in_array( $slug, array( '.', '..' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9._-]+$/', $slug ) ) {
+			$this->delete_temp_file( $file );
+			$this->redirect_back();
+		}
+
+		// bail if this plugin is already installed.
+		if ( Helper::is_plugin_installed( $slug ) ) {
+			$this->delete_temp_file( $file );
+			$this->redirect_back();
+		}
+
 		// unpack this package in the plugin directory. We never clear the destination here,
 		// as the target must not exist at this point.
 		include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-		$upgrader       = new WP_Upgrader( new Upgrader_Skin() );
+		$upgrader = new WP_Upgrader( new Upgrader_Skin() );
+		$upgrader->init();
 		$install_result = $upgrader->run(
 			array(
 				'package'                     => $file,
@@ -293,10 +272,8 @@ class Plugin_Installation extends Extension_Base {
 			)
 		);
 
-		// remove the temporary file, but only if it is really located in the temp directory.
-		if ( str_starts_with( wp_normalize_path( $file ), wp_normalize_path( get_temp_dir() ) ) ) {
-			wp_delete_file( $file );
-		}
+		// remove the temporary file.
+		$this->delete_temp_file( $file );
 
 		// bail if the unpacking was not successfully.
 		if ( is_wp_error( $install_result ) || false === $install_result ) {
@@ -313,6 +290,65 @@ class Plugin_Installation extends Extension_Base {
 		);
 		wp_safe_redirect( $url );
 		exit;
+	}
+
+	/**
+	 * Return the slug of the plugin in the given ZIP: the directory with the readme.txt, which is nearest to the root.
+	 *
+	 * The list of files of our ZIP service could not be used for this, as it contains only files, which could be imported
+	 * in the media library (this is not the case for .txt files).
+	 *
+	 * @param string $file The absolute path of the local ZIP file.
+	 *
+	 * @return string The slug or an empty string, if there is no readme.txt.
+	 */
+	private function get_slug_from_zip( string $file ): string {
+		// bail if ZIP files are not supported or if this is none.
+		if ( ! class_exists( 'ZipArchive' ) ) {
+			return '';
+		}
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $file, ZipArchive::RDONLY ) ) {
+			return '';
+		}
+
+		// check the files.
+		$slug       = '';
+		$depth      = PHP_INT_MAX;
+		$file_count = $zip->count();
+		for ( $i = 0; $i < $file_count; $i++ ) {
+			$name = (string) $zip->getNameIndex( $i );
+
+			// bail if this is not the readme.txt.
+			if ( 'readme.txt' !== basename( $name ) ) {
+				continue;
+			}
+
+			// use the readme.txt which is nearest to the root of the ZIP.
+			$directory       = dirname( $name );
+			$directory_depth = substr_count( $directory, '/' );
+			if ( $directory_depth < $depth ) {
+				$slug  = $directory;
+				$depth = $directory_depth;
+			}
+		}
+		$zip->close();
+
+		// return the slug.
+		return $slug;
+	}
+
+	/**
+	 * Delete the given temporary file, but only if it is really located in the temp directory.
+	 *
+	 * @param string $file The absolute path.
+	 *
+	 * @return void
+	 */
+	private function delete_temp_file( string $file ): void {
+		if ( str_starts_with( wp_normalize_path( $file ), wp_normalize_path( get_temp_dir() ) ) ) {
+			wp_delete_file( $file );
+		}
 	}
 
 	/**

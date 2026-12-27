@@ -126,7 +126,7 @@ class Export extends Export_Base {
 		$dropbox_obj = DropBox::get_instance();
 
 		// get the target file name.
-		$dropbox_target = str_replace( 'DropBox', '', $target );
+		$dropbox_target = (string) preg_replace( '#^DropBox#i', '', $target );
 
 		// save the Dropbox path for this file.
 		update_post_meta( $attachment_id, 'efml_dropbox_path', $result['path_lower'] );
@@ -246,7 +246,7 @@ class Export extends Export_Base {
 		}
 
 		// get the target file name.
-		$dropbox_target = str_replace( 'DropBox', '', $target );
+		$dropbox_target = (string) preg_replace( '#^DropBox#i', '', $target );
 
 		// define the chunk size for the transfer parts.
 		$chunk_size = self::CHUNK_SIZE;
@@ -286,8 +286,8 @@ class Export extends Export_Base {
 			$first_chunk
 		);
 
-		// bail if start is not an array.
-		if ( ! is_array( $start ) ) {
+		// bail if the session has not been started.
+		if ( ! is_array( $start ) || empty( $start['session_id'] ) ) {
 			return false;
 		}
 
@@ -366,8 +366,8 @@ class Export extends Export_Base {
 			)
 		);
 
-		// bail if result is not an array.
-		if ( ! is_array( $result ) ) {
+		// bail if the file has not been saved.
+		if ( ! is_array( $result ) || empty( $result['path_lower'] ) ) {
 			return false;
 		}
 
@@ -390,7 +390,7 @@ class Export extends Export_Base {
 	 */
 	private function get_shared_link( array $result, string $target, WP_User|false $user = false ): string|false {
 		// get the path of the file in Dropbox.
-		$path = ! empty( $result['path_lower'] ) ? (string) $result['path_lower'] : str_replace( 'DropBox', '', $target );
+		$path = ! empty( $result['path_lower'] ) ? (string) $result['path_lower'] : (string) preg_replace( '#^DropBox#i', '', $target );
 
 		// get the client.
 		$client = DropBox::get_instance()->get_client_for_user( $user );
@@ -500,7 +500,7 @@ class Export extends Export_Base {
 			}
 
 			// delete the file.
-			$client->delete( str_replace( 'DropBox', '', $target ) );
+			$client->delete( (string) preg_replace( '#^DropBox#i', '', $target ) );
 		} catch ( Exception $e ) {
 			// return true, if the file does not exist anymore in DropBox: the aim of the deletion is reached.
 			if ( str_contains( $e->getMessage(), 'not_found' ) ) {
@@ -662,8 +662,23 @@ class Export extends Export_Base {
 			return false;
 		}
 
+		// return an empty list for successful requests without return value: DropBox answers them with "null" (e.g. each
+		// further part of a file).
+		if ( in_array( trim( $response ), array( '', 'null' ), true ) ) {
+			return array();
+		}
+
+		// get the response as array.
+		$data = json_decode( $response, true );
+
+		// bail if response is not usable (e.g. the error page of a proxy).
+		if ( ! is_array( $data ) ) {
+			Log::get_instance()->create( __( 'Error during request to DropBox:', 'external-files-in-media-library' ) . ' <code>' . esc_html( substr( $response, 0, 500 ) ) . '</code>', '', 'error' );
+			return false;
+		}
+
 		// return the resulting response as array.
-		return json_decode( $response, true );
+		return $data;
 	}
 
 	/**

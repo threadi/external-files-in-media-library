@@ -895,6 +895,9 @@ class DropBox extends Service_Base implements Service {
 	public function delete_access_token(): bool {
 		// save it global, if this is enabled.
 		if ( $this->is_mode( 'global' ) ) {
+			// delete the copies of this token, which have been saved for users.
+			$this->delete_copies_of_global_access_token();
+
 			// delete it global.
 			update_option( 'efml_dropbox_access_tokens', '' );
 
@@ -914,6 +917,51 @@ class DropBox extends Service_Base implements Service {
 
 		// return true as token has been removed.
 		return true;
+	}
+
+	/**
+	 * Delete the copies of the global access token in the settings of users: the token is also saved for the user, who
+	 * has connected the website or during whose request it has been refreshed.
+	 *
+	 * Own connections of users have other tokens and are not changed.
+	 *
+	 * @return void
+	 */
+	private function delete_copies_of_global_access_token(): void {
+		// get the global token.
+		$data  = get_option( 'efml_dropbox_access_tokens', '' );
+		$token = json_decode( Crypt::get_instance()->decrypt( is_string( $data ) ? $data : '', self::ACCESS_TOKENS_OPTION_CONTEXT ), true );
+
+		// bail if no token is saved.
+		if ( ! is_array( $token ) ) {
+			return;
+		}
+
+		// check the users with a saved token.
+		$user_ids = get_users(
+			array(
+				'blog_id'      => 0,
+				'fields'       => 'ID',
+				'meta_key'     => 'efml_dropbox_access_tokens', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- only used, if the connection is removed.
+				'meta_compare' => 'EXISTS',
+			)
+		);
+		foreach ( array_map( 'absint', $user_ids ) as $user_id ) {
+			$user_token = json_decode( Crypt::get_instance()->decrypt( (string) get_user_meta( $user_id, 'efml_dropbox_access_tokens', true ), self::ACCESS_TOKENS_USER_CONTEXT ), true );
+
+			// bail if the token is not readable.
+			if ( ! is_array( $user_token ) ) {
+				continue;
+			}
+
+			// delete it, if it belongs to the same connection. The refresh token is the same for all of its access tokens.
+			foreach ( array( 'refresh_token', 'access_token' ) as $key ) {
+				if ( ! empty( $token[ $key ] ) && ( $user_token[ $key ] ?? '' ) === $token[ $key ] ) {
+					delete_user_meta( $user_id, 'efml_dropbox_access_tokens' );
+					break;
+				}
+			}
+		}
 	}
 
 	/**
@@ -1063,7 +1111,7 @@ class DropBox extends Service_Base implements Service {
 		// get the requested subdirectory.
 		$subdirectory = '/';
 		if ( str_contains( $directory, '/' ) ) {
-			$subdirectory = str_replace( 'DropBox', '', $directory );
+			$subdirectory = (string) preg_replace( '#^DropBox#i', '', $directory );
 			$directory    = 'DropBox';
 		}
 

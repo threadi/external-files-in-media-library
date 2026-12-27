@@ -56,6 +56,14 @@
 - Fixed removal of backslashes in caption and description of files by synchronizations
 - Fixed missing update of locally saved files (e.g. from Dropbox, SFTP and local directories) during the synchronization, if they have been changed on their external source
 - Fixed timeout of manual synchronizations with many or large files, if "Synchronize without background processing" is enabled: the dialog continues them with several requests
+- Fixed upload of files larger than 8 MB to Dropbox, which failed after the first part
+- Fixed export to directories in Dropbox, whose name contains "DropBox"
+- Fixed remaining encrypted copies of the access token for users after removing the Dropbox connection of the website
+- Fixed faulty answers of Dropbox during an upload, which have been used as successful upload
+- Fixed installation of plugins from external ZIP files in the media library, which was not possible
+- Fixed unused credentials for the gallery images of products during the CSV import of WooCommerce
+- Fixed preselected options in the form to add external files without JavaScript, which have been shown as not selected
+- Fixed missing error message after a failed download or installation of an extension
 - Fixed missing connection test for WebDAV
 - Fixed width of dialogs on small screens
 - Fixed start of an import without any URL in the import dialog

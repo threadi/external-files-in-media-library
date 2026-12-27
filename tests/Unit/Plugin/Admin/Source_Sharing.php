@@ -180,4 +180,108 @@ class Source_Sharing extends externalFilesTests {
 		$this->get_object()->delete_user( $other_id );
 		$this->assertSame( array( $this->editor_id ), $this->get_object()->get_user_ids( $this->term_id ) );
 	}
+
+	/**
+	 * Request a dialog and return it.
+	 *
+	 * @param string              $method  The method.
+	 * @param array<string,mixed> $request The request.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_dialog( string $method, array $request ): array {
+		$request['nonce'] = wp_create_nonce( 'efml-sharing' );
+		return (array) $this->call_ajax( array( $this->get_object(), $method ), $request )['json']['detail'];
+	}
+
+	/**
+	 * Test the dialog and saving its values.
+	 *
+	 * @return void
+	 */
+	public function test_dialog(): void {
+		// only administrators could share it, also if the user could use it.
+		$this->get_object()->share( $this->term_id, array( 'editor' ), array() );
+		foreach ( array( 'get_dialog_via_ajax', 'save_via_ajax' ) as $method ) {
+			$this->assertSame( 'Error', $this->get_dialog( $method, array( 'term_id' => (string) $this->term_id ) )['title'] );
+		}
+		$this->assertSame( array( 'editor' ), $this->get_object()->get_roles( $this->term_id ) );
+		wp_set_current_user( absint( get_term_meta( $this->term_id, 'user_id', true ) ) );
+		foreach ( array( array(), array( 'term_id' => '999999' ) ) as $request ) {
+			$this->assertSame( 'Error', $this->get_dialog( 'get_dialog_via_ajax', $request )['title'] );
+		}
+
+		// the dialog marks the chosen values and never contains the access data.
+		get_role( 'editor' )->add_cap( EFML_CAP_NAME );
+		$dialog = $this->get_dialog( 'get_dialog_via_ajax', array( 'term_id' => (string) $this->term_id ) );
+		$texts  = implode( '', $dialog['texts'] );
+		$this->assertStringContainsString( 'value="editor" checked', str_replace( "'", '"', $texts ) );
+		$this->assertStringNotContainsString( 'value="administrator"', $texts );
+		$this->assertStringNotContainsString( 'password', $texts );
+		$this->assertStringContainsString( 'name="users[]" value="' . $this->editor_id . '">', $texts );
+
+		// save another choice.
+		$dialog = $this->get_dialog(
+			'save_via_ajax',
+			array(
+				'term_id' => (string) $this->term_id,
+				'roles'   => array( 'administrator', 'unknown' ),
+				'users'   => array( (string) $this->editor_id, '999999' ),
+			)
+		);
+		$this->assertStringContainsString( 'Shared with ' . get_user_by( 'id', $this->editor_id )->display_name, $dialog['texts'][0] );
+		$this->assertSame( array(), $this->get_object()->get_roles( $this->term_id ) );
+		$this->assertSame( array( $this->editor_id ), $this->get_object()->get_user_ids( $this->term_id ) );
+
+		// remove the sharing.
+		$dialog = $this->get_dialog( 'save_via_ajax', array( 'term_id' => (string) $this->term_id ) );
+		$this->assertStringContainsString( 'not shared with other users', $dialog['texts'][0] );
+		$this->assertSame( array(), $this->get_object()->get_user_ids( $this->term_id ) );
+	}
+
+	/**
+	 * Test that each user only sees the info and the actions, which are intended for them.
+	 *
+	 * @return void
+	 */
+	public function test_info_and_actions(): void {
+		$term    = get_term( $this->term_id );
+		$actions = array( 'connect' => 'a', 'edit' => 'b', 'delete' => 'c' );
+		$this->assertSame( '', $this->get_object()->get_info( $this->term_id ) );
+		$this->get_object()->share( $this->term_id, array( 'editor' ), array() );
+		$owner = get_user_by( 'id', absint( get_term_meta( $this->term_id, 'user_id', true ) ) );
+		$this->assertSame( 'Shared by ' . $owner->display_name, $this->get_object()->get_info( $this->term_id ) );
+		$this->assertSame( array( 'connect' ), array_keys( $this->get_object()->change_actions( $actions, $term ) ) );
+		$this->assertSame( '', $this->get_object()->change_column( 'content', 'efml_export', $this->term_id ) );
+		$this->assertSame( 'content', $this->get_object()->change_column( 'content', 'name', $this->term_id ) );
+
+		// as owner.
+		wp_set_current_user( $owner->ID );
+		$this->assertSame( 'Shared with Editor', $this->get_object()->get_info( $this->term_id ) );
+		$this->assertSame( array( 'connect', 'edit', 'delete', 'share' ), array_keys( $this->get_object()->change_actions( $actions, $term ) ) );
+		$this->assertSame( 'content', $this->get_object()->change_column( 'content', 'efml_export', $this->term_id ) );
+		$this->assertStringContainsString( 'Shared with Editor', $this->get_object()->change_column( 'FTP', 'type', $this->term_id ) );
+	}
+
+	/**
+	 * Test that external sources of others could not be deleted via bulk action.
+	 *
+	 * @return void
+	 */
+	public function test_bulk_deletion(): void {
+		$own_id = Taxonomy::get_instance()->add( 'ftp', 'ftp://example.com/own/', array() );
+		update_term_meta( $own_id, 'user_id', $this->editor_id );
+		$delete = function ( array $ids, string $taxonomy ): ?string {
+			$post = array(
+				'delete_tags' => array_map( 'strval', $ids ),
+				'taxonomy'    => $taxonomy,
+			);
+			return $this->call_request( array( $this->get_object(), 'prevent_bulk_deletion_of_sources_of_others' ), array(), $post )['die'];
+		};
+		$name = Taxonomy::get_instance()->get_name();
+		$this->assertNull( $delete( array( $own_id ), $name ) );
+		$this->assertNull( $delete( array( 999999 ), $name ) );
+		$this->assertNull( $delete( array( $this->term_id ), 'category' ) );
+		$this->assertNotNull( $delete( array( $own_id, $this->term_id ), $name ) );
+	}
 }

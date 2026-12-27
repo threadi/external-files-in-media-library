@@ -744,6 +744,7 @@ class ImportDialog {
 				'style'       => true,
 				'placeholder' => true,
 				'required'    => true,
+				'checked'     => true,
 			),
 			'label'    => array(
 				'for' => true,

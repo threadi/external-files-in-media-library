@@ -371,7 +371,8 @@ class Plugins {
 
 		// unpack this package in the plugin directory.
 		include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-		$upgrader       = new WP_Upgrader( new Upgrader_Skin() );
+		$upgrader = new WP_Upgrader( new Upgrader_Skin() );
+		$upgrader->init();
 		$install_result = $upgrader->run(
 			array(
 				'package'     => $path,
@@ -723,8 +724,9 @@ class Plugins {
 			// set the plugin name for response.
 			$plugin_name = '';
 
-			// get the plugin data.
-			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . get_option( 'eml_service_plugins_ia_name', '' ), false, false );
+			// get the plugin data, if the plugin exists (e.g. not after a failed installation).
+			$plugin_file = (string) get_option( 'eml_service_plugins_ia_name', '' );
+			$plugin_data = '' !== $plugin_file && Helper::is_plugin_installed( $plugin_file ) ? get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_file, false, false ) : array();
 
 			// get the plugin name from its data array.
 			if ( ! empty( $plugin_data['Name'] ) ) {

@@ -4349,8 +4349,8 @@ class Abilities {
 			return true;
 		}
 
-		// bail if the path tries to leave the directory.
-		if ( preg_match( '#(^|[/\\\\])\.\.([/\\\\]|$)#', $directory ) ) {
+		// bail if the path tries to leave the directory, also if it is encoded.
+		if ( preg_match( '#(^|[/\\\\])\.\.([/\\\\]|$)#', rawurldecode( $directory ) ) ) {
 			return false;
 		}
 

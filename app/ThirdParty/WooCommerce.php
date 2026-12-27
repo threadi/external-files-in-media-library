@@ -330,6 +330,22 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 	}
 
 	/**
+	 * Return the credentials for the import of images during the CSV-import.
+	 *
+	 * @return array<string,array<string,string>>
+	 */
+	private function get_credentials(): array {
+		return array(
+			'login'    => array(
+				'value' => (string) get_option( 'eml_woocommerce_login' ),
+			),
+			'password' => array(
+				'value' => (string) get_option( 'eml_woocommerce_password' ),
+			),
+		);
+	}
+
+	/**
 	 * Import product image step 1.
 	 *
 	 * @param array<string, int|string> $data The import data.
@@ -349,15 +365,7 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		$import = Import::get_instance();
 
 		// set credentials, if given.
-		$fields = array(
-			'login'    => array(
-				'value' => (string) get_option( 'eml_woocommerce_login' ),
-			),
-			'password' => array(
-				'value' => (string) get_option( 'eml_woocommerce_password' ),
-			),
-		);
-		$import->set_fields( $fields );
+		$import->set_fields( $this->get_credentials() );
 
 		// add the image: the importer of WooCommerce has checked the permission of the user, so the protocols do not
 		// check the capability of their service (as before version 6.2.0).
@@ -446,11 +454,15 @@ class WooCommerce extends ThirdParty_Base implements ThirdParty {
 		foreach ( $data['raw_gallery_image_ids'] as $index => $url ) {
 			// add the image: the importer of WooCommerce has checked the permission of the user, so the protocols do
 			// not check the capability of their service (as before version 6.2.0).
+			Import::get_instance()->set_fields( $this->get_credentials() );
 			Import::get_instance()->set_permission_checked_by_caller( true );
 			try {
 				$url_added = Import::get_instance()->add_url( $url );
 			} finally {
 				Import::get_instance()->set_permission_checked_by_caller( false );
+
+				// remove the credentials, so they are not used for other imports in this request.
+				Import::get_instance()->set_fields( array() );
 			}
 
 			// bail if it was not successfully.
