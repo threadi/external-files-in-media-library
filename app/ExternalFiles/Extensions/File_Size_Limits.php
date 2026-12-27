@@ -149,7 +149,7 @@ class File_Size_Limits extends Extension_Base {
 		}
 
 		// get the tab for the file types.
-		$file_types_tab = $settings_page->get_tab( 'eml_file_types' );
+		$file_types_tab = Settings::get_instance()->get_tab( File_Types::SETTINGS_TAB );
 		if ( ! $file_types_tab instanceof Tab ) {
 			return;
 		}
@@ -159,14 +159,8 @@ class File_Size_Limits extends Extension_Base {
 			// get the internal name.
 			$name = strtolower( $file_type_obj->get_name() );
 
-			// get the tab of this file type.
-			$tab = $file_types_tab->get_tab( $name );
-			if ( ! $tab instanceof Tab ) {
-				continue;
-			}
-
 			// get the section of this file type.
-			$section = $tab->get_section( 'settings_section_' . $name );
+			$section = $file_types_tab->get_section( 'settings_section_' . $name );
 			if ( ! $section instanceof Section ) {
 				continue;
 			}

@@ -9,15 +9,13 @@ License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Stable tag: @@VersionNumber@@
 
-Connect, import, synchronize and offload your media to virtually any external storage: cloud storage, FTP, WebDAV or other WordPress sites.
+Use files by their URL in your media library. Or connect cloud storage, FTP and other websites to import, synchronize and offload your media.
 
 == Description ==
 
-**The complete external media management solution for WordPress.**
+**Just a few URLs?** Enter the URLs of your files under Media > "Add Media File" and confirm. No configuration needed. You can use these external files anywhere the media library is used.
 
-Connect, import, synchronize and offload your media to virtually any external storage. Integrate files from cloud storage, FTP servers, WebDAV and other WordPress installations directly into your media library – they are used as if they were stored locally.
-
-Add one or more files with their URLs under Media > "Add New Media File". You can use these external files anywhere the media library is used.
+**More plans?** Connect, import, synchronize and offload your media to virtually any external storage. The quickstart guides you step by step. Integrate files from cloud storage, FTP servers, WebDAV and other WordPress installations directly into your media library – they are used as if they were stored locally.
 
 [youtube https://www.youtube.com/watch?v=abBPWvp1Luk]
 

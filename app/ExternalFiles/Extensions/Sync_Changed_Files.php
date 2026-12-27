@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 use easyDirectoryListingForWordPress\Taxonomy;
 use easySettingsForWordPress\Fields\Select;
 use easySettingsForWordPress\Page;
+use easySettingsForWordPress\Setting;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
@@ -193,6 +194,10 @@ class Sync_Changed_Files extends Extension_Base {
 		$field->set_title( __( 'If a file has been changed on its external source', 'external-files-in-media-library' ) );
 		$field->set_description( __( 'Used for each synchronization without preview, e.g. automatic ones. In the preview you choose it yourself. You can change this for each external source in its configuration of the synchronization.', 'external-files-in-media-library' ) . ' ' . $this->get_hint() );
 		$field->set_options( $this->get_options() );
+		$sync_setting = $settings_obj->get_setting( 'eml_sync' );
+		if ( $sync_setting instanceof Setting ) {
+			$field->add_depend( $sync_setting, 1 );
+		}
 		$setting->set_field( $field );
 	}
 

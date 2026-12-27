@@ -185,7 +185,7 @@ class Roles {
 
 		// add the service section.
 		$permissions_tab_source = $permissions_tab->add_section( 'settings_section_use_services', 30 );
-		$permissions_tab_source->set_title( __( 'Permissions for external sources', 'external-files-in-media-library' ) );
+		$permissions_tab_source->set_title( __( 'Permissions for services', 'external-files-in-media-library' ) );
 		$permissions_tab_source->set_callback( array( $this, 'show_service_permission_hint' ) );
 		$permissions_tab_source->set_setting( $settings_obj );
 

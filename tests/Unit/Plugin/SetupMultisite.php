@@ -183,7 +183,7 @@ class SetupMultisite extends externalFilesTests {
 		$goals = $setup->get_goals();
 		$this->assertArrayHasKey( 'network', $goals );
 		$this->assertEquals( 'network', $goals['network']['action'] );
-		$this->assertEquals( array( 'sync', 'local', 'ftp', 'offload', 'downloads', 'network' ), array_values( array_diff( array_keys( $goals ), array( 'contents' ) ) ) );
+		$this->assertEquals( array( 'urls', 'sync', 'local', 'ftp', 'offload', 'downloads', 'network' ), array_values( array_diff( array_keys( $goals ), array( 'contents' ) ) ) );
 
 		// not for administrators of a single website.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );

@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use easySettingsForWordPress\Fields\Checkbox;
 use easySettingsForWordPress\Page;
+use easySettingsForWordPress\Setting;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Base;
 use ExternalFilesInMediaLibrary\ExternalFiles\Folder_Structure;
@@ -161,6 +162,10 @@ class Sync_Subdirectories extends Extension_Base {
 		$field = new Checkbox( $settings_obj );
 		$field->set_title( __( 'Synchronize subdirectories', 'external-files-in-media-library' ) );
 		$field->set_description( __( 'If enabled, the files of subdirectories are synchronized for each external source, whose service supports this. If disabled, the default of each service is used: e.g. DropBox and archives with subdirectories, FTP, SFTP and local directories without them. You can change this for each external source in its configuration of the synchronization.', 'external-files-in-media-library' ) );
+		$sync_setting = $settings_obj->get_setting( 'eml_sync' );
+		if ( $sync_setting instanceof Setting ) {
+			$field->add_depend( $sync_setting, 1 );
+		}
 		$setting->set_field( $field );
 	}
 

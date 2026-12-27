@@ -771,6 +771,29 @@ table.widefat.efml-services-overview td {
 	}
 }
 
+/* settings: do not show the separators of sub-tabs, which are hidden (e.g. services, which are not used) */
+body.settings_page_eml_settings .nav-subtab-wrapper ul:has(a.hidden) {
+	li:has(> a.hidden), li:after {
+		display: none;
+	}
+	li:not(:first-child):before {
+		content: '|';
+		display: inline-block;
+		padding-right: .5em;
+	}
+}
+
+/* settings: show matches of the search also in collapsed sections */
+body.settings_page_eml_settings .esfw-search-is-active table.form-table {
+	display: table !important;
+}
+
+/* settings: do not show sections, whose fields are all hidden as they depend on other settings */
+body.settings_page_eml_settings .esfw-search-section:has(table.form-table):not(:has(table.form-table > tbody > tr:not(.hide))),
+body.settings_page_eml_settings .esfw-settings-section:has(.components-card__body > .components-v-stack:only-child:empty) {
+	display: none;
+}
+
 /* list of the predefined configurations in the settings */
 .efml-configurations {
 	display: flex;

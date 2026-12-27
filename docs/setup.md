@@ -23,6 +23,7 @@ The goals are shown in this order:
 
 | Goal | Service | What the quickstart configures |
 |---|---|---|
+| Add single files by their URL | none | nothing: it opens the dialog, in which you enter the URLs of your files. Only shown to users with the permission for "Use a URL". |
 | Embed and synchronize external files | all services with synchronization | enable the synchronization, interval, first synchronization |
 | Import local files | local directory of your hosting | import of the directory, optionally copied as real files into your media library |
 | Synchronize files from FTP | FTP, FTPS and SFTP | enable the synchronization, interval, first synchronization |

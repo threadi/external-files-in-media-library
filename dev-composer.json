@@ -77,7 +77,7 @@
         "threadi/easy-settings-for-wordpress": "*",
         "threadi/easy-setup-for-wordpress": "*",
         "threadi/easy-transients-for-wordpress": "^1.4.9",
-        "spatie/dropbox-api": "^1.25"
+        "spatie/dropbox-api": "^1.26"
     },
     "repositories": [
         {

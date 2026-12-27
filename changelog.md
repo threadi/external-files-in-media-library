@@ -31,10 +31,16 @@
 - Added button "Help" next to the title of our pages, in the help of WordPress and in the import dialog: search there for what you want to do. If your WordPress is connected with AI (WordPress 7.0 or newer), you could ask in your own words and get an answer with fitting links and help texts
 - Added questions about this plugin in the command palette, via WP CLI (`wp eml ask`) and the ability `get-help` for AI assistants
 - Added abilities to test an external source, to preview and configure its synchronization, to convert an external file to a real file and to read who can access files and external sources
+- Added goal in the quickstart to add single files by their URL: it opens the dialog for the URLs directly, without any configuration
 - Added new hooks and PHP Unit tests
 
 ### Changed
 
+- The navigation of the settings for services only shows the services you use. All others are listed in the overview of the services and are found via the search
+- The settings for all file types are on one page in "Delivery" → "File types" with one section for each file type. Changed file types are marked and open, former URLs are forwarded. Developers: the sub-tabs of the single file types (e.g. `images`) do not exist anymore, use `eml_file_type_settings`
+- The permissions for each service are collapsed in the settings as "Permissions for services", as long as they have not been changed
+- The settings remember for each user, which sections have been collapsed or opened
+- The settings for changed files and subdirectories are only shown, if the synchronization is enabled
 - Removed the texts of the settings from the help of WordPress, they are shown at the settings itself
 - "Need help?" in the import dialog opens the help within the dialog instead of our forum
 - Moved the setting for the email address after synchronizations to the new tab "Notifications". The email address of a single external source now also gets the other notifications about it

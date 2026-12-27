@@ -204,11 +204,19 @@ Für Entwickler:
 | Reiter | Enthält |
 |---|---|
 | Allgemeine Einstellungen | Grundeinstellungen für den Import, den Dialog und den Umgang mit Dateien, zusätzliche Aktionen für externe Quellen |
-| Dienste | Übersicht aller Dienste und ihre Einstellungen |
-| Auslieferung | Einstellungen je Dateityp (Bilder, Videos, PDF …) und für den Proxy |
+| Dienste | Übersicht aller Dienste und ihre Einstellungen, die Navigation zeigt nur die Dienste, die du nutzt |
+| Auslieferung | „Dateitypen“ mit einem Abschnitt je Dateityp (Bilder, Videos, PDF …) und „Proxy“ |
 | Export | Export von Dateien zu externen Quellen |
 | Synchronisierung | Synchronisierung externer Quellen |
 | Benachrichtigungen | Nachrichten per E-Mail und Slack |
 | Erweitert | Dateien, Plugin, Abilities, Verschiedenes, Berechtigungen |
 | Status | Protokoll, Warteschlange, Statistik |
 | Integrationen | Einstellungen für andere Plugins wie WooCommerce, Polylang oder Instant Images (nur wenn eines davon aktiv ist) |
+
+Ein Dienst gilt als genutzt, wenn eine externe Quelle oder eine externe Datei ihn verwendet, wenn seine Zugangsdaten als
+Konstanten hinterlegt sind oder wenn eine seiner Einstellungen geändert wurde. Alle anderen Dienste findest du in der
+Übersicht unter „Weitere Dienste“ und über die Suche. Mit dem Hook `efml_service_is_used` entscheidest du das selbst.
+
+Abschnitte von Dateitypen ohne geänderte Einstellungen sind eingeklappt. Dateitypen mit geänderten Einstellungen sind
+geöffnet und mit „(angepasst)“ gekennzeichnet. Klappst du einen Abschnitt auf oder zu, wird das für deinen Benutzer
+gespeichert.

@@ -442,6 +442,9 @@ class Setup {
 		} elseif ( ! is_null( $goal ) && 'contents' === $goal['action'] ) {
 			// add the step to search for files in contents: it needs no service.
 			$steps[] = $this->get_contents_step( $goal );
+		} elseif ( ! is_null( $goal ) && 'urls' === $goal['action'] ) {
+			// add the step to add single files: it needs no service.
+			$steps[] = $this->get_urls_step( $goal );
 		} else {
 			// add the step to choose the files of another offload plugin or a service, if the goal does not define it.
 			if ( ! is_null( $goal ) && 'migrate' === $goal['action'] ) {
@@ -491,6 +494,8 @@ class Setup {
 				return __( 'The quickstart is configuring the central media library', 'external-files-in-media-library' );
 			case 'contents':
 				return __( 'The quickstart is starting the search', 'external-files-in-media-library' );
+			case 'urls':
+				return __( 'The quickstart is preparing the dialog for your URLs', 'external-files-in-media-library' );
 			default:
 				return __( 'The quickstart is configuring your external source', 'external-files-in-media-library' );
 		}
@@ -509,6 +514,23 @@ class Setup {
 			'intro'  => array(
 				'type' => 'Text',
 				'text' => '<p>' . esc_html__( 'The search reads your posts, pages, templates, widgets and the data of page builders. It does not change anything and runs in the background.', 'external-files-in-media-library' ) . '</p><p>' . esc_html__( 'Afterwards you decide for each file, whether it should be delivered via your media library.', 'external-files-in-media-library' ) . '</p>',
+			),
+		);
+	}
+
+	/**
+	 * Return the step to add single files via their URLs. It only explains what happens next.
+	 *
+	 * @param array<string,mixed> $goal The goal.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function get_urls_step( array $goal ): array {
+		return array(
+			'chosen' => $this->get_headline( Helper::get_as_string( $goal['label'] ), Helper::get_as_string( $goal['icon'] ) ),
+			'intro'  => array(
+				'type' => 'Text',
+				'text' => '<p>' . esc_html__( 'You do not have to configure anything. Next, a dialog opens in which you enter the URLs of your files.', 'external-files-in-media-library' ) . '</p><p>' . esc_html__( 'Later you will find this dialog under Media > "Add Media File" via the button "Add external files".', 'external-files-in-media-library' ) . '</p>',
 			),
 		);
 	}
@@ -666,13 +688,29 @@ class Setup {
 	 * - options: the options to offer (see @get_option_definitions()).
 	 * - defaults: the default values of the options.
 	 * - action: what should happen after the external source has been created ("export", "sync", "import" or empty).
-	 *   The action "network" sets up a central media library for the multisite instead of an external source.
+	 *   The action "network" sets up a central media library for the multisite instead of an external source, the action
+	 *   "urls" only opens the dialog to add files by their URLs.
 	 *
 	 * @return array<string,array{label: string, description: string, icon: string, features: array<int,string>, service: string, options: array<int,string>, defaults: array<string,int|string>, action: string}>
 	 */
 	public function get_goals(): array {
-		// define the goals in the order, in which most users use the plugin.
-		$goals = array(
+		// add the goal to add single files, if the user is allowed to do this: it needs no configuration at all.
+		$goals = array();
+		if ( current_user_can( Import::get_instance()->get_permission_name() ) ) {
+			$goals['urls'] = array(
+				'label'       => __( 'Add single files by their URL', 'external-files-in-media-library' ),
+				'description' => __( 'Enter the URL of a file and use it in your media library. No configuration needed.', 'external-files-in-media-library' ),
+				'icon'        => Helper::get_icon( 'core-admin/link', 'dashicons-admin-links', '', 32 ),
+				'features'    => array(),
+				'service'     => '',
+				'options'     => array(),
+				'defaults'    => array(),
+				'action'      => 'urls',
+			);
+		}
+
+		// define the other goals in the order, in which most users use the plugin.
+		$goals += array(
 			'sync'      => array(
 				'label'       => __( 'Embed and synchronize external files', 'external-files-in-media-library' ),
 				'description' => __( 'Use files of an external storage in your media library and keep them up to date automatically.', 'external-files-in-media-library' ),
@@ -1441,8 +1479,8 @@ class Setup {
 			return '';
 		}
 
-		// the central media library of the network and the search in contents use no service.
-		if ( in_array( $goal['action'], array( 'network', 'contents' ), true ) ) {
+		// the central media library of the network, the search in contents and single URLs use no service.
+		if ( in_array( $goal['action'], array( 'network', 'contents', 'urls' ), true ) ) {
 			return '';
 		}
 
@@ -2225,8 +2263,8 @@ class Setup {
 			return false;
 		}
 
-		// the central media library of the network and the search in contents use no service.
-		if ( in_array( $goal['action'], array( 'network', 'contents' ), true ) ) {
+		// the central media library of the network, the search in contents and single URLs use no service.
+		if ( in_array( $goal['action'], array( 'network', 'contents', 'urls' ), true ) ) {
 			return false;
 		}
 
@@ -2627,6 +2665,16 @@ class Setup {
 			$this->add_process_message( __( 'The search has been started. You will see the found files in the next step.', 'external-files-in-media-library' ), true );
 			$this->update_process_step();
 			update_user_meta( get_current_user_id(), self::FORWARD_META, Content_DataView::get_instance()->get_url() );
+			$this->clear_answers();
+			return;
+		}
+
+		// lead to the dialog to add files by their URLs, which needs no external source.
+		if ( ! is_null( $goal ) && 'urls' === $goal['action'] ) {
+			update_option( 'esfw_max_steps', absint( get_option( 'esfw_max_steps' ) ) + 1 );
+			$this->add_process_message( __( 'Everything is ready. Next, you could enter the URLs of your files.', 'external-files-in-media-library' ), true );
+			$this->update_process_step();
+			update_user_meta( get_current_user_id(), self::FORWARD_META, add_query_arg( array( 'efml_add_urls' => 1 ), Import::get_instance()->get_view_url() ) );
 			$this->clear_answers();
 			return;
 		}

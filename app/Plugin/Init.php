@@ -80,6 +80,7 @@ class Init {
 
 		// initialize the settings.
 		Settings::get_instance()->init();
+		Settings_Visibility::get_instance()->init();
 
 		// enable third party support.
 		ThirdPartySupport::get_instance()->init();

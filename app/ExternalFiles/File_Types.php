@@ -22,6 +22,14 @@ use ExternalFilesInMediaLibrary\Plugin\Settings;
  * Object to handle the different file types.
  */
 class File_Types {
+	/**
+	 * The name of the sub-tab with the settings for all file types.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @var string
+	 */
+	public const SETTINGS_TAB = 'eml_file_type_settings';
 
 	/**
 	 * Instance of actual object.
@@ -115,33 +123,30 @@ class File_Types {
 			return;
 		}
 
-		// get the tab for the delivery of files, which contains the settings for each file type and the proxy.
-		$file_types_tab = Settings::get_instance()->get_group_tab( 'eml_file_types' );
+		// add the sub-tab with the settings for all file types to the tab for the delivery of files.
+		$tab = Settings::get_instance()->add_sub_tab( 'eml_file_types', self::SETTINGS_TAB, 0 );
 
 		// bail if tab could not be loaded.
-		if ( ! $file_types_tab instanceof Tab ) {
+		if ( ! $tab instanceof Tab ) {
 			return;
 		}
+		$tab->set_title( __( 'File types', 'external-files-in-media-library' ) );
+
+		// add a section with the hint for all file types.
+		$section = $tab->add_section( 'settings_section_file_types', 0 );
+		$section->set_title( __( 'Settings for each file type', 'external-files-in-media-library' ) );
+		$section->set_callback( array( Settings::get_instance(), 'show_protocol_hint' ) );
+		$section->set_setting( $settings_obj );
 
 		// add settings for each supported file type.
 		foreach ( $this->get_file_types_as_objects() as $index => $file_type_obj ) {
 			// get the internal name.
 			$name = strtolower( $file_type_obj->get_name() );
 
-			// add the sub tab for the file type settings.
-			$tab = $file_types_tab->add_tab( $name, $index * 10 );
-			$tab->set_title( $file_type_obj->get_title() );
-
-			// set images as default.
-			if ( 'images' === $name ) {
-				$file_types_tab->set_default_tab( $tab );
-			}
-
-			// add the settings section.
-			$section = $tab->add_section( 'settings_section_' . $name, 10 );
+			// add the settings section, images first as they are the most used file type.
+			$section = $tab->add_section( 'settings_section_' . $name, 'images' === $name ? 5 : ( $index + 1 ) * 10 );
 			/* translators: %1$s will be replaced by the file type title (e.g., "Images"). */
 			$section->set_title( sprintf( __( '%1$s settings', 'external-files-in-media-library' ), $file_type_obj->get_title() ) );
-			$section->set_callback( array( Settings::get_instance(), 'show_protocol_hint' ) );
 			$section->set_setting( $settings_obj );
 
 			// add setting.

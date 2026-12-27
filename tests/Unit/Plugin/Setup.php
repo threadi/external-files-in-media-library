@@ -175,7 +175,7 @@ class Setup extends externalFilesTests {
 	public function test_goals(): void {
 		$goals = \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_goals();
 		// in the order, in which most users use the plugin; without the goal for the network outside a multisite.
-		$expected = array( 'sync', 'local', 'ftp', 'offload', 'downloads' );
+		$expected = array( 'urls', 'sync', 'local', 'ftp', 'offload', 'downloads' );
 
 		// the search in contents needs the overview, which is only available in newer versions of WordPress.
 		if ( \ExternalFilesInMediaLibrary\Plugin\Admin\Content_DataView::get_instance()->is_available() ) {
@@ -671,6 +671,32 @@ class Setup extends externalFilesTests {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertNotContains( 'setup', array_column( Commands::get_instance()->get_pages(), 'name' ) );
+	}
+
+	/**
+	 * Test the goal to add single files by their URL: it needs no service, creates nothing and leads to the dialog.
+	 *
+	 * @return void
+	 */
+	public function test_goal_urls(): void {
+		$this->set_value( \ExternalFilesInMediaLibrary\Plugin\Setup::FIELD_GOAL, 'urls' );
+		$steps = $this->get_steps();
+		$this->assertCount( 3, $steps );
+		$this->assertArrayHasKey( 'intro', $steps[2] );
+		$this->assertEquals( 'ProgressBar', $steps[3]['runSetup']['type'] );
+		$this->assertFalse( \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_chosen_service() );
+
+		$sources = count( \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::get_instance()->get_external_sources() );
+		\ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->run_process( \ExternalFilesInMediaLibrary\Plugin\Setup::NAME );
+		$messages = \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_process_messages();
+		$this->assertCount( 1, $messages );
+		$this->assertTrue( $messages[0]['success'] );
+		$this->assertCount( $sources, \ExternalFilesInMediaLibrary\Plugin\Admin\Directory_Listing::get_instance()->get_external_sources() );
+		$this->assertSame( admin_url( 'media-new.php?efml_add_urls=1' ), get_user_meta( get_current_user_id(), 'efml_setup_forward', true ) );
+
+		// users without the permission to use URLs do not see this goal.
+		wp_get_current_user()->add_cap( 'efml_cap_import', false );
+		$this->assertArrayNotHasKey( 'urls', \ExternalFilesInMediaLibrary\Plugin\Setup::get_instance()->get_goals() );
 	}
 
 	/**

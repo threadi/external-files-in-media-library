@@ -25,7 +25,7 @@ class Settings_Tabs extends externalFilesTests {
 
 		// the groups with their sub-tabs.
 		$groups = array(
-			'eml_file_types' => array( 'images', 'eml_proxy' ),
+			'eml_file_types' => array( 'eml_file_type_settings', 'eml_proxy' ),
 			'eml_advanced'   => array( 'eml_advanced_files', 'eml_permissions' ),
 			'eml_status'     => array( 'eml_logs', 'eml_queue_table', 'eml_statistics' ),
 		);
@@ -47,7 +47,7 @@ class Settings_Tabs extends externalFilesTests {
 
 		// the default sub-tabs.
 		$this->assertEquals( 'eml_logs', $settings->get_group_tab( 'eml_status' )->get_default_tab()->get_name() );
-		$this->assertEquals( 'images', $settings->get_group_tab( 'eml_file_types' )->get_default_tab()->get_name() );
+		$this->assertEquals( 'eml_file_type_settings', $settings->get_group_tab( 'eml_file_types' )->get_default_tab()->get_name() );
 
 		// the title of the tab for file types and proxy.
 		$this->assertEquals( 'Delivery', $settings->get_group_tab( 'eml_file_types' )->get_title() );
@@ -95,5 +95,12 @@ class Settings_Tabs extends externalFilesTests {
 		$this->assertStringContainsString( 'subtab=eml_queue_table', $url );
 		$this->assertStringContainsString( 'paged=2', $url );
 		$this->assertStringContainsString( 'page=eml_settings', $url );
+
+		// the former sub-tabs of the file types.
+		$url = Settings::get_instance()->get_forward_url_for_file_type( 'pdf' );
+		$this->assertStringContainsString( 'subtab=eml_file_type_settings', $url );
+		$this->assertStringContainsString( 'esfw_highlight=eml_pdf_mode', $url );
+		$this->assertSame( '', Settings::get_instance()->get_forward_url_for_file_type( 'eml_proxy' ) );
+		$this->assertSame( '', Settings::get_instance()->get_forward_url_for_file_type( 'eml_file_type_settings' ) );
 	}
 }

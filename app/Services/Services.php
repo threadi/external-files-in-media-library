@@ -22,6 +22,7 @@ use ExternalFilesInMediaLibrary\Plugin\Helper;
 use ExternalFilesInMediaLibrary\Plugin\Log;
 use ExternalFilesInMediaLibrary\Plugin\Request;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
+use ExternalFilesInMediaLibrary\Plugin\Settings_Visibility;
 use WP_REST_Request;
 use WP_REST_Server;
 use WP_Term;
@@ -756,10 +757,40 @@ class Services {
 	 * @return void
 	 */
 	public function show_services_overview(): void {
-		// get the services.
-		$services = $this->get_services_for_overview();
+		// split the services in used and not used ones.
+		$used   = array();
+		$unused = array();
+		foreach ( $this->get_services_for_overview() as $obj ) {
+			if ( Settings_Visibility::get_instance()->is_service_used( $obj ) ) {
+				$used[] = $obj;
+			} else {
+				$unused[] = $obj;
+			}
+		}
 
-		// bail if no services are available.
+		// show only one list, if all or none of them are used.
+		if ( empty( $used ) || empty( $unused ) ) {
+			$this->show_services_table( array_merge( $used, $unused ) );
+			return;
+		}
+
+		// show both lists.
+		echo '<h3>' . esc_html__( 'Your services', 'external-files-in-media-library' ) . '</h3>';
+		$this->show_services_table( $used );
+		echo '<h3>' . esc_html__( 'Further services', 'external-files-in-media-library' ) . '</h3>';
+		echo '<p>' . esc_html__( 'You do not use these services yet. As soon as you do, they also appear in the navigation above.', 'external-files-in-media-library' ) . '</p>';
+		$this->show_services_table( $unused );
+	}
+
+	/**
+	 * Show the given services with the links to their settings as table.
+	 *
+	 * @param array<int,Service_Base> $services The services.
+	 *
+	 * @return void
+	 */
+	private function show_services_table( array $services ): void {
+		// bail if no services are given.
 		if ( empty( $services ) ) {
 			return;
 		}

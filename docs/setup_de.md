@@ -23,6 +23,7 @@ Die Ziele erscheinen in dieser Reihenfolge:
 
 | Ziel | Dienst | Was der Schnellstart einrichtet |
 |---|---|---|
+| Einzelne Dateien per URL einfügen | keiner | nichts: Er öffnet den Dialog, in den du die URLs deiner Dateien einträgst. Erscheint nur für Benutzer mit der Berechtigung für „URL verwenden“. |
 | Externe Dateien einbinden und synchron halten | alle Dienste mit Synchronisierung | Synchronisierung aktivieren, Intervall, erste Synchronisierung |
 | Lokale Dateien importieren | Lokales Verzeichnis deines Hostings | Import des Verzeichnisses, auf Wunsch als echte Dateien in die Mediathek kopiert |
 | Daten von FTP synchronisieren | FTP, FTPS und SFTP | Synchronisierung aktivieren, Intervall, erste Synchronisierung |

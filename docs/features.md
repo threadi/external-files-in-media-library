@@ -204,11 +204,18 @@ For developers:
 | Tab | Contains |
 |---|---|
 | General Settings | Basic settings for the import, the dialog and the handling of files, additional actions for external sources |
-| Services | Overview of all services and their settings |
-| Delivery | Settings for each file type (images, videos, PDF …) and for the proxy |
+| Services | Overview of all services and their settings, the navigation shows only the services you use |
+| Delivery | "File types" with one section for each file type (images, videos, PDF …) and "Proxy" |
 | Export | Export of files to external sources |
 | Synchronization | Synchronization of external sources |
 | Notifications | Messages via email and Slack |
 | Advanced | Files, plugin, abilities, miscellaneous, permissions |
 | Status | Logs, queue, statistics |
 | Integrations | Settings for other plugins like WooCommerce, Polylang or Instant Images (only if one of them is active) |
+
+A service counts as used, if an external source or an external file uses it, if its access data are defined as constants or
+if one of its settings has been changed. All other services are found in the overview under "Further services" and via the
+search. With the hook `efml_service_is_used` you decide it yourself.
+
+Sections of file types without changed settings are collapsed. File types with changed settings are open and marked with
+"(customized)". If you collapse or open a section, this is remembered for your user.

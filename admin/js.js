@@ -73,6 +73,17 @@ jQuery(document).ready(function($) {
     });
 
     /**
+     * Open the import dialog directly, if this is requested by the URL (e.g. at the end of the quickstart).
+     */
+    let page_url = new URL( window.location.href );
+    if( page_url.searchParams.has( 'efml_add_urls' ) ) {
+      // remove the parameter, so the dialog is not opened again after a reload.
+      page_url.searchParams.delete( 'efml_add_urls' );
+      window.history.replaceState( null, '', page_url.toString() );
+      $('a.efml-import-dialog').first().trigger( 'click' );
+    }
+
+    /**
      * Switch the hosting of an external file.
      */
     $('.button.eml-change-host').on( 'click', function(e) {

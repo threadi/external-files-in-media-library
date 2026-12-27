@@ -19,11 +19,13 @@ use easySettingsForWordPress\Fields\Text;
 use easySettingsForWordPress\Fields\TextInfo;
 use easySettingsForWordPress\Page;
 use easySettingsForWordPress\Section;
+use easySettingsForWordPress\Setting;
 use easySettingsForWordPress\Tab;
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
 use ExternalFilesInMediaLibrary\ExternalFiles\Abilities;
 use ExternalFilesInMediaLibrary\ExternalFiles\Access_Rules;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extension_Types;
+use ExternalFilesInMediaLibrary\ExternalFiles\File_Types;
 use ExternalFilesInMediaLibrary\ExternalFiles\ImportDialog;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
@@ -388,6 +390,27 @@ class Settings {
 	}
 
 	/**
+	 * Return the URL of the settings for the file type, which had an own sub-tab until version 7.0.0. Its section is
+	 * open there. Returns an empty string, if this is not the name of a file type.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param string $sub_tab The name of the former sub-tab (e.g. "pdf").
+	 *
+	 * @return string
+	 */
+	public function get_forward_url_for_file_type( string $sub_tab ): string {
+		// bail if no setting for this file type exists.
+		$option = 'eml_' . $sub_tab . '_mode';
+		if ( ! $this->get_settings_obj()->get_setting( $option ) instanceof Setting ) {
+			return '';
+		}
+
+		// return the URL.
+		return add_query_arg( array( 'esfw_highlight' => $option ), $this->get_url( 'eml_file_types', File_Types::SETTINGS_TAB ) );
+	}
+
+	/**
 	 * Return the tab, which groups other tabs. It is added, if it does not exist yet.
 	 *
 	 * @param string $name The name of the tab (e.g. "eml_status").
@@ -506,13 +529,19 @@ class Settings {
 			return;
 		}
 
-		// bail if a sub-tab is requested.
-		if ( ! is_null( Request::get( INPUT_GET, 'subtab', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
-			return;
-		}
-
 		// get the requested tab.
 		$tab = Request::get( INPUT_GET, 'tab', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+
+		// bail if a sub-tab is requested, but forward to the settings of a file type, if its former sub-tab is requested.
+		$sub_tab = Request::get( INPUT_GET, 'subtab', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		if ( ! is_null( $sub_tab ) ) {
+			$url = 'eml_file_types' === $tab && is_string( $sub_tab ) ? $this->get_forward_url_for_file_type( $sub_tab ) : '';
+			if ( '' !== $url ) {
+				wp_safe_redirect( $url );
+				exit;
+			}
+			return;
+		}
 
 		// get the moved tabs.
 		$moved_tabs = $this->get_moved_tabs();
@@ -631,6 +660,9 @@ class Settings {
 		if ( method_exists( $this->settings_obj, 'set_search' ) ) { // @phpstan-ignore function.alreadyNarrowedType
 			$this->settings_obj->set_search( true );
 		}
+
+		// remember for each user, which sections in the settings are collapsed.
+		$this->settings_obj->set_persist_section_collapse( true );
 		if ( method_exists( $this->settings_obj, 'set_update_version' ) ) { // @phpstan-ignore function.alreadyNarrowedType
 			$this->settings_obj->set_update_version( EFML_PLUGIN_VERSION );
 		}

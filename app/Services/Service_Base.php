@@ -1461,7 +1461,7 @@ class Service_Base extends Directory_Listing_Base {
 	 *
 	 * @return Tab|false
 	 */
-	private function get_settings_tab(): Tab|false {
+	public function get_settings_tab(): Tab|false {
 		// bail if this service has no own settings tab.
 		if ( empty( $this->get_settings_subtab_slug() ) ) {
 			return false;
