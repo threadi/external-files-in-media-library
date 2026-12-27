@@ -450,4 +450,24 @@ class Helper extends externalFilesTests {
 		$this->assertSame( 'Write to info@example.com about https://example.com/a@b.pdf', $helper::mask_credentials_in_text( 'Write to info@example.com about https://example.com/a@b.pdf' ) );
 		$this->assertSame( 'No URL here.', $helper::mask_credentials_in_text( 'No URL here.' ) );
 	}
+
+	/**
+	 * Test that URLs are only linked, if browsers could open them, but are always shown.
+	 *
+	 * @return void
+	 */
+	public function test_get_url_html(): void {
+		foreach ( array( 'https://example.com/a.pdf', 'ftp://example.com/a.pdf' ) as $url ) {
+			$html = \ExternalFilesInMediaLibrary\Plugin\Helper::get_url_html( $url );
+			$this->assertStringContainsString( '<a href="' . $url . '" target="_blank"', $html );
+			$this->assertStringContainsString( '>' . $url . '<', $html );
+		}
+		foreach ( array( 'file:///tmp/a.pdf', 'sftp://example.com/a.pdf', 'no url' ) as $url ) {
+			$this->assertSame( '<span title="' . $url . '">' . $url . '</span>', \ExternalFilesInMediaLibrary\Plugin\Helper::get_url_html( $url ) );
+		}
+
+		// use the given label and escape everything.
+		$this->assertStringContainsString( '>short<', \ExternalFilesInMediaLibrary\Plugin\Helper::get_url_html( 'https://example.com/a.pdf', 'short' ) );
+		$this->assertStringNotContainsString( '<img', \ExternalFilesInMediaLibrary\Plugin\Helper::get_url_html( 'x"><img src=x>' ) );
+	}
 }

@@ -91,6 +91,15 @@ class Synchronization extends Tools_Base {
 	public const STARTED_META = 'efml_sync_started';
 
 	/**
+	 * Name of the term meta with the reason, why the last synchronization of the external source failed.
+	 *
+	 * It does not exist, if the last synchronization was successful.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 */
+	public const FAILURE_META = 'efml_sync_failure';
+
+	/**
 	 * Name of the post meta with the hash of the file on the external source, from which the local file has been created.
 	 *
 	 * @since 7.0.0 Available since 7.0.0.
@@ -870,6 +879,9 @@ class Synchronization extends Tools_Base {
 		$started = microtime( true );
 		update_term_meta( $term_id, self::STARTED_META, sprintf( '%.6F', $started ) );
 
+		// forget the problem of the last synchronization.
+		delete_term_meta( $term_id, self::FAILURE_META );
+
 		// forget the subdirectories, which have been skipped during the last synchronization.
 		delete_term_meta( $term_id, self::SKIPPED_DIRECTORIES_META );
 
@@ -1276,6 +1288,9 @@ class Synchronization extends Tools_Base {
 	 * @return void
 	 */
 	public function report_failure( string $url, int $term_id, string $reason ): void {
+		// save the reason, so the dialog could tell it, also if the synchronization ended in another request.
+		update_term_meta( $term_id, self::FAILURE_META, $reason );
+
 		/**
 		 * Run tasks after a synchronization failed.
 		 *
@@ -1285,6 +1300,67 @@ class Synchronization extends Tools_Base {
 		 * @param string $reason The reason: "not_readable", "empty" (no files anymore), "incomplete" (subdirectories have been skipped), "aborted" (e.g. by a timeout) or "unavailable" (the service could not be used).
 		 */
 		do_action( 'efml_sync_failed', $url, $term_id, $reason );
+	}
+
+	/**
+	 * Return the text, why the synchronization of an external source failed.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param string $reason The reason (see the hook "efml_sync_failed").
+	 * @param string $name   The name of the external source.
+	 *
+	 * @return string
+	 */
+	public function get_failure_text( string $reason, string $name ): string {
+		$text = match ( $reason ) {
+			/* translators: %1$s will be replaced by the name of an external source. */
+			'empty'       => __( '%1$s: no files were found anymore. The files in your media library have been kept.', 'external-files-in-media-library' ),
+			/* translators: %1$s will be replaced by the name of an external source. */
+			'incomplete'  => __( '%1$s: some subdirectories could not be read. All other files have been synchronized.', 'external-files-in-media-library' ),
+			/* translators: %1$s will be replaced by the name of an external source. */
+			'aborted'     => __( '%1$s: the former synchronization has been aborted before its end, e.g. by a timeout of your hosting.', 'external-files-in-media-library' ),
+			/* translators: %1$s will be replaced by the name of an external source. */
+			'unavailable' => __( '%1$s: the service of this external source could not be used, e.g. as its extension is not active.', 'external-files-in-media-library' ),
+			/* translators: %1$s will be replaced by the name of an external source. */
+			default       => __( '%1$s: the files could not be read or not completely.', 'external-files-in-media-library' ),
+		};
+		return sprintf( $text, $name );
+	}
+
+	/**
+	 * Return the dialog about a failed synchronization.
+	 *
+	 * @param int    $term_id The ID of the external source.
+	 * @param string $reason  The reason (see the hook "efml_sync_failed").
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function get_failure_dialog( int $term_id, string $reason ): array {
+		// get the name of the external source.
+		$term = get_term( $term_id, Taxonomy::get_instance()->get_name() );
+		$name = $term instanceof WP_Term ? $term->name : '';
+
+		// create the dialog.
+		$dialog = $this->get_result_dialog(
+			'incomplete' === $reason ? __( 'Synchronization is incomplete', 'external-files-in-media-library' ) : __( 'Synchronization failed', 'external-files-in-media-library' ),
+			array(
+				'<p><strong>' . esc_html( $this->get_failure_text( $reason, $name ) ) . '</strong></p>',
+			)
+		);
+
+		// link the log for all, who are allowed to see it.
+		if ( current_user_can( 'manage_options' ) ) {
+			$dialog['detail']['texts'][]    = '<p>' . __( 'You will find the details in the log.', 'external-files-in-media-library' ) . '</p>';
+			$dialog['detail']['buttons'][1] = array(
+				'action'  => 'location.href="' . \ExternalFilesInMediaLibrary\Plugin\Settings::get_instance()->get_url( 'eml_logs' ) . '";',
+				'variant' => 'secondary',
+				'text'    => __( 'Open log', 'external-files-in-media-library' ),
+			);
+		}
+
+		// return the resulting dialog.
+		return $dialog;
 	}
 
 	/**
@@ -1646,7 +1722,7 @@ class Synchronization extends Tools_Base {
 		// bail if the external source is not usable, as the credentials of its service are defined via constants for another server.
 		if ( Services::get_instance()->is_source_blocked_by_constants( $term_id ) ) {
 			Services::get_instance()->log_blocked_source( $term_id );
-			wp_send_json_error();
+			wp_send_json_error( array( 'dialog' => $this->get_failure_dialog( $term_id, 'unavailable' ) ) );
 		}
 
 		// get the term data.
@@ -1696,6 +1772,9 @@ class Synchronization extends Tools_Base {
 				wp_send_json_error( array( 'dialog' => Sync_Preview::get_instance()->get_message_dialog( __( 'The preview is not valid anymore. Please start the synchronization again.', 'external-files-in-media-library' ) ) ) );
 			}
 		}
+
+		// forget the problem of the last synchronization.
+		delete_term_meta( $term_id, self::FAILURE_META );
 
 		// mark sync as running.
 		update_option( 'eml_sync_running', time() );
@@ -1748,6 +1827,12 @@ class Synchronization extends Tools_Base {
 					),
 				)
 			);
+		}
+
+		// tell about a failed synchronization.
+		$failure = (string) get_term_meta( $term_id, self::FAILURE_META, true );
+		if ( '' !== $failure ) {
+			wp_send_json_error( array( 'dialog' => $this->get_failure_dialog( $term_id, $failure ) ) );
 		}
 
 		// send success.

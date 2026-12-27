@@ -14,7 +14,6 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Settings;
 use ExternalFilesInMediaLibrary\Plugin\Update;
-use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
 
@@ -50,7 +49,7 @@ class SyncPreview extends externalFilesTests {
 		add_filter(
 			'efml_directory_listing_objects',
 			static function (): array {
-				return array( Local::get_instance() );
+				return array( self::get_local_service_with_sync() );
 			},
 			200
 		);
@@ -486,7 +485,7 @@ class SyncPreview extends externalFilesTests {
 	 */
 	public function test_settings(): void {
 		$get_action = function (): string {
-			return (string) wp_json_encode( Synchronization::get_instance()->get_sync_now_dialog( Local::get_instance(), $this->term_id ) );
+			return (string) wp_json_encode( Synchronization::get_instance()->get_sync_now_dialog( self::get_local_service_with_sync(), $this->term_id ) );
 		};
 		$this->assertStringContainsString( 'efml_sync_load_preview', $get_action() );
 
@@ -537,5 +536,46 @@ class SyncPreview extends externalFilesTests {
 		$this->assertTrue( get_role( 'editor' )->has_cap( 'efml_cap_tools_sync_preview' ) );
 		$this->assertTrue( get_role( 'administrator' )->has_cap( 'efml_cap_tools_sync_preview' ) );
 		$this->assertFalse( get_role( 'author' )->has_cap( 'efml_cap_tools_sync_preview' ) );
+	}
+
+	/**
+	 * Test that the dialog tells about a failed synchronization instead of a success.
+	 *
+	 * @return void
+	 */
+	public function test_failed_synchronization_is_shown(): void {
+		$handler = array( Synchronization::get_instance(), 'sync_via_ajax' );
+
+		// a successful synchronization does not return its own dialog.
+		$answer = $this->request( $handler );
+		$this->assertTrue( $answer['success'] );
+		$this->assertArrayNotHasKey( 'data', $answer );
+
+		// the directory does not contain any file anymore.
+		$backup = rtrim( $this->path, '/' ) . '-backup';
+		rename( $this->path, $backup ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		mkdir( $this->path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+		try {
+			$empty = $this->request( $handler );
+
+			// the directory does not exist anymore.
+			rmdir( $this->path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+			$missing = $this->request( $handler );
+		} finally {
+			if ( is_dir( $this->path ) ) {
+				rmdir( $this->path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+			}
+			rename( $backup, $this->path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		}
+		$this->assertFalse( $empty['success'] );
+		$this->assertSame( 'Synchronization failed', $empty['data']['dialog']['detail']['title'] );
+		$this->assertStringContainsString( 'no files were found anymore', $empty['data']['dialog']['detail']['texts'][0] );
+		$this->assertFalse( $missing['success'] );
+		$this->assertStringContainsString( 'could not be read', $missing['data']['dialog']['detail']['texts'][0] );
+		$this->assertContains( 'Open log', array_column( $missing['data']['dialog']['detail']['buttons'], 'text' ) );
+
+		// the problem is forgotten with the next successful synchronization.
+		$this->assertTrue( $this->request( $handler )['success'] );
+		$this->assertSame( '', get_term_meta( $this->term_id, Synchronization::FAILURE_META, true ) );
 	}
 }

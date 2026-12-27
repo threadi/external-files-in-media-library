@@ -43,6 +43,13 @@ class Local extends Service_Base implements Service {
 	protected bool $fields_via_constants = false;
 
 	/**
+	 * Marker whether the synchronization is disabled: it is not supported for local directories.
+	 *
+	 * @var bool
+	 */
+	protected bool $sync_disabled = true;
+
+	/**
 	 * Slug of settings tab.
 	 *
 	 * @var string

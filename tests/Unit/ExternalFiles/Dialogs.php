@@ -343,8 +343,10 @@ class Dialogs extends externalFilesTests {
 	 * @return void
 	 */
 	public function test_synchronization_dialog(): void {
-		$term_id = $this->add_local_export_source();
-		$form    = fn(): string => implode( '', $this->get_dialog( array( SynchronizationDialog::get_instance(), 'get_dialog' ), 'efml-sync-config-nonce', array( 'term_id' => (string) $term_id ) )['texts'] );
+		$term_id = Taxonomy::get_instance()->add( \ExternalFilesInMediaLibrary\Services\DropBox::get_instance()->get_name(), 'DropBox/Photos/', array() );
+		$form    = function () use ( &$term_id ): string {
+			return implode( '', $this->get_dialog( array( SynchronizationDialog::get_instance(), 'get_dialog' ), 'efml-sync-config-nonce', array( 'term_id' => (string) $term_id ) )['texts'] );
+		};
 		$html    = $form();
 		$this->assertStringContainsString( 'name="sync" id="sync" value="1">', $html );
 		$this->assertStringContainsString( 'id="term_id" value="' . $term_id . '"', $html );
@@ -363,5 +365,9 @@ class Dialogs extends externalFilesTests {
 		$this->assertStringContainsString( '<option value="' . $interval . '" selected>', $html );
 		$this->assertSame( 1, substr_count( $html, ' selected>' ) );
 		$this->assertStringNotContainsString( 'id="privacy"', $html );
+
+		// local directories do not support it.
+		$term_id = $this->add_local_export_source();
+		$this->assertStringNotContainsString( 'id="sync"', $form() );
 	}
 }

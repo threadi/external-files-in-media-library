@@ -315,7 +315,7 @@ class Content_Index {
 		// create it or update its file, but never the decision of the user.
 		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				'INSERT INTO %i ( `url`, `url_hash`, `host`, `attachment_id`, `file_case`, `status`, `message`, `checked_at` ) VALUES ( %s, %s, %s, %d, %s, %s, %s, %s ) ON DUPLICATE KEY UPDATE `id` = LAST_INSERT_ID( `id` ), `file_case` = IF( `status` = %s, `file_case`, VALUES( `file_case` ) ), `attachment_id` = IF( `status` = %s, `attachment_id`, VALUES( `attachment_id` ) ), `checked_at` = VALUES( `checked_at` )',
+				'INSERT INTO %i ( `url`, `url_hash`, `host`, `attachment_id`, `file_case`, `status`, `message`, `checked_at` ) VALUES ( %s, %s, %s, %d, %s, %s, %s, %s ) ON DUPLICATE KEY UPDATE `file_case` = IF( `status` = %s, `file_case`, VALUES( `file_case` ) ), `attachment_id` = IF( `status` = %s, `attachment_id`, VALUES( `attachment_id` ) ), `checked_at` = VALUES( `checked_at` )',
 				$this->get_table_name(),
 				$url,
 				$this->get_hash( $url ),
@@ -330,8 +330,8 @@ class Content_Index {
 			)
 		);
 
-		// return the ID.
-		return absint( $wpdb->insert_id );
+		// return the ID. It is read from the table, as LAST_INSERT_ID() does not exist in WordPress with SQLite.
+		return absint( $wpdb->get_var( $wpdb->prepare( 'SELECT `id` FROM %i WHERE `url_hash` = %s', $this->get_table_name(), $this->get_hash( $url ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**

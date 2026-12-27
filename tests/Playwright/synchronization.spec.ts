@@ -8,6 +8,24 @@ test.describe('Synchronization', () => {
     // an FTP directory is used, as its configuration dialog does not need a connection.
     const directory = 'ftp://ftp.example.com/efml-sync-test/';
 
+    /**
+     * Open the configuration of the synchronization for the external source of this test.
+     *
+     * Since WordPress 7.0 the external sources are shown as DataView, in which the state opens the configuration. Older
+     * versions show a table with a button.
+     *
+     * @param page The page with the list of external sources.
+     */
+    // @ts-ignore
+    async function openConfiguration(page): Promise<void> {
+        const row = page.getByRole('row').filter({ hasText: directory });
+        await row
+            .getByRole('button', { name: /^Synchronization:/ })
+            .or(row.locator(`span.efml-sync[data-term-id="${termId}"]`))
+            .first()
+            .click();
+    }
+
     // @ts-ignore
     test.beforeAll(async ({ wp }) => {
         // enable the synchronization with the extension for file sizes.
@@ -37,7 +55,7 @@ test.describe('Synchronization', () => {
         await page.goto(wp.adminUrl('edit-tags.php?taxonomy=edlfw_archive&post_type=attachment'));
 
         // open the configuration dialog.
-        await page.locator(`span.efml-sync[data-term-id="${termId}"]`).click();
+        await openConfiguration(page);
         const dialog = page.locator('.efml-sync-config');
         await expect(dialog).toBeVisible();
 
@@ -60,8 +78,51 @@ test.describe('Synchronization', () => {
 
         // and must be shown in the dialog again.
         await page.goto(wp.adminUrl('edit-tags.php?taxonomy=edlfw_archive&post_type=attachment'));
-        await page.locator(`span.efml-sync[data-term-id="${termId}"]`).click();
+        await openConfiguration(page);
         await expect(page.locator('.efml-sync-config #min_size')).toHaveValue('100');
         await expect(page.locator('.efml-sync-config #max_size')).toHaveValue('5000');
+    });
+
+    // @ts-ignore
+    test('New files are imported and removed files are deleted', async ({ page, wp }) => {
+        // use a list of files on this website as external source.
+        const list = 'wp-content/uploads/efml-e2e-list.csv';
+        const listUrl = `${wp.url}/${list}`;
+        const pdf = wp.pluginFileUrl('tests/Data/example.pdf');
+        const image = wp.pluginFileUrl('tests/Data/live-example.jpg');
+        await wp.writeFile(list, `File\n${pdf}\n${image}\n`);
+        const sourceId = await wp.addSource('csv', listUrl, { list_type: 'csv', list_file: '', list_url: listUrl, login: '', password: '' });
+
+        /** Run the synchronization via the list of external sources. */
+        const synchronize = async (result = 'Synchronization has been executed'): Promise<void> => {
+            await page.goto(wp.adminUrl('edit-tags.php?taxonomy=edlfw_archive&post_type=attachment'));
+            const row = page.getByRole('row').filter({ hasText: listUrl });
+            await row.getByRole('button', { name: 'Synchronize', exact: true }).or(row.getByText('Now', { exact: true })).first().click();
+            await page.getByRole('button', { name: 'Yes, synchronize now' }).click();
+            await expect(page.getByRole('heading', { name: result })).toBeVisible({ timeout: 60_000 });
+        };
+
+        try {
+            const count = await wp.getAttachmentCount();
+            await synchronize();
+            expect(await wp.getExternalUrls()).toEqual(expect.arrayContaining([pdf, image]));
+            expect(await wp.getAttachmentCount()).toBeGreaterThanOrEqual(count + 2);
+
+            // remove one file from the list: only this one is deleted.
+            await wp.writeFile(list, `File\n${pdf}\n`);
+            await synchronize();
+            const urls = await wp.getExternalUrls();
+            expect(urls).toContain(pdf);
+            expect(urls).not.toContain(image);
+
+            // the list is not available anymore: the dialog tells it and the file is kept.
+            await wp.php(`unlink( ABSPATH . '${list}' );`);
+            await synchronize('Synchronization failed');
+            await expect(page.getByRole('button', { name: 'Open log' })).toBeVisible();
+            expect(await wp.getExternalUrls()).toContain(pdf);
+        } finally {
+            await wp.deleteSource(sourceId);
+            await wp.deleteAllAttachments();
+        }
     });
 });

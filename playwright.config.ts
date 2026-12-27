@@ -15,7 +15,8 @@ export default defineConfig({
     reporter: process.env.CI
         ? [['github'], ['list'], ['html', { open: 'never' }]]
         : 'html',
-    timeout: 60_000,
+    // the WordPress Playground needs some seconds for each page.
+    timeout: 180_000,
     expect: {
         timeout: 30_000,
     },

@@ -10,7 +10,6 @@ namespace ExternalFilesInMediaLibrary\Tests\Unit\ExternalFiles;
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Admin\Source_Sharing;
-use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Tests\AbilitiesTrait;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
@@ -48,7 +47,7 @@ class AbilitiesSync extends externalFilesTests {
 		add_filter(
 			'efml_directory_listing_objects',
 			static function (): array {
-				return array( Local::get_instance() );
+				return array( self::get_local_service_with_sync() );
 			},
 			200
 		);

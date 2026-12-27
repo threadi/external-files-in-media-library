@@ -13,7 +13,6 @@ use ExternalFilesInMediaLibrary\ExternalFiles\Files;
 use ExternalFilesInMediaLibrary\ExternalFiles\Sync_Preview;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
 use ExternalFilesInMediaLibrary\Plugin\Dashboard;
-use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Tests\externalFilesTests;
 use ExternalFilesInMediaLibrary\Tests\SynchronizationTrait;
 
@@ -50,7 +49,7 @@ class Sync_Changed_Files extends externalFilesTests {
 		add_filter(
 			'efml_directory_listing_objects',
 			static function (): array {
-				return array( Local::get_instance() );
+				return array( self::get_local_service_with_sync() );
 			},
 			200
 		);
@@ -321,7 +320,7 @@ class Sync_Changed_Files extends externalFilesTests {
 		set_current_screen( 'front' );
 
 		// the preview is used.
-		$this->assertSame( 'efml_sync_load_preview', Synchronization::get_instance()->get_sync_now_dialog( Local::get_instance(), $this->term_id )['callback'] ?? '' );
+		$this->assertSame( 'efml_sync_load_preview', Synchronization::get_instance()->get_sync_now_dialog( self::get_local_service_with_sync(), $this->term_id )['callback'] ?? '' );
 		$dialog = $this->get_preview();
 		$this->assertStringContainsString( "value=\"update\" checked='checked'>", implode( '', $dialog['texts'] ) );
 		$this->assertNotContains( 'Disable preview', array_column( $dialog['buttons'], 'text' ) );
@@ -335,7 +334,7 @@ class Sync_Changed_Files extends externalFilesTests {
 		$user_id = self::factory()->user->create( array( 'role' => 'author' ) );
 		get_userdata( $user_id )->add_cap( 'efml_cap_tools_sync' );
 		wp_set_current_user( $user_id );
-		$this->assertStringContainsString( 'must be confirmed by a user', implode( '', Synchronization::get_instance()->get_sync_now_dialog( Local::get_instance(), $this->term_id )['texts'] ) );
+		$this->assertStringContainsString( 'must be confirmed by a user', implode( '', Synchronization::get_instance()->get_sync_now_dialog( self::get_local_service_with_sync(), $this->term_id )['texts'] ) );
 	}
 
 	/**

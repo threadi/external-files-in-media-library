@@ -9,6 +9,7 @@ namespace ExternalFilesInMediaLibrary\Tests;
 
 use easyDirectoryListingForWordPress\Taxonomy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Synchronization;
+use ExternalFilesInMediaLibrary\Services\Local;
 use ExternalFilesInMediaLibrary\Services\Services;
 
 /**
@@ -36,6 +37,30 @@ trait SynchronizationTrait {
 		update_option( 'eml_sync_delete_unused_files_after_sync', 1 );
 		update_option( 'eml_sync_delete_file_on_archive_deletion', 1 );
 		Synchronization::get_instance()->init();
+	}
+
+	/**
+	 * Return our service for local directories with enabled synchronization.
+	 *
+	 * The plugin does not support it for local directories, but the tests need an external source, whose files could be
+	 * listed and changed without any server.
+	 *
+	 * @return Local
+	 */
+	protected static function get_local_service_with_sync(): Local {
+		return new class() extends Local {
+			/**
+			 * Enable the synchronization.
+			 *
+			 * @var bool
+			 */
+			protected bool $sync_disabled = false;
+
+			/**
+			 * Constructor, public in contrast to the singleton.
+			 */
+			public function __construct() {}
+		};
 	}
 
 	/**

@@ -163,6 +163,14 @@ function efml_sync_handle_response( response, data ) {
     return;
   }
 
+  // show an error, if the synchronization could not be started or continued and the answer does not explain it.
+  if ( ! response || ( ! response.success && ! ( response.data && response.data.dialog ) ) ) {
+    efml_sync_request.done = true;
+    efml_sync_request.failed = true;
+    efml_ajax_error_dialog( efmlJsSyncVars.text_invalid_response );
+    return;
+  }
+
   // remember the end of the request and its dialog: it is shown, when the progress is not running anymore.
   efml_sync_request.done = true;
   if ( response && response.data && response.data.dialog ) {

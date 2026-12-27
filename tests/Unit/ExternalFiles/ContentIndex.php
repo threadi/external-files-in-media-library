@@ -186,4 +186,29 @@ class ContentIndex extends externalFilesTests {
 		$this->assertSame( array(), $index->get_active_attachments( $hashes ) );
 		$this->assertSame( array(), $index->get_state()['hosts'] );
 	}
+
+	/**
+	 * Test that adding a known URL returns its ID, also if other entries have been added since then, and that the query
+	 * does not use functions, which are missing in WordPress with SQLite.
+	 *
+	 * @return void
+	 */
+	public function test_add_returns_the_id_of_known_urls(): void {
+		global $wpdb;
+		$index  = Content_Index::get_instance();
+		$first  = $index->add( 'https://a.example/known.jpg', Content_Index::CASE_EXTERNAL );
+		$second = $index->add( 'https://a.example/other.jpg', Content_Index::CASE_EXTERNAL );
+		$this->assertGreaterThan( 0, $first );
+		$this->assertNotSame( $first, $second );
+
+		$queries = array();
+		$filter  = static function ( string $query ) use ( &$queries ): string {
+			$queries[] = $query;
+			return $query;
+		};
+		add_filter( 'query', $filter );
+		$this->assertSame( $first, $index->add( 'https://a.example/known.jpg', Content_Index::CASE_EXTERNAL ) );
+		remove_filter( 'query', $filter );
+		$this->assertStringNotContainsString( 'LAST_INSERT_ID', implode( ' ', $queries ) );
+	}
 }

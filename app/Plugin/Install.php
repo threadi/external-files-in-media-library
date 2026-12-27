@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use ExternalFilesInMediaLibrary\Dependencies\easyTransientsForWordPress\Transients;
 use ExternalFilesInMediaLibrary\ExternalFiles\Extensions;
+use ExternalFilesInMediaLibrary\ExternalFiles\Import;
 use ExternalFilesInMediaLibrary\ExternalFiles\Import_Runs;
 use ExternalFilesInMediaLibrary\ExternalFiles\Proxy;
 use ExternalFilesInMediaLibrary\ExternalFiles\Tools;
@@ -108,41 +109,10 @@ class Install {
 
 		// trigger a welcome message, if it is not hidden.
 		if ( ! $transients_obj->get_transient_by_name( 'eml_welcome' )->is_dismissed() ) {
-			// create the message.
-			/* translators: %1$s will be replaced by the URL where user can add media files. */
-			$message = sprintf( __( '<strong>You have installed <i>External files in media library</i> - great and thank you very much!</strong> Let us show you how it works or immediately add external URLs to your media library <a href="%1$s">here</a>.', 'external-files-in-media-library' ), esc_url( Helper::get_add_media_url() ) ) . '<br><br>';
-
-			// add a button for the intro, if not already closed.
-			if ( ! Intro::get_instance()->is_closed() ) {
-				$message .= '<a href="#" class="button button-primary efml-intro-start">' . __( 'Show me how it works', 'external-files-in-media-library' ) . '</a>';
-			}
-
-			// add a button to go to "add new files".
-			$url      = add_query_arg(
-				array(
-					'action'  => 'efml_hide_welcome',
-					'forward' => rawurlencode( Helper::get_add_media_url() ),
-					'nonce'   => wp_create_nonce( 'efml-hide-welcome' ),
-				),
-				get_admin_url() . 'admin.php'
-			);
-			$message .= '<a href="' . esc_url( $url ) . '" class="button button-primary">' . __( 'Add your first external file', 'external-files-in-media-library' ) . '</a>';
-
-			// add a button to just hide this message and forward to media library.
-			$url      = add_query_arg(
-				array(
-					'action'  => 'efml_hide_welcome',
-					'forward' => rawurlencode( Helper::get_media_library_url() ),
-					'nonce'   => wp_create_nonce( 'efml-hide-welcome' ),
-				),
-				get_admin_url() . 'admin.php'
-			);
-			$message .= '<a href="' . esc_url( $url ) . '" class="button button-secondary">' . __( 'Hide this message', 'external-files-in-media-library' ) . '</a>';
-
 			$transient_obj = $transients_obj->add();
 			$transient_obj->set_dismissible_days( 2 );
 			$transient_obj->set_name( 'eml_welcome' );
-			$transient_obj->set_message( $message );
+			$transient_obj->set_message( $this->get_welcome_message() );
 			$transient_obj->set_type( 'success' );
 			$transient_obj->set_prioritized( true );
 			$transient_obj->save();
@@ -169,6 +139,58 @@ class Install {
 
 		// plan the single events for tasks, which have been interrupted by a deactivation (e.g. delayed exports).
 		Background_Events::get_instance()->resume();
+	}
+
+	/**
+	 * Return the message, which is shown after the installation: first the simple way, then the quickstart.
+	 *
+	 * It is created during the activation, which could also run without any user (e.g. via WP CLI). So it does not depend
+	 * on the permissions of the actual user, the linked pages check them.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @return string
+	 */
+	public function get_welcome_message(): string {
+		// create the message.
+		$message  = '<strong>' . __( 'You have installed <i>External files in media library</i> - great and thank you very much!', 'external-files-in-media-library' ) . '</strong><br>';
+		$message .= __( 'You only want to use a few files via their URL? Then start right away. You have more plans, e.g. to connect a cloud storage or FTP or to offload your media library? The quickstart sets this up with you.', 'external-files-in-media-library' ) . '<br><br>';
+
+		// add a button to open the dialog for URLs.
+		$message .= '<a href="' . esc_url( $this->get_welcome_url( add_query_arg( array( 'efml_add_urls' => 1 ), Import::get_instance()->get_view_url() ) ) ) . '" class="button button-primary">' . __( 'Add your first file by its URL', 'external-files-in-media-library' ) . '</a>';
+
+		// add a button to open the quickstart.
+		$message .= '<a href="' . esc_url( $this->get_welcome_url( Setup::get_instance()->get_url() ) ) . '" class="button button-primary">' . __( 'Open quickstart', 'external-files-in-media-library' ) . '</a>';
+
+		// add a button for the intro, if not already closed.
+		if ( ! Intro::get_instance()->is_closed() ) {
+			$message .= '<a href="#" class="button button-secondary efml-intro-start">' . __( 'Show me how it works', 'external-files-in-media-library' ) . '</a>';
+		}
+
+		// add a button to just hide this message and forward to media library.
+		$message .= '<a href="' . esc_url( $this->get_welcome_url( Helper::get_media_library_url() ) ) . '" class="button button-secondary">' . __( 'Hide this message', 'external-files-in-media-library' ) . '</a>';
+
+		// return the resulting message.
+		return $message;
+	}
+
+	/**
+	 * Return the URL, which hides the welcome message and forwards to the given URL.
+	 *
+	 * @param string $forward The URL to forward to.
+	 *
+	 * @return string
+	 */
+	private function get_welcome_url( string $forward ): string {
+		return add_query_arg(
+			array(
+				'action'  => 'efml_hide_welcome',
+				'forward' => rawurlencode( $forward ),
+				// this is replaced for each user if the message is shown, see Admin::refresh_welcome_nonce().
+				'nonce'   => '0',
+			),
+			get_admin_url() . 'admin.php'
+		);
 	}
 
 	/**

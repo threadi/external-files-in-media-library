@@ -691,6 +691,30 @@ class Helper {
 	}
 
 	/**
+	 * Return the HTML code to show a URL: linked, if browsers could open it, otherwise only as text (e.g. local paths
+	 * with "file://" or "sftp://", for which WordPress does not return any URL to link).
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param string $url   The URL.
+	 * @param string $label The text to show (optional, the URL by default).
+	 *
+	 * @return string
+	 */
+	public static function get_url_html( string $url, string $label = '' ): string {
+		// use the URL as label, if none is given.
+		$label = '' !== $label ? $label : $url;
+
+		// show only the text, if the URL could not be opened.
+		if ( ! filter_var( $url, FILTER_VALIDATE_URL ) || '' === esc_url( $url ) ) {
+			return '<span title="' . esc_attr( $url ) . '">' . esc_html( $label ) . '</span>';
+		}
+
+		// return the link.
+		return '<a href="' . esc_url( $url ) . '" target="_blank" title="' . esc_attr( $url ) . '">' . esc_html( $label ) . self::get_a11n_window_hint() . '</a>';
+	}
+
+	/**
 	 * Return a shortened URL with the domain and filename on base of given URL.
 	 *
 	 * @param string $url The given URL.

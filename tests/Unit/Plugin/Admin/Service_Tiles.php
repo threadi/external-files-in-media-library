@@ -53,6 +53,8 @@ class Service_Tiles extends externalFilesTests {
 		// the features of "Local" are defined by its service object.
 		$this->assertContains( 'export', Services::get_instance()->get_supported_features( \easyDirectoryListingForWordPress\Listings\Local::get_instance() ) );
 
+		$this->assertNotContains( 'sync', Services::get_instance()->get_supported_features( \easyDirectoryListingForWordPress\Listings\Local::get_instance() ) );
+
 		// the REST API does not support synchronization and export.
 		$features = Rest::get_instance()->get_features();
 		$this->assertFalse( $features['sync'] );

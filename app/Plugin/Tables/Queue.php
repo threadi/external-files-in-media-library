@@ -106,7 +106,7 @@ class Queue extends WP_List_Table {
 			'date' => Helper::get_format_date_time( $item[ $column_name ] ),
 			'state' => $this->get_state( $item[ $column_name ] ),
 			'type' => $this->get_type( $item ),
-			'url' => '<a href="' . esc_url( $item[ $column_name ] ) . '" target="_blank">' . esc_url( $item[ $column_name ] ) . '</a>',
+			'url' => Helper::get_url_html( (string) $item[ $column_name ] ),
 			default => '',
 		};
 	}

@@ -58,7 +58,7 @@ bin/test-servers.sh       # FTP, FTPS, SFTP and HTTP test servers (tests without
 vendor/bin/phpstan analyse
 vendor/bin/phpcs .
 vendor/bin/phpcbf .
-npx playwright test       # end-to-end tests in tests/Playwright/
+npx playwright test       # end-to-end tests in tests/Playwright/ (uses the WordPress of "composer test-install", otherwise the Playground)
 composer test-install-live   # test suite incl. the extensions (bin/install-addons.sh, settings in .env.live)
 composer test-live           # live tests with real accounts (tests/Live/, credentials in .env.live, docs/live-tests.md)
 composer test-live-e2e       # Playwright live tests against the development website (tests/Live/Playwright/)

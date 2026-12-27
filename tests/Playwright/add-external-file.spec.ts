@@ -48,7 +48,9 @@ test.describe('Add external files', () => {
         await page.locator('#plupload-upload-ui').locator('a.efml-import-dialog').click();
         const urlsField = page.locator('#urls');
         await urlsField.waitFor();
-        const errors = page.locator('.efml-import-dialog .efml-field-error');
+        // the buttons to open the dialog have the same class.
+        const dialog = page.locator('div.efml-import-dialog');
+        const errors = dialog.locator('.efml-field-error');
         const addButton = page.getByRole('button', { name: 'Add URLs' });
 
         // without any value both fields have a message and the first one has the focus.
@@ -62,7 +64,7 @@ test.describe('Add external files', () => {
         await page.locator('#privacy_hint').check();
         await addButton.click();
         await expect(errors).toHaveCount(1);
-        await expect(page.locator('.efml-import-dialog')).toBeVisible();
+        await expect(dialog).toBeVisible();
 
         // the message disappears with the input.
         await urlsField.fill('https://example.com/file.pdf');
@@ -98,6 +100,34 @@ test.describe('Add external files', () => {
 
         // no file must have been added.
         expect(await wp.getAttachmentCount()).toBe(attachmentCount);
+    });
+
+    // @ts-ignore
+    test('An external image is delivered by the website', async ({ page, wp }) => {
+        await page.goto(wp.adminUrl('media-new.php'));
+        await page.locator('#plupload-upload-ui').locator('a.efml-import-dialog').click();
+        const urlsField = page.locator('#urls');
+        await urlsField.waitFor();
+        await urlsField.fill(wp.pluginFileUrl('tests/Data/live-example.jpg'));
+        await page.getByLabel('I confirm that I will respect the copyrights of these external files.').check();
+        await page.getByRole('button', { name: 'Add URLs' }).click();
+        await expect(page.getByText(/Import has been executed/)).toBeVisible({ timeout: 60_000 });
+
+        // the file is marked as external file with its source.
+        const file = JSON.parse(
+            await wp.php(`
+                $ids = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'any', 'fields' => 'ids' ) );
+                $external_file_obj = \\ExternalFilesInMediaLibrary\\ExternalFiles\\Files::get_instance()->get_file( $ids[0] );
+                echo wp_json_encode( array( 'valid' => $external_file_obj->is_valid(), 'source' => $external_file_obj->get_url( true ), 'url' => wp_get_attachment_url( $ids[0] ) ) );
+            `)
+        );
+        expect(file.valid).toBe(true);
+        expect(file.source).toContain('tests/Data/live-example.jpg');
+
+        // the used URL returns the image.
+        const response = await page.request.get(file.url);
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toContain('image/jpeg');
     });
 
     // @ts-ignore

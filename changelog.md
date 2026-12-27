@@ -32,6 +32,7 @@
 - Added questions about this plugin in the command palette, via WP CLI (`wp eml ask`) and the ability `get-help` for AI assistants
 - Added abilities to test an external source, to preview and configure its synchronization, to convert an external file to a real file and to read who can access files and external sources
 - Added goal in the quickstart to add single files by their URL: it opens the dialog for the URLs directly, without any configuration
+- Added the quickstart to the message after the installation, "Add your first file by its URL" now opens the dialog for the URLs directly
 - Added new hooks and PHP Unit tests
 
 ### Changed
@@ -56,6 +57,7 @@
 
 ### Fixed
 
+- Fixed links in the message after the installation, which did not work if the plugin was activated via WP CLI or by another user, or if the activation was more than a day ago
 - Fixed unused email address in the settings for the notification after synchronizations: emails were only sent, if the address was set at the external source
 - Fixed email about a successful synchronization, if the external source could not be read
 - Fixed loss of credentials of external sources and files during the update from version 4.0.0 or older: they are converted now, also on websites, which have already been updated from these versions
@@ -95,6 +97,10 @@
 - Fixed remaining data of external sources at files, which have been imported as real files (e.g. synchronized files could not be deleted in the media library)
 - Fixed possible deletion of the local file of another media file, which uses the former path of an exported file, if the exported file is switched to local hosting
 - Fixed deletion of an exported file on its external source, if its local file got another name by switching it to local hosting
+- Fixed message about a successful synchronization in the dialog, if the external source could not be read, does not contain any files anymore or could not be synchronized
+- Fixed missing URLs in the queue and wrong links in the results of imports for local files and SFTP
+- Fixed empty list of files in your contents in WordPress with SQLite (e.g. WordPress Playground)
+- Fixed note about the synchronization at the service for local directories and its option in the quickstart, although it is not supported for them
 
 ## [6.2.0] - 21.12.2026
 

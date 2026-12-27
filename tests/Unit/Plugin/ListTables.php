@@ -108,8 +108,11 @@ class ListTables extends externalFilesTests {
 		$wpdb->update( $wpdb->prefix . 'eml_queue', array( 'state' => 'error' ), array( 'url' => 'https://example.com/efml-queue-error.pdf' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		// all entries are shown.
+		$this->assertTrue( $queue->add( 'https://example.com/efml-queue-local.pdf', array() ) );
+		$wpdb->update( $wpdb->prefix . 'eml_queue', array( 'url' => 'file:///tmp/efml-queue-local.pdf' ), array( 'url' => 'https://example.com/efml-queue-local.pdf' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$output = $this->get_output( array( $queue, 'show_queue' ) );
-		$this->assertStringContainsString( 'efml-queue-new.pdf', $output );
+		$this->assertStringContainsString( '<a href="https://example.com/efml-queue-new.pdf"', $output );
+		$this->assertStringContainsString( '>file:///tmp/efml-queue-local.pdf</span>', $output );
 		$this->assertStringContainsString( 'efml-queue-error.pdf', $output );
 
 		// only the errors are shown with their filter.

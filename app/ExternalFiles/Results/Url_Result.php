@@ -97,13 +97,8 @@ class Url_Result extends Result_Base {
 			$edit_html = '<a href="' . esc_url( $edit_url ) . '" target="_blank" class="dashicons dashicons-edit"></a>';
 		}
 
-		// if string is not a valid URL just show it.
-		if ( ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
-			return esc_html( $url ) . ' ' . $edit_html . '<br>' . $this->get_explained_text();
-		}
-
-		// otherwise link it.
-		return '<a href="' . esc_url( $url ) . '" target="_blank">' . esc_html( Helper::shorten_url( $url ) ) . Helper::get_a11n_window_hint() . '</a> ' . $edit_html . '<br>' . $this->get_explained_text();
+		// show the URL, linked if it could be opened.
+		return Helper::get_url_html( $url, filter_var( $url, FILTER_VALIDATE_URL ) ? Helper::shorten_url( $url ) : '' ) . ' ' . $edit_html . '<br>' . $this->get_explained_text();
 	}
 
 	/**

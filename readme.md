@@ -162,3 +162,18 @@ npx playwright install chromium
 ### Run
 
 `npx playwright test`
+
+The tests use one of these environments, both with a new WordPress for each run:
+
+* `native`: the WordPress and the database of the PHPUnit tests (`composer test-install`) with your installed PHP. This is
+  much faster and is used, if it is available. The tests work on a copy of the files in the temporary directory and with
+  their own tables (prefix `wpe2e_`), both are removed afterward. Do not start two runs at the same time.
+* `playground`: the WordPress Playground. It is used if the first one is not available, e.g. in GitHub Actions.
+
+Settings via environment variables:
+
+* `EFML_E2E`: `native` or `playground` to force one of them
+* `EFML_E2E_PHP`: path of the PHP binary for `native`, default `php`
+* `EFML_PLAYGROUND_WP`: WordPress version or path of a WordPress ZIP for `playground`
+
+Run only some tests: `npx playwright test settings`

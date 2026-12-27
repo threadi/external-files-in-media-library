@@ -1213,20 +1213,8 @@ class Notifications {
 			return;
 		}
 
-		// get the text.
-		$text = match ( $reason ) {
-			/* translators: %1$s will be replaced by the name of an external source. */
-			'empty'       => __( '%1$s: no files were found anymore. The files in your media library have been kept.', 'external-files-in-media-library' ),
-			/* translators: %1$s will be replaced by the name of an external source. */
-			'incomplete'  => __( '%1$s: some subdirectories could not be read. All other files have been synchronized.', 'external-files-in-media-library' ),
-			/* translators: %1$s will be replaced by the name of an external source. */
-			'aborted'     => __( '%1$s: the former synchronization has been aborted before its end, e.g. by a timeout of your hosting.', 'external-files-in-media-library' ),
-			/* translators: %1$s will be replaced by the name of an external source. */
-			'unavailable' => __( '%1$s: the service of this external source could not be used, e.g. as its extension is not active.', 'external-files-in-media-library' ),
-			/* translators: %1$s will be replaced by the name of an external source. */
-			default       => __( '%1$s: the files could not be read or not completely.', 'external-files-in-media-library' ),
-		};
-		$this->add_problem( 'sync_failed', (string) $term_id, sprintf( $text, $name ), Settings::get_instance()->get_url( 'eml_logs' ), __( 'Open log', 'external-files-in-media-library' ), $term_id );
+		// add the problem.
+		$this->add_problem( 'sync_failed', (string) $term_id, Synchronization::get_instance()->get_failure_text( $reason, $name ), Settings::get_instance()->get_url( 'eml_logs' ), __( 'Open log', 'external-files-in-media-library' ), $term_id );
 	}
 
 	/**

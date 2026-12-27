@@ -114,6 +114,7 @@ class Admin {
 		add_action( 'admin_action_eml_log_delete_entry', array( $this, 'delete_log_entry' ) );
 		add_action( 'admin_action_efml_log_export_csv', array( $this, 'export_log_csv' ) );
 		add_action( 'admin_action_efml_hide_welcome', array( $this, 'hide_welcome_by_request' ) );
+		add_filter( 'transient_eml_welcome', array( $this, 'refresh_welcome_nonce' ) );
 		add_action( 'init', array( $this, 'configure_transients' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_styles_and_js_admin' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'add_scripts_for_hints' ) );
@@ -726,6 +727,31 @@ class Admin {
 
 		// save the markers for not dismissed hints, which the library reads in every request.
 		Helper::save_missing_dismiss_markers();
+	}
+
+	/**
+	 * Set a valid nonce in the links of the welcome message.
+	 *
+	 * The message is saved during the activation of the plugin. A nonce created at this time would only be valid for the
+	 * session of the user, who activated the plugin, and only for one day.
+	 *
+	 * @since 7.0.0 Available since 7.0.0.
+	 *
+	 * @param mixed $entry The saved entry.
+	 *
+	 * @return mixed
+	 */
+	public function refresh_welcome_nonce( mixed $entry ): mixed {
+		// bail if the entry contains no message or no user is logged in.
+		if ( ! is_array( $entry ) || ! isset( $entry['message'] ) || ! is_string( $entry['message'] ) || ! is_user_logged_in() ) {
+			return $entry;
+		}
+
+		// replace the nonce in each link.
+		$entry['message'] = (string) preg_replace( '/([?&;]nonce=)[a-z0-9]+/i', '${1}' . wp_create_nonce( 'efml-hide-welcome' ), $entry['message'] );
+
+		// return the resulting entry.
+		return $entry;
 	}
 
 	/**
